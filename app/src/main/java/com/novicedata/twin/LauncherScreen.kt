@@ -1027,7 +1027,7 @@ internal fun LauncherScreen(
             DockSection(geometry = geometry, preset = preset, state = state, shownDock = shownDock,
                 previewDock = previewLayout.dock, appsById = appsById, drag = drag, insertionTarget = insertionTarget,
                 onLaunchFrom = onLaunchFrom, onChooseDockSlot = { dockSlot = it; sheet = "dock" },
-                onFolder = { overlays.folder = it }, homeBackdrop = homeBackdrop,
+                onFolder = { overlays.folder = it }, dockGround = backdrops.dockGround(geometry.horizontalDock),
                 dockBackdrop = dockBackdrop, caseFitInset = caseFitInset,
                 hinge = hinge, contentWidth = contentWidth, pagerWidth = pagerWidth, controlsSpace = controlsSpace,
                 dockUnderControls = dockUnderControls, screenCenterShift = screenCenterShift,

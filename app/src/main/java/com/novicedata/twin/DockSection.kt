@@ -41,6 +41,9 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.isRenderEffectSupported
 
+// Light frost over the passing icons, independent of the wallpaper blur setting.
+internal const val TWIN_RAIL_BLUR_DP = 1.9f
+
 // Home's dock, cut out of LauncherScreen's one large composition (section split S4): its measures, its glass
 // and the apps in it, for the Side Bar rail and the bottom bar alike. The edit-mode grabber that dragged the
 // rail dock up or down does not come with it — the dock stands at the fixed place the geometry gives it, as
@@ -59,7 +62,7 @@ internal fun BoxScope.DockSection(
     onLaunchFrom: (AppEntry, android.graphics.Rect?) -> Unit,
     onChooseDockSlot: (Int) -> Unit,
     onFolder: (String) -> Unit,
-    homeBackdrop: Backdrop,
+    dockGround: Backdrop,
     /** The dock's own recorded layer (27.b.8.7.37): struck by this section's recording
      *  modifier below and sampled only by the panel ground's backdrop, so the dock
      *  standing under the ground shows through its frost. Nothing else samples it — the
@@ -127,9 +130,7 @@ internal fun BoxScope.DockSection(
         derivedStateOf { !geometry.horizontalDock && libraryBlurStep(nativePager.libraryTravel()) >= 0 }
     }
     val iconsOnly = defocused && isRenderEffectSupported() && !SafeMode.active
-    // Panels always filter the original. The dock follows the user's visible wallpaper.
-    val dockGround = LocalWallpaperField.current?.selectedLayer ?: homeBackdrop
-    val dockBlur = if (geometry.horizontalDock) wallpaperBlurDp(glassRecipe.blurDp) else 0f
+    val dockBlur = if (geometry.horizontalDock) wallpaperBlurDp(glassRecipe.blurDp) else TWIN_RAIL_BLUR_DP
     val dockSurface = if (iconsOnly) Modifier.libraryDefocus(nativePager, padEdges = true)
     else Modifier
         .then(if (isRenderEffectSupported()) Modifier.drawBackdrop(dockGround, shape = { RoundedCornerShape(dockCorner) },

@@ -1116,6 +1116,18 @@
           "status": "done"
         }
       ]
+    },
+    {
+      "release": "1.0.13",
+      "items": [
+        {
+          "icon": "dock",
+          "color": "#64D2FF",
+          "title": "Glass restored · 유리 효과 복원 · 恢复玻璃效果",
+          "detail": "Icons show through the side dock again as you swipe. The search bar captures its glass background once when you open it. 페이지를 넘길 때 사이드 독 뒤의 아이콘이 다시 비쳐 보입니다. 검색창을 열 때 유리 배경을 한 번만 만들어 사용합니다. 滑动页面时，侧边程序坞后面的图标再次透出。每次打开搜索栏时，只生成一次玻璃背景。",
+          "status": "done"
+        }
+      ]
     }
   ]
 }

@@ -9,6 +9,11 @@ from 27.b.1.4.3 this fork numbered its builds IOS.b.MAJOR.MINOR.BUILD. This file
 release sorts correctly and installs over the one before it.
 Twin shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [1.0.13] - Unreleased
+
+### Added
+- **Glass restored · 유리 효과 복원 · 恢复玻璃效果** Icons show through the side dock again as you swipe. The search bar captures its glass background once when you open it. 페이지를 넘길 때 사이드 독 뒤의 아이콘이 다시 비쳐 보입니다. 검색창을 열 때 유리 배경을 한 번만 만들어 사용합니다. 滑动页面时，侧边程序坞后面的图标再次透出。每次打开搜索栏时，只生成一次玻璃背景。 <!-- beta 0 -->
+
 ## [1.0.12] - Unreleased
 
 ### Added

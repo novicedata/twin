@@ -23,7 +23,16 @@ internal class HomeBackdrops(
     val wallpaper: LayerBackdrop,
     val pager: LayerBackdrop,
     val home: Backdrop
-)
+) {
+    /** The rail sees icons sliding past, but never its own recording. Reuse the
+     * panel's base unless the visible wallpaper differs from the original. */
+    @Composable
+    fun dockGround(horizontal: Boolean): Backdrop {
+        val field = LocalWallpaperField.current ?: return home
+        if (horizontal) return wallpaper
+        return if (field.onHome) rememberCombinedBackdrop(wallpaper, pager) else home
+    }
+}
 
 // The caller suppresses Today View's fade on expanded layouts. Library travel
 // still applies there, with the same landing guard as the dock and Home pane.

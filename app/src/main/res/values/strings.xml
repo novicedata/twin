@@ -1542,7 +1542,7 @@
     <!-- Name of the built-in widget in the widget gallery. -->
     <string name="widget_panel_title">Widget Panel</string>
     <string name="refresh_icons">Refresh Icons</string>
-    <string name="refresh_icons_note">If a theme app changed your icons and Twin still shows the old ones, this loads them again.</string>
+    <string name="refresh_icons_note">Reloads all icons and resets custom zoom levels to automatic. Your pictures, shapes and styles stay the same.</string>
     <!-- The lasting Supporter badge and the Supporters list (0.6.7). -->
     <string name="supporters">Supporters</string>
     <string name="settings_keywords_supporters">supporters thanks names ko-fi backers credits</string>

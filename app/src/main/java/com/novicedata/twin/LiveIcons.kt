@@ -129,6 +129,10 @@ data class AppIconOverride(
 fun withoutPictures(map: Map<String, AppIconOverride>): Map<String, AppIconOverride> =
     map.mapValues { it.value.copy(picture = 0L) }.filterValues { !it.isDefault }
 
+/** Refresh Icons restores automatic sizing without discarding pictures, shapes or styles. */
+internal fun withoutIconZooms(map: Map<String, AppIconOverride>): Map<String, AppIconOverride> =
+    map.mapValues { it.value.copy(zoom = DEFAULT_ICON_ZOOM) }.filterValues { !it.isDefault }
+
 /** [override] for [id] in [map], or no entry at all when it follows the launcher, so the map holds only real choices. */
 fun editAppIcon(map: Map<String, AppIconOverride>, id: String, override: AppIconOverride): Map<String, AppIconOverride> =
     if (override.isDefault) map - id else map + (id to override)

@@ -1500,7 +1500,7 @@
         <item quantity="other">%1$s，%2$d 条通知</item>
     </plurals>
     <string name="refresh_icons">刷新图标</string>
-    <string name="refresh_icons_note">如果主题应用更改了图标，而 Twin 仍显示旧图标，可在这里重新载入。</string>
+    <string name="refresh_icons_note">重新载入所有图标，将自定义缩放比例恢复为自动。图片、形状和样式保持不变。</string>
     <!-- The lasting Supporter badge and the Supporters list (0.6.7). -->
     <string name="supporters">支持者</string>
     <string name="settings_keywords_supporters">支持者 感谢 名单 ko-fi</string>

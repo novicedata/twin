@@ -9,6 +9,12 @@ from 27.b.1.4.3 this fork numbered its builds IOS.b.MAJOR.MINOR.BUILD. This file
 release sorts correctly and installs over the one before it.
 Twin shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [1.0.7] - Unreleased
+
+### Added
+- **Icon zoom · 아이콘 확대 · 图标缩放** Twin enlarges inset icon backgrounds from the centre until they fill the rounded tile. 아이콘 배경이 둥근 타일을 채울 때까지 중앙에서 확대합니다. Twin 从中心放大带有留白的图标背景，直到填满圆角区域。 <!-- beta 0 -->
+- **Refresh Icons · 아이콘 새로고침 · 刷新图标** Refresh Icons resets all custom zoom levels to automatic. You can adjust individual icons again afterward. 아이콘을 새로고침하면 모든 확대 배율이 자동으로 돌아갑니다. 이후 앱별로 배율을 다시 지정할 수 있습니다. 刷新图标会将所有缩放比例恢复为自动，之后仍可单独调整。 <!-- beta 0 -->
+
 ## [1.0.6] - Unreleased
 
 ### Added

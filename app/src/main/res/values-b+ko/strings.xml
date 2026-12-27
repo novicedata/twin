@@ -1515,7 +1515,7 @@
     <!-- Name of the built-in widget in the widget gallery. -->
     <string name="widget_panel_title">위젯 패널</string>
     <string name="refresh_icons">아이콘 새로고침</string>
-    <string name="refresh_icons_note">테마 앱에서 아이콘을 변경했는데 Twin에 이전 아이콘이 표시된다면 다시 불러옵니다.</string>
+    <string name="refresh_icons_note">모든 아이콘을 다시 불러오고 직접 설정한 확대 배율을 자동으로 되돌립니다. 사진, 모양, 스타일은 유지됩니다.</string>
     <!-- The lasting Supporter badge and the Supporters list (0.6.7). -->
     <string name="supporters">후원자 명단</string>
     <string name="settings_keywords_supporters">후원자 감사 이름 Ko-fi 후원 크레딧</string>

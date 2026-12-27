@@ -19,6 +19,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Shader
 import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Process
@@ -545,7 +546,7 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
     private val iconCache = mutableMapOf<String, AppEntry>()
     private var iconConfiguration = ""
     /** Set by [reloadIcons]; the refresh that follows drops every cached icon. */
-    @Volatile private var iconsStale = false
+    private var iconsStale = false
     /** Icons kept between starts; used in a refresh only once their fingerprint was checked. */
     private val savedIcons = SavedIcons(java.io.File(application.cacheDir, "icons"))
     @Volatile private var savedIconsChecked = false
@@ -598,13 +599,23 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
         if (!readOnly) TwinSettingsBridge.liveModel = java.lang.ref.WeakReference(this)
     }
 
-    /** Settings › Refresh Icons: for a theme app that changes icons without telling launchers (#19). */
-    fun reloadIcons() { iconsStale = true; IconPacks.clear(); refresh() }
+    /** Only the explicit Settings action resets zoom. Ordinary package refreshes keep edits. */
+    fun reloadIcons() {
+        if (mutable.value.appIconStyles.values.any { it.zoom != DEFAULT_ICON_ZOOM }) {
+            updateSettings(soon = false) { it.copy(appIconStyles = withoutIconZooms(it.appIconStyles)) }
+        }
+        iconsStale = true
+        IconPacks.clear()
+        refresh()
+    }
 
     fun refresh(invalidatedPackage: String? = null, user: UserHandle = Process.myUserHandle()) {
         invalidatedPackage?.let { invalidatedPackages += userManager.getSerialNumberForUser(user) to it }
         if (refreshing) { refreshPending = true; return }
         refreshing = true
+        // A reset requested during this refresh belongs to the next pass, including both caches.
+        val reload = iconsStale
+        iconsStale = false
         val invalidated = invalidatedPackages.toSet()
         val removed = removedPackages.toSet()
         val temporarilyUnavailable = unavailablePackages.toSet()
@@ -617,8 +628,8 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
         viewModelScope.launch {
             try {
                 val home = withContext(Dispatchers.IO) {
-                    if (iconsStale) caught("Home: forgetting saved icons") { savedIcons.clear() }
-                    if (configuration != iconConfiguration || iconsStale) { iconCache.clear(); iconConfiguration = configuration; iconsStale = false }
+                    if (reload) caught("Home: forgetting saved icons") { savedIcons.clear() }
+                    if (configuration != iconConfiguration || reload) { iconCache.clear(); iconConfiguration = configuration }
                     savedIconsChecked = caught("Home: checking saved icons") {
                         savedIcons.check("$configuration|${Build.FINGERPRINT}|$twinVersionCode")
                     }.isSuccess
@@ -882,7 +893,8 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
         return iconCache[id]?.takeIf { it.label == label && it.available } ?: run {
             val icon = runCatching { launcherApps.getShortcutBadgedIconDrawable(info, densityDpi) }.getOrNull()
                 ?: getApplication<Application>().packageManager.defaultActivityIcon
-            AppEntry(id, label, launcherIcon(icon), ComponentName(info.`package`, SHORTCUT_CLASS_PREFIX + info.id), profile,
+            val zoom = (mutable.value.appIconStyles[id]?.zoom ?: DEFAULT_ICON_ZOOM).coerceIn(APP_ICON_ZOOM_RANGE)
+            AppEntry(id, label, launcherIcon(icon, zoom), ComponentName(info.`package`, SHORTCUT_CLASS_PREFIX + info.id), profile,
                 descriptor.userSerial, descriptor.label, !descriptor.isPersonal, available = true, kind = descriptor.kind).also { iconCache[id] = it }
         }
     }
@@ -1858,22 +1870,30 @@ internal fun installedIcon(pm: PackageManager, activity: ActivityInfo, personal:
  */
 internal fun launcherIcon(drawable: Drawable, zoom: Float = DEFAULT_ICON_ZOOM): Bitmap {
     val size = 288
+    val pixels = IntArray(size * size)
     val artwork: Bitmap
     val fill: Float
     if (drawable is AdaptiveIconDrawable) {
-        // setBounds gives both layers Android's overscan. Measure the foreground before the
-        // opaque background hides its margins, then scale the layers together to keep them aligned.
+        // setBounds gives both layers Android's overscan. Keep them aligned through the final scale.
         drawable.setBounds(0, 0, size, size)
         val foreground = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         drawable.foreground?.draw(Canvas(foreground))
         artwork = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(artwork)
-        drawable.background?.draw(canvas)
+        val background = drawable.background
+        background?.draw(canvas)
         canvas.drawBitmap(foreground, 0f, 0f, null)
-        fill = artworkFill(foreground) ?: artworkFill(artwork) ?: 1f
+        // An inset backing only needs to cover the tile. With a full backing, fit the logo
+        // inside it as before. A solid Android background already covers every corner.
+        val cover = if (background is ColorDrawable && background.alpha == 255) null else {
+            artwork.getPixels(pixels, 0, size, 0, 0, size, size)
+            backingFill(pixels, size)
+        }
+        fill = cover ?: artworkFill(foreground, pixels) ?: artworkFill(artwork, pixels) ?: 1f
     } else {
         artwork = drawable.toBitmap(size, size)
-        fill = artworkFill(artwork) ?: 1f
+        artwork.getPixels(pixels, 0, size, 0, 0, size, size)
+        fill = backingFill(pixels, size) ?: logoFit(pixels, size) ?: 1f
     }
     // Resample once. The editor adjusts the automatic fit, never the tile outline or its light.
     return bakeGlassLight(tileClip(scaleArtwork(artwork, fill * zoom)))
@@ -1894,11 +1914,49 @@ private val tileCornerLimits = run {
     }
 }
 
-/** Uniform zoom about the centre of a square layer. An empty foreground defers to the background. */
-private fun artworkFill(bitmap: Bitmap): Float? {
+/** Half-width of the smallest centred tile containing this point. */
+private fun tileReach(x: Int, y: Int): Float {
+    var reach = maxOf(x, y).toFloat()
+    for ((nx, ny) in tileCornerLimits) reach = maxOf(reach, nx * x + ny * y)
+    return reach
+}
+
+/** Find the largest centred tile inside the opaque backing, then enlarge it to the output size.
+ * Only exterior transparency counts. Holes within a row (e.g. lettering) stay in the artwork. */
+private fun backingFill(pixels: IntArray, size: Int): Float? {
+    val mid = size / 2
+    // A hollow mark (e.g. a ring) can have exactly the same outer spans as a solid disc.
+    if (pixels[mid * size + mid] ushr 24 <= 128) return null
+    var inside = mid.toFloat()
+    var outside = 0
+    for (y in 0 until size) {
+        val row = y * size
+        var left = 0
+        var right = size
+        while (left < size && pixels[row + left] ushr 24 <= 128) left++
+        while (right > left && pixels[row + right - 1] ushr 24 <= 128) right--
+        val dy = mid - minOf(y, size - 1 - y)
+        if (left < right) outside = maxOf(outside, maxOf(mid - left, right - mid), dy)
+        if (left == 0 && right == size) continue
+        // Nearest edge of the transparent pixels on either side, or the whole empty row.
+        val dx = minOf(mid - left, right - mid).coerceAtLeast(0)
+        inside = minOf(inside, if (dx == 0) (dy - 1).toFloat() else tileReach(dx, dy - 1))
+    }
+    // A narrow or sparse mark has no tile backing. If even the inner square's diagonal
+    // cannot reach its ends, keep the whole mark visible with logoFit.
+    if (inside >= mid || inside <= 1f || 2f * inside * inside < outside * outside) return null
+    // Map pixel centres so bilinear filtering does not pull a transparent seam back in.
+    return (mid - .5f) / (inside - .5f)
+}
+
+private fun artworkFill(bitmap: Bitmap, pixels: IntArray): Float? {
     val size = bitmap.width
-    val pixels = IntArray(size * size)
     bitmap.getPixels(pixels, 0, size, 0, 0, size, size)
+    return logoFit(pixels, size)
+}
+
+/** Uniform zoom about the centre of a square layer. An empty foreground defers to the background. */
+private fun logoFit(pixels: IntArray, size: Int): Float? {
     val mid = size / 2
     // A flattened icon can carry its own solid padding. Only discount a colour shared by
     // all four sides. Never replace it in the artwork (e.g. the gaps inside a letter).
@@ -1926,9 +1984,7 @@ private fun artworkFill(bitmap: Bitmap): Float? {
         reachX = maxOf(reachX, rowReach)
         reachY = maxOf(reachY, dy)
         // Only the outermost pixel of each row can limit the centred fit.
-        for ((nx, ny) in tileCornerLimits) {
-            cornerReach = maxOf(cornerReach, nx * rowReach + ny * dy)
-        }
+        cornerReach = maxOf(cornerReach, tileReach(rowReach, dy))
     }
     if (covered == 0) return if (flat) 1f else null
     // A single line or speck has no usable area to enlarge.

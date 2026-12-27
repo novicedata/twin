@@ -53,6 +53,23 @@ class AppIconOverrideTest {
         assertTrue(editAppIcon(chosen, mail, AppIconOverride()).isEmpty())
     }
 
+    @Test fun `refresh clears all zooms and preserves other edits and subsequent zoom changes`() {
+        val custom = AppIconOverride(IconStyle.DARK, IconShape.CIRCLE, picture = 123L)
+        val choices = mapOf(
+            mail to AppIconOverride(zoom = .7f),
+            "work" to custom.copy(zoom = 1.6f),
+            "photo" to AppIconOverride(picture = 456L),
+        )
+        val reset = withoutIconZooms(choices)
+        assertEquals(mapOf("work" to custom, "photo" to choices.getValue("photo")), reset)
+        assertEquals(reset, appIconStylesFromJson(appIconStylesToJson(reset)))
+        assertEquals(reset, withoutIconZooms(reset))
+
+        val edited = editAppIcon(reset, mail, AppIconOverride(zoom = 1.25f))
+        val saved = JSONObject().put("appIconStyles", appIconStylesToJson(edited)).toString()
+        assertEquals(edited, decodeLauncherState(saved, legacyRaw = null).appIconStyles)
+    }
+
     @Test fun `stored zoom defaults for damaged data and clamps numeric values`() {
         for (invalid in listOf(JSONObject.NULL, "NaN", "1.7", true, JSONObject())) {
             assertEquals(1f, AppIconOverride.fromJson(JSONObject().put("zoom", invalid)).zoom, 0f)

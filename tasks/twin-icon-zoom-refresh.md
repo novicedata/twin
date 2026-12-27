@@ -1,3 +1,9 @@
+---
+id: twin-icon-zoom-refresh
+status: done
+created: 2026-12-27
+branch: liquid-floating-rail
+---
 # Twin 아이콘 확대 배율 + 새로고침 리셋
 
 ## 문제 (연우 원문, 2026-12-27 19:20)

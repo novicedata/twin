@@ -51,6 +51,49 @@ class LauncherIconFillTest {
         assertSame(badged, installedIcon(app.packageManager, activity, personal = true) { badged })
     }
 
+    @Test fun `inset backings fill the tile without enlarging the logo past the first full fit`() {
+        fun Canvas.backing() {
+            drawRoundRect(42f, 46f, 246f, 242f, 32f, 32f, Paint().apply { color = Color.YELLOW })
+        }
+        fun Canvas.logo() {
+            drawRect(94f, 124f, 194f, 164f, Paint().apply { color = Color.BLACK })
+        }
+        val adaptive = AdaptiveIconDrawable(layer { backing() }, layer { logo() })
+        val flat = layer { backing(); logo() }
+        for (art in listOf(adaptive, flat)) {
+            val tile = launcherIcon(art)
+            for ((x, y) in listOf(4 to 144, 283 to 144, 144 to 4, 144 to 283, 32 to 32, 255 to 255)) {
+                assertEquals("backing at ($x, $y)", 255, Color.alpha(tile.getPixel(x, y)))
+            }
+            assertEquals(Color.BLACK, tile.getPixel(76, 144))
+            assertEquals(Color.YELLOW, tile.getPixel(64, 144))
+            assertEquals(0, Color.alpha(tile.getPixel(0, 0)))
+            assertEquals(0, Color.alpha(launcherIcon(art, .7f).getPixel(24, 144)))
+        }
+    }
+
+    @Test fun `a circular backing with transparent margins covers the curved corners too`() {
+        val tile = launcherIcon(layer {
+            drawCircle(144f, 144f, 96f, Paint().apply { color = Color.BLUE })
+            drawCircle(144f, 144f, 32f, Paint().apply { color = Color.WHITE })
+        })
+        for (x in listOf(30, 257)) for (y in listOf(30, 257)) {
+            assertEquals(255, Color.alpha(tile.getPixel(x, y)))
+        }
+        assertEquals(Color.WHITE, tile.getPixel(144, 144))
+        assertEquals(Color.BLUE, tile.getPixel(72, 144))
+    }
+
+    @Test fun `a hollow logo keeps its outer stroke instead of covering the corners`() {
+        val tile = launcherIcon(layer {
+            drawCircle(144f, 144f, 96f, Paint().apply { color = Color.BLUE })
+            drawCircle(144f, 144f, 84f, Paint().apply { blendMode = android.graphics.BlendMode.CLEAR })
+        })
+        assertEquals(Color.BLUE, tile.getPixel(12, 144))
+        assertEquals(0, Color.alpha(tile.getPixel(144, 144)))
+        assertEquals(0, Color.alpha(tile.getPixel(30, 30)))
+    }
+
     @Test fun `a circle reaches the sides and its backing fills the squircle corners`() {
         val icon = AdaptiveIconDrawable(ColorDrawable(Color.BLACK), layer {
             drawCircle(144f, 144f, 68f, Paint().apply { color = Color.GREEN })
@@ -75,13 +118,15 @@ class LauncherIconFillTest {
             }
             val adaptive = AdaptiveIconDrawable(ColorDrawable(Color.YELLOW), layer { logo() })
             val flat = layer { drawColor(Color.YELLOW); logo() }
-            for (tile in listOf(launcherIcon(adaptive), launcherIcon(flat))) {
+            val bare = layer { logo() }
+            for (art in listOf(adaptive, flat, bare)) {
+                val tile = launcherIcon(art)
                 fun sample(x: Int, y: Int) = if (tall) tile.getPixel(287 - y, x) else tile.getPixel(x, y)
                 assertEquals(Color.RED, sample(24, 144))
                 assertTrue(Color.blue(sample(264, 144)) > 230)
                 assertEquals(0, Color.red(sample(264, 144)))
                 assertEquals(Color.BLACK, sample(144, 144))
-                assertEquals(Color.YELLOW, sample(144, 40))
+                assertEquals(if (art === bare) Color.TRANSPARENT else Color.YELLOW, sample(144, 40))
             }
         }
     }

@@ -1,3 +1,9 @@
+---
+id: twin-icon-grey-video
+status: done
+created: 2026-12-27
+branch: liquid-floating-rail
+---
 # Twin icons still grey (owner video)
 
 ## Problem (owner's words, 2026-12-27)

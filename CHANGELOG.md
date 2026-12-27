@@ -9,6 +9,11 @@ from 27.b.1.4.3 this fork numbered its builds IOS.b.MAJOR.MINOR.BUILD. This file
 release sorts correctly and installs over the one before it.
 Twin shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [1.0.5] - Unreleased
+
+### Added
+- **Icon colours · 아이콘 색상 · 图标颜色** Twin reads the app’s original icon so whites stay bright above the lower shade. 앱 원본 아이콘을 불러와 위쪽의 흰색을 밝게 유지하고 아래쪽에만 음영을 더합니다. Twin 读取应用原始图标，保持上方的白色明亮，只在下方逐渐加深阴影。 <!-- beta 0 -->
+
 ## [1.0.4] - Unreleased
 
 ### Added

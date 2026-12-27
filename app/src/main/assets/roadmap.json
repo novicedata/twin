@@ -1013,6 +1013,18 @@
           "beta": true
         }
       ]
+    },
+    {
+      "release": "1.0.5",
+      "items": [
+        {
+          "icon": "apps",
+          "color": "#64D2FF",
+          "title": "Icon colours · 아이콘 색상 · 图标颜色",
+          "detail": "Twin reads the app’s original icon so whites stay bright above the lower shade. 앱 원본 아이콘을 불러와 위쪽의 흰색을 밝게 유지하고 아래쪽에만 음영을 더합니다. Twin 读取应用原始图标，保持上方的白色明亮，只在下方逐渐加深阴影。",
+          "status": "done"
+        }
+      ]
     }
   ]
 }

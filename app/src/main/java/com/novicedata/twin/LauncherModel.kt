@@ -2,8 +2,10 @@ package com.novicedata.twin
 
 import android.app.Application
 import android.content.ComponentName
+import android.content.pm.ActivityInfo
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.content.Context
 import android.graphics.Bitmap
@@ -857,8 +859,11 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
         }
         val label = info.label.toString()
         return iconCache[id]?.takeIf { it.label == label && it.available && it.component == info.componentName } ?: run {
-            val icon = runCatching { info.getBadgedIcon(0) }.getOrElse { getApplication<Application>().packageManager.defaultActivityIcon }
-            val tile = IconSubstitution.icon(getApplication(), info.componentName.packageName, zoom) ?: launcherIcon(icon, zoom)
+            val app = getApplication<Application>()
+            val tile = IconSubstitution.icon(app, info.componentName.packageName, zoom) ?: run {
+                val icon = installedIcon(app.packageManager, info.activityInfo, descriptor.isPersonal) { info.getBadgedIcon(0) }
+                launcherIcon(icon, zoom)
+            }
             AppEntry(id, label, tile, info.componentName, profile, descriptor.userSerial, descriptor.label,
                 !descriptor.isPersonal, available = true, kind = descriptor.kind).also {
                 iconCache[id] = it
@@ -1829,6 +1834,22 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
         launcherApps.unregisterCallback(callback)
         if (TwinSettingsBridge.liveModel?.get() === this) TwinSettingsBridge.liveModel = null
     }
+}
+
+/**
+ * A launcher drawable can already have a night shade and a frame flattened into it. Read the
+ * activity's own resource (including alias overrides) before measuring the glyph or adding light.
+ * Keep Android's badges for other profiles and its fallback for missing or inaccessible resources.
+ */
+internal fun installedIcon(pm: PackageManager, activity: ActivityInfo, personal: Boolean, badged: () -> Drawable): Drawable {
+    if (personal) {
+        val original = runCatching {
+            val id = activity.iconResource
+            if (id == 0) null else pm.getResourcesForApplication(activity.applicationInfo).getDrawable(id, null)
+        }.getOrNull()
+        if (original != null) return original
+    }
+    return runCatching(badged).getOrElse { pm.defaultActivityIcon }
 }
 
 /**

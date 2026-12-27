@@ -1,15 +1,19 @@
 package com.novicedata.twin
 
+import android.content.pm.ActivityInfo
+import android.content.pm.ApplicationInfo
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.ColorDrawable
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -19,6 +23,32 @@ import org.robolectric.annotation.GraphicsMode
 class LauncherIconFillTest {
     private fun layer(drawLayer: Canvas.() -> Unit) = object : ColorDrawable() {
         override fun draw(canvas: Canvas) = canvas.drawLayer()
+    }
+
+    @Test fun `a dimmed launcher copy cannot grey the original activity icon before the glass shade`() {
+        val app = RuntimeEnvironment.getApplication()
+        val activity = ActivityInfo().apply {
+            applicationInfo = app.applicationInfo
+            icon = android.R.color.white
+        }
+        val tile = launcherIcon(installedIcon(app.packageManager, activity, personal = true) {
+            ColorDrawable(Color.rgb(207, 207, 207))
+        })
+        assertEquals(Color.WHITE, tile.getPixel(144, 40))
+        assertEquals(Color.WHITE, tile.getPixel(144, 144))
+        assertTrue(Color.red(tile.getPixel(144, 240)) in 240..244)
+    }
+
+    @Test fun `an inherited adaptive icon keeps its layers and other profiles keep their badge`() {
+        val app = RuntimeEnvironment.getApplication()
+        val activity = ActivityInfo().apply {
+            applicationInfo = ApplicationInfo(app.applicationInfo).apply { icon = R.mipmap.ic_launcher }
+        }
+        val badged = ColorDrawable(Color.GRAY)
+        assertTrue(installedIcon(app.packageManager, activity, personal = true) { badged } is AdaptiveIconDrawable)
+        assertSame(badged, installedIcon(app.packageManager, activity, personal = false) { badged })
+        activity.applicationInfo.icon = 0
+        assertSame(badged, installedIcon(app.packageManager, activity, personal = true) { badged })
     }
 
     @Test fun `a circle on an opaque backing covers both the sides and the squircle corners`() {

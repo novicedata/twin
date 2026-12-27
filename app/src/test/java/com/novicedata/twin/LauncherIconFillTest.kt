@@ -26,13 +26,27 @@ class LauncherIconFillTest {
             drawCircle(144f, 144f, 68f, Paint().apply { color = Color.GREEN })
         })
         val tile = launcherIcon(icon)
-        for ((x, y) in listOf(12 to 144, 275 to 144, 32 to 32, 255 to 255)) {
+        for ((x, y) in listOf(12 to 144, 275 to 144, 32 to 32)) {
             assertTrue("green at ($x, $y)", Color.green(tile.getPixel(x, y)) > 245)
         }
+        // The lower corner should be as green as the shaded centre of its row.
+        assertTrue(Color.green(tile.getPixel(144, 255)) in 237..241)
+        assertEquals(tile.getPixel(144, 255), tile.getPixel(255, 255))
         assertEquals(0, Color.alpha(tile.getPixel(0, 0)))
     }
 
-    @Test fun `white between enlarged blue strokes stays white under the body shade`() {
+    @Test fun `the upper body keeps its original colour and the shade preserves gaps`() {
+        val colour = Color.rgb(64, 128, 192)
+        val tile = launcherIcon(layer {
+            drawColor(colour)
+            drawRect(128f, 208f, 160f, 256f, Paint().apply { blendMode = android.graphics.BlendMode.CLEAR })
+        })
+        assertEquals(colour, tile.getPixel(144, 40))
+        assertEquals(colour, tile.getPixel(144, 144))
+        assertEquals(0, Color.alpha(tile.getPixel(144, 240)))
+    }
+
+    @Test fun `enlarged blue strokes and the white between them darken gradually toward the bottom`() {
         val icon = AdaptiveIconDrawable(ColorDrawable(Color.WHITE), layer {
             val blue = Paint().apply { color = Color.BLUE }
             drawRect(72f, 72f, 216f, 104f, blue)
@@ -40,9 +54,16 @@ class LauncherIconFillTest {
         })
         val tile = launcherIcon(icon)
         // At 2x the left stroke spans x = 0..63. Sample its centre clear of the curved glass rim.
-        assertEquals(Color.BLUE, tile.getPixel(32, 240))
-        assertEquals(Color.WHITE, tile.getPixel(90, 240))
-        assertEquals(Color.BLUE, tile.getPixel(144, 240))
+        assertEquals(Color.BLUE, tile.getPixel(32, 120))
+        assertEquals(Color.WHITE, tile.getPixel(90, 120))
+        assertEquals(Color.BLUE, tile.getPixel(144, 120))
+        for ((y, range) in listOf(192 to 248..251, 240 to 240..244)) {
+            val level = Color.red(tile.getPixel(90, y))
+            assertTrue("white level at y=$y was $level", level in range)
+            assertEquals(Color.rgb(level, level, level), tile.getPixel(90, y))
+            assertEquals(Color.rgb(0, 0, level), tile.getPixel(32, y))
+            assertEquals(Color.rgb(0, 0, level), tile.getPixel(144, y))
+        }
     }
 
     @Test fun `a flattened solid frame and a transparent frame give the same centred fit`() {

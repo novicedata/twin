@@ -988,6 +988,18 @@
           "beta": true
         }
       ]
+    },
+    {
+      "release": "1.0.3",
+      "items": [
+        {
+          "icon": "apps",
+          "color": "#64D2FF",
+          "title": "Icon shading · 아이콘 음영 · 图标阴影",
+          "detail": "App icons keep their original colours at the top and darken gradually toward the bottom. 앱 아이콘 위쪽은 원래 색을 유지하고 아래로 갈수록 음영이 짙어집니다. 应用图标顶部保留原色，阴影向底部逐渐加深。",
+          "status": "done"
+        }
+      ]
     }
   ]
 }

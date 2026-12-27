@@ -1,3 +1,9 @@
+---
+id: twin-icon-shade
+status: done
+created: 2026-12-27
+branch: liquid-floating-rail
+---
 # Twin icon shade gradient
 
 ## Problem (owner's words, 2026-12-27)

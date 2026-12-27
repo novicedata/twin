@@ -9,6 +9,11 @@ from 27.b.1.4.3 this fork numbered its builds IOS.b.MAJOR.MINOR.BUILD. This file
 release sorts correctly and installs over the one before it.
 Twin shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [1.0.3] - Unreleased
+
+### Added
+- **Icon shading · 아이콘 음영 · 图标阴影** App icons keep their original colours at the top and darken gradually toward the bottom. 앱 아이콘 위쪽은 원래 색을 유지하고 아래로 갈수록 음영이 짙어집니다. 应用图标顶部保留原色，阴影向底部逐渐加深。 <!-- beta 0 -->
+
 ## [1.0.2] - Unreleased
 
 ### Added

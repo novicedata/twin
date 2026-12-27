@@ -2007,9 +2007,8 @@ private fun tileClip(bitmap: Bitmap): Bitmap {
 }
 
 /**
- * The iOS 27 glass light, baked into the tile itself (27.b.8.4): the same layers AppIcon used to lay
- * over the bitmap at draw time — the body ramp, the top gloss, the bottom reflection, the rim's three
- * shells, at the same measured values — drawn once here, inside the tile's own corner, so every surface
+ * The iOS 27 glass light, baked into the tile itself (27.b.8.4). The lower body shade, top gloss,
+ * bottom reflection and three rim shells are drawn once inside the tile's own corner, so every surface
  * that shows the bitmap (the pin list's rows, folder minis, search results) carries the light without
  * asking for it. AppIcon keeps its overlay only for the sources that never pass through here: a user's
  * picture, an icon pack's art, the live faces. The substituted tiles are not baked — their artwork
@@ -2028,12 +2027,12 @@ private fun bakeGlassLight(bitmap: Bitmap): Bitmap {
     }
     canvas.save()
     canvas.clipPath(superellipseAndroidPath(0f, 0f, w, h, TILE_ICON_EXPONENT, tangent))
-    // Overlay keeps white white and saturated channels intact under the body ramp.
-    // The specular highlights and rim below still reflect white over the artwork.
-    val body = gradient(0f, h,
-        intArrayOf(white(.16f), white(0f), black(0f), black(.085f)), floatArrayOf(0f, .55f, .55f, 1f))
-    body.blendMode = BlendMode.OVERLAY
-    canvas.drawRect(0f, 0f, w, h, body)
+    // Leave the upper body in its original colour. SRC_ATOP shades even white and
+    // saturated artwork while keeping transparent gaps clear.
+    val shadeTop = h * .55f
+    val shade = gradient(shadeTop, h, intArrayOf(black(0f), black(.085f)), floatArrayOf(0f, 1f))
+    shade.blendMode = BlendMode.SRC_ATOP
+    canvas.drawRect(0f, shadeTop, w, h, shade)
     // The specular band across the top.
     val glossH = h * .07f
     canvas.drawRect(0f, 0f, w, glossH, gradient(0f, glossH,

@@ -1553,7 +1553,7 @@
     <string name="wallpaper_copy_status_live">未使用。动态壁纸没有可复制的图片。</string>
     <string name="wallpaper_copy_status_failed">未使用。无法读取壁纸。</string>
     <string name="blur_wallpaper_copy">模糊主屏幕壁纸</string>
-    <string name="blur_wallpaper_copy_note">在所有屏幕上使用柔化并略微调暗的壁纸副本。关闭后恢复原图。文件夹、小组件、App 资源库和搜索使用相同的模糊效果，且只应用一次。</string>
+    <string name="blur_wallpaper_copy_note">在所有屏幕上使用柔化并略微调暗的壁纸。关闭后恢复原图，文件夹图标和侧边程序坞后方也会显示原图。</string>
     <string name="twin_wallpaper_note">在此选择的图片是该屏幕专属的 Twin 壁纸：它会被裁剪以铺满屏幕，并作为该屏幕的副本保存，因此无论系统壁纸是什么，主屏幕及其玻璃效果都会绘制它。系统自身的界面仍使用系统壁纸。</string>
     <string name="twin_wallpaper_cover">外屏</string>
     <string name="twin_wallpaper_portrait">内屏（竖向）</string>

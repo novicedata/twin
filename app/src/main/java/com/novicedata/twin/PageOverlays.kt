@@ -258,8 +258,7 @@ internal fun FolderOverlays(
  * first frame of the travel. What it read from the screen that held it is published instead: the
  * pager's page, the workspace's standing and the screen's shown rows come through
  * [FolderOpening], struck by the screen that owns the pager, and a carry's drop finishes
- * through the same bridge. [sharedBlurPx] is
- * the shared overlay radius in pixels, the one the folder's field is struck from.
+ * through the same bridge. [folderGround] shares the already blurred scene with the card.
  */
 @Composable
 internal fun HomeFolderOverlay(
@@ -276,7 +275,7 @@ internal fun HomeFolderOverlay(
     haptic: HapticFeedback,
     homeEdit: HomeEditMode,
     homeView: android.view.View,
-    sharedBlurPx: Float,
+    folderGround: com.kyant.backdrop.Backdrop?,
     onLaunchFrom: (AppEntry, android.graphics.Rect?) -> Unit
 ) {
     overlays.folder?.let { id ->
@@ -310,7 +309,7 @@ internal fun HomeFolderOverlay(
                 onMoveOut = { appId, destination ->
                     if (model.removeAppFromFolder(id, appId, destination)) overlays.folder = model.folder(id)?.id
                 },
-                sharedBlurPx = sharedBlurPx)
+                folderGround = folderGround)
         } ?: LaunchedEffect(id) { overlays.folder = null }
     }
 }

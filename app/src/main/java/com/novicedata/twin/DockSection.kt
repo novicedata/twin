@@ -127,10 +127,12 @@ internal fun BoxScope.DockSection(
         derivedStateOf { !geometry.horizontalDock && libraryBlurStep(nativePager.libraryTravel()) >= 0 }
     }
     val iconsOnly = defocused && isRenderEffectSupported() && !SafeMode.active
-    val dockBlur = wallpaperBlurDp(if (geometry.horizontalDock) glassRecipe.blurDp else TWIN_RAIL_BLUR_DP)
+    // Panels always filter the original. The dock follows the user's visible wallpaper.
+    val dockGround = LocalWallpaperField.current?.selectedLayer ?: homeBackdrop
+    val dockBlur = if (geometry.horizontalDock) wallpaperBlurDp(glassRecipe.blurDp) else 0f
     val dockSurface = if (iconsOnly) Modifier.libraryDefocus(nativePager, padEdges = true)
     else Modifier
-        .then(if (isRenderEffectSupported()) Modifier.drawBackdrop(homeBackdrop, shape = { RoundedCornerShape(dockCorner) },
+        .then(if (isRenderEffectSupported()) Modifier.drawBackdrop(dockGround, shape = { RoundedCornerShape(dockCorner) },
             effects = { twinGlassEffects(dockBlur, glassRecipe.bandDp, glassRecipe.strengthDp) },
             highlight = { rimHighlight },
             shadow = null,
@@ -184,7 +186,7 @@ internal fun BoxScope.DockSection(
                 magnify = FeatureScopes.on(state.featureScopes, "dockMagnify", state.dockMagnify, screenFor(wide)) &&
                     !LocalReduceMotion.current, leftHanded = state.leftHanded, horizontal = geometry.horizontalDock,
                 magnifyAmount = TweakOptions.magnifyAmount(state.tweakOptions), magnifyTick = TweakOptions.on(state.tweakOptions, "dockMagnify", "tick"),
-                backdrop = homeBackdrop)
+                backdrop = dockGround)
         }
     } }
 }

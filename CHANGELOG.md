@@ -9,6 +9,11 @@ from 27.b.1.4.3 this fork numbered its builds IOS.b.MAJOR.MINOR.BUILD. This file
 release sorts correctly and installs over the one before it.
 Twin shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [1.0.12] - Unreleased
+
+### Added
+- **Home blur · 홈 화면 흐림 · 主屏幕模糊** The search bar fades to clear. Search results and open folders blur the icons and widgets behind them. Folder icons and the side dock follow your wallpaper choice. 검색창 아래쪽이 투명해집니다. 검색 결과와 열린 폴더 뒤로 아이콘과 위젯이 흐리게 보입니다. 폴더 아이콘과 사이드 독은 배경화면 설정을 따릅니다. 搜索栏底部渐变为透明。搜索结果和打开的文件夹后方的图标与小组件会变得模糊。文件夹图标和侧边程序坞跟随壁纸设置。 <!-- beta 0 -->
+
 ## [1.0.11] - Unreleased
 
 ### Added

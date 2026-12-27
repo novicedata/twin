@@ -48,27 +48,12 @@ internal object TwinGlass {
 }
 
 /**
- * What sits behind an open folder (Home's folder panel), and what the card itself is
- * made of. The dim is a light veil — a tenth, struck by hand against the Duo (27.b.8.7.74): the blurred field behind does
- * the hiding, and the veil only takes the edge off it, where until this build a .55 dim stood over the blur and the field
- * read as a gray plate. The card is a white frost over the same field (27.b.8.7.76, restruck to the one measure in
- * 27.b.8.7.79): measured off the Duo's own folder, its panel stands BRIGHTER than the field behind it — .27 of white
- * over the blur, struck evenly off the panel's own readings (.25 at its foot, .29 at its head) — where Twin's card was a dark
- * tint at .55 and read inverted against it. Since 27.b.8.7.83 the card's frost falls as a gradient — white
- * at its head easing to less at its foot, about the struck measure between them — where the flat .27 read dull against
- * the Duo's own fall. The fall stands lower since 27.b.8.7.84, at the owner's word that
- * the Duo's panel stands more transparent than Twin's: the gradient at .22 easing to .12. (A panel once held a
- * picture of its scene inside itself, 27.b.8.7.81, under a lighter veil of its own; the picture and its veil are
- * gone in 27.b.8.7.86, at the owner's word — the gradient frost is the panels' only fill again, as it was before
- * the picture came.) The scene's tones show through the frost, blurred by the field standing in
- * Home's window behind the folder's own, and the shared trim (.70) rides its edge — the panel itself samples and records
- * nothing, so the glass costs no recording. Home is blurred behind by the shared overlay blur, the one the app menu and
- * Spotlight stand on, with the folder counting toward it (27.b.8.7.73) — at the folder's own softer share of the radius
- * when the folder stands alone (see [FIELD_BLUR_FRACTION]). Reduce Transparency, and a missing window blur, get the
- * stronger dim and a solid card.
+ * Home folders share a fixed blur of the complete scene with the glass card.
+ * Library categories use the progressive field below. Reduce Transparency
+ * uses a stronger dim and a solid card.
  */
 internal object FolderBackdrop {
-    /** Used only when there is no cached field. Its pixels already include the dim. */
+    /** The scene starts from the original wallpaper, so apply the dim once over the whole scene. */
     const val SCRIM = 1f - WallpaperFrost.BRIGHTNESS
     /** Dim when there is no blur to help: Reduce Transparency, or the system has window blur off. */
     const val SCRIM_SOLID = .78f
@@ -180,15 +165,6 @@ internal object FolderBackdrop {
      * stands exactly as it stood.
      */
     fun fieldBlurPxAt(level: Float, sharedPx: Float): Float = fieldBlurPx(sharedPx) * level.coerceIn(0f, 1f)
-    /**
-     * The share of the struck field radius Home's own folder's field stands at (27.b.8.10.7):
-     * the field thins with the panel's own blur, 17 of its 20, so where the shared radius
-     * stands whole the home folder's field stands at 17 dp in place of 20. The category
-     * folder's field keeps the whole share at every level, as it always has.
-     */
-    const val HOME_FIELD_SHARE = .85f
-    /** The radius Home's own folder's field blurs at, in pixels: its struck field radius at [HOME_FIELD_SHARE]. */
-    fun homeFieldBlurPx(sharedPx: Float): Float = fieldBlurPx(sharedPx) * HOME_FIELD_SHARE
     /** One reversible fade for the fixed Home blur. Ease into full coverage without a switch. */
     fun blurLevel(open: Float, solid: Boolean): Float {
         if (solid) return 0f
@@ -346,7 +322,7 @@ internal class FolderFieldBlur {
  */
 internal const val PANEL_GLASS_REFRACTION_BOOST = 1.5f
 
-/** Fallback for the foreground behind a glass panel when Twin has no wallpaper copy. */
+/** Fallback when the folder card has no filtered scene to sample. */
 internal const val FOLDER_PANEL_BLUR_DP = 17f
 
 /**
@@ -396,11 +372,15 @@ internal object PanelGlass {
         if (backdrops[owner] != post) backdrops[owner] = post
     }
     fun clearBackdrop(owner: Any) { backdrops.remove(owner) }
-    /** The ground a panel of [kind] over [owner] samples, when the screen that strikes it stands. */
+    /** The posted scene includes the original wallpaper, pager and dock, in that order. */
+    fun scene(owner: Any?, kind: Kind): Backdrop? =
+        owner?.let { backdrops[it] }?.takeIf { it.first == kind }?.second
+
+    /** Menus that only need the wallpaper can still skip live filtering. */
     @androidx.compose.runtime.Composable
     fun backdrop(owner: Any?, kind: Kind): Backdrop? {
         if (kind == Kind.HOME) LocalWallpaperField.current?.let { return it.layer }
-        return owner?.let { backdrops[it] }?.takeIf { it.first == kind }?.second
+        return scene(owner, kind)
     }
 }
 

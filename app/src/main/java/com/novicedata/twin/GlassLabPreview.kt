@@ -264,10 +264,7 @@ private fun GlassLabRailScene(state: LauncherState, modifier: Modifier = Modifie
         widgetsFillRows = FeatureGate.WIDGETS_FILL_ROWS.isOpen(context),
         shrinkIconsForRows = state.homeRows > BASE_APP_ROWS,
         duoSpacing = FeatureGate.DUO_SPACING.isOpen(context))
-    val field = LocalWallpaperField.current
-    val sceneBackdrop = if (field == null) rememberLayerBackdrop() else rememberLayerBackdrop(onDraw = {
-        drawLauncherBackground(field.image, horizontalFraction = WallpaperPlacement.fraction, colorFilter = field.dim)
-    })
+    val sceneBackdrop = rememberLayerBackdrop()
     val appsById = remember(state.apps) { state.apps.associateBy { it.id } }
     val dockApps = remember(state.dock, appsById) { state.dock.filterNotNull().mapNotNull(appsById::get) }
     LabProjectedStage(modifier) {
@@ -348,13 +345,12 @@ private fun GlassLabRail(state: LauncherState, preset: LayoutPreset, geometry: H
     val dockGlassTint = DockGlassTint
     // The rail form's fixed tint, as DockSection reads it since 27.b.8.7.93.
     val dockGlassAlpha = TWIN_RAIL_TINT_ALPHA
-    val railBlur = wallpaperBlurDp(TWIN_RAIL_BLUR_DP)
     val railShape = RoundedCornerShape((preset.dockWidth * DUO_RAIL_RADIUS_FRACTION).dp)
     // The places the Side Bar shows whole, as DockSection shows them.
     val shownApps = dockApps.take(geometry.dockShownSlots)
     Box(Modifier.width(preset.dockWidth.dp).height(geometry.dockHeight.dp)
         .then(if (isRenderEffectSupported()) Modifier.drawBackdrop(backdrop, shape = { railShape },
-            effects = { twinGlassEffects(railBlur, recipe.bandDp, recipe.strengthDp) },
+            effects = { twinGlassLens(recipe.bandDp, recipe.strengthDp) },
             highlight = { rimHighlight },
             shadow = null,
             onDrawSurface = { drawRect(dockGlassTint.copy(alpha = dockGlassAlpha), blendMode = BlendMode.Luminosity) })

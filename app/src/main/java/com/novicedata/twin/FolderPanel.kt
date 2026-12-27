@@ -80,10 +80,8 @@ internal fun FolderPanel(
     editing: Boolean = true,
     /** Home receives the drop once the finger leaves this panel. */
     onCarryStart: (() -> Unit)? = null, onCarryFinish: (cancelled: Boolean) -> Unit = {},
-    /** The shared overlay blur radius in pixels, the one the folder's field is struck from: the panel's own glass
-     *  read the field's share of it, as the split layer in Home's window read it until 27.b.8.10.0, and takes its
-     *  own struck blur since 27.b.8.10.3 — the radius stands here as the host's offer, unread by the panel now. */
-    sharedBlurPx: Float = 0f,
+    /** The same fixed, reduced-resolution blur that fades in behind the card. */
+    folderGround: com.kyant.backdrop.Backdrop? = null,
 ) {
     // The Performance log counts the frames while the folder opens (its entrance runs well inside this).
     LaunchedEffect(Unit) {
@@ -477,31 +475,12 @@ internal fun FolderPanel(
             val folderLabelLine = with(LocalDensity.current) { (LocalLabelSize.current.lineSp * glanceFontFactor(fontScale)).sp.toDp().value }
             val folderRowHeight = (folderIconDp + TwinSpace.SNUG + folderLabelLine).dp
             val folderRowGap = ((folderH - 56.8f - 3f * (folderIconDp + TwinSpace.SNUG + folderLabelLine)) / 2f).dp
-            // The card's fill (27.b.8.7.86): the gradient frost and the sheen over it, one stack.
-            // The picture of the scene the panel laid inside itself from 27.b.8.7.81 is gone, at
-            // the owner's word — the fill is the plain state the panels kept before the picture
-            // came, the gradient struck in 27.b.8.7.84 (.22 of white at the head easing to .12 at
-            // the foot), and the sheen rides over it as it did. The stack stands in one layer so
-            // the lab's panel knobs read it whole: the stack's master alpha (how far the field
-            // behind shows through) and its brightness ride the layer, and the veil's own tint
-            // multiplier rides the brush — three knobs at three places, none of them touching the
-            // apps above the fill. A solid or clear card takes neither fill, as it takes no sheen.
-            // Since 27.b.8.10.0 that stack is the fallback only: the panel stands in Home's
-            // window now, so a glass card takes the true glass itself — the chain over the ground
-            // Home posts, at the very stack the split layer laid under the settled panel until
-            // this build (the panel's own struck blur — the field's share of the shared radius
-            // with the recipe's blur over it until 27.b.8.10.3, the panel's own depth at the
-            // search panel's measure since — the recipe's strength struck half again harder at
-            // the panel's own call, the panel's own tint in Luminosity at its own struck alpha
-            // since 27.b.8.10.8, where the palette tint at the recipe's alpha stood) — from
-            // the first frame of the travel, with
-            // no gate and no lift. The lens takes the panel's corner-based twin (27.b.8.8.7), as
-            // the split layer's did: the plain panel shape is a type the lens refuses. Where the
-            // ground is not in hand, or the chain cannot stand, the painted fill below stands
-            // whole, exactly as it stood before the split glass came.
+            // The card refracts the same blurred image and dim seen around it.
+            // Before the field is available, filter the posted Home scene in the
+            // card itself. Keep the painted fallback when glass is unavailable.
             val panelRecipe = rememberGlassRecipe()
             if (folderLook.background == FolderBackground.GLASS && !solidGlass) {
-                val groundBackdrop = PanelGlass.backdrop(glassOwner, PanelGlass.Kind.HOME)
+                val groundBackdrop = folderGround ?: PanelGlass.scene(glassOwner, PanelGlass.Kind.HOME)
                 if (groundBackdrop != null && isRenderEffectSupported()) {
                     val glassShape = remember { SuperellipsePanelGlassShape(TILE_ICON_EXPONENT, 38.dp) }
                     // The panel's own tint (27.b.8.10.8), struck for this panel alone and
@@ -510,7 +489,7 @@ internal fun FolderPanel(
                     // same way off the recipe the panel already holds.
                     val glassTint = FOLDER_PANEL_TINT
                     val glassTintAlpha = panelRecipe.folderPanelTintAlpha
-                    val glassBlurDp = wallpaperBlurDp(FOLDER_PANEL_BLUR_DP)
+                    val glassBlurDp = if (folderGround != null) 0f else FOLDER_PANEL_BLUR_DP
                     // The tile's place in the geometry words the panel and the card already
                     // speak (27.b.8.10.19): IconBounds hands the tile as the framework's
                     // integer rect, and the grow's inverse reads it as a plain rect of
@@ -534,9 +513,7 @@ internal fun FolderPanel(
                     // stand untouched. The
                     // struck frame is recorded whole into the plate's layer; the frame between
                     // replays that recording, so only the glass's sample stands one frame
-                    // stale — and at a frost 17 deep a frame's worth of travel does not read
-                    // in it. A finger's
-                    // frames never raise the gate (the predictive swipe drives the value by
+                    // stale. A finger's frames never raise the gate (the predictive swipe drives the value by
                     // snaps), and the animation's end lowers it, so the plate
                     // is struck once more live at the very seat it came to rest in.
                     val lensStrikeInterval = panelRecipe.folderLensStrikeInterval

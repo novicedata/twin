@@ -10,14 +10,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
-/** Glass samples the cached wallpaper layer where available. Without a copy
- * the pager supplies foreground content for the live fallback. */
+/** Tiles sample only the selected wallpaper. The panel scene includes the pager
+ * over the original, so its blur never starts from a prefiltered wallpaper. */
 internal class HomeBackdrops(
     val wallpaper: LayerBackdrop,
     val pager: LayerBackdrop,
@@ -49,19 +50,23 @@ internal fun HomeBackground(
     // moves it (DYN-11: Reduce Motion leaves it still); the copy is a picture with no spare width to slide,
     // so it stays where it is.
     val backgroundMoves = !LocalReduceMotion.current
-    // The layer's recording can differ from the visible wallpaper. Glass always
-    // samples the finished frost, even on a sharp Home or halfway through a swipe.
     val field = LocalWallpaperField.current
-    val wallpaperBackdrop = field?.layer ?: rememberLayerBackdrop(onDraw = TwinRecWallpaperOnDraw)
+    val original = field?.originalLayer ?: rememberLayerBackdrop(onDraw = TwinRecWallpaperOnDraw)
+    val wallpaperBackdrop = field?.selectedLayer ?: original
     val pagerBackdrop = rememberLayerBackdrop(onDraw = TwinRecPagerOnDraw)
-    val homeBackdrop = field?.layer ?: rememberCombinedBackdrop(wallpaperBackdrop, pagerBackdrop)
+    val homeBackdrop = rememberCombinedBackdrop(original, pagerBackdrop)
     // Keeps the copy of Android's wallpaper (SystemWallpaperCopy.kt) current, so the layer above can hold the
     // wallpaper itself and not only the pages over it. Draws nothing.
     SystemWallpaperCopyKeeper()
     if (copyInHand || !showsWallpaper) {
-        Box(Modifier.layerBackdrop(wallpaperBackdrop)) {
+        // Isolate the two static image recordings from pager and swipe invalidations.
+        // The baked Home image itself is below the foreground recording in MainActivity.
+        if (field != null) {
+            Box(Modifier.fillMaxSize().graphicsLayer().layerBackdrop(original).layerBackdrop(field.layer))
+        }
+        if (field?.onHome != true) Box(if (field == null) Modifier.layerBackdrop(original) else Modifier) {
             DuneWallpaper(Modifier.foldMotionWallpaper())
-            if (field != null && !field.onHome && todayBlurAlpha != null) {
+            if (field != null && todayBlurAlpha != null) {
                 val frostAlpha = remember(nativePager, todayBlurAlpha) {
                     {
                         wallpaperFrostAlpha(

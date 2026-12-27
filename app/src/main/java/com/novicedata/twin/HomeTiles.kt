@@ -433,22 +433,13 @@ internal fun FolderTile(folder: FolderEntry, apps: Map<String, AppEntry>, size: 
             // clip keeps the tile's superellipse for its silhouette; the trim is the glass's thin
             // rim where the flat plate's plain border stood. With no backdrop in hand, or on a
             // runtime without render effects, the tile keeps the flat plate it stood at.
-            // The tile's glass reads the rail's own measures whole (27.b.8.7.94, the owner's
-            // word): the frost is the rail's blur (TWIN_RAIL_BLUR_DP, where the shared recipe's
-            // 1.2 stood), the band and the strength the recipe's as the rail reads them, and
-            // the surface is the rail's one wash — DockGlassTint at the rail's fixed share,
-            // drawn by luminosity. The white veil the plain tile wore since 27.b.8.7.90 (the
-            // folder panels' .27) goes: it was the milk in the tile's colour, and the rail
-            // wears no veil over its glass. A folder the owner coloured keeps its colour over
-            // the glass at the strength the flat plate stood at (.78), with the rail's tint
-            // over it as it stood since 27.b.8.7.93.
+            // The tile samples the selected wallpaper and adds only the rail lens and tint.
             val glassRecipe = rememberGlassRecipe()
             val rimHighlight = rememberTwinRimHighlight()
             val railTint = DockGlassTint
             val tileGlassShape = RoundedCornerShape((size * TILE_ICON_TANGENT_FRACTION).dp)
-            val tileBlur = wallpaperBlurDp(TWIN_RAIL_BLUR_DP)
             val plate = if (backdrop != null && isRenderEffectSupported()) Modifier.drawBackdrop(backdrop, shape = { tileGlassShape },
-                effects = { twinGlassEffects(tileBlur, glassRecipe.bandDp, glassRecipe.strengthDp) },
+                effects = { twinGlassLens(glassRecipe.bandDp, glassRecipe.strengthDp) },
                 highlight = { rimHighlight },
                 shadow = null,
                 onDrawSurface = { if (tint != null) drawRect(tint.copy(alpha = .78f))

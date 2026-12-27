@@ -22,10 +22,10 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 internal object WallpaperFrost {
-    // Galaxy Recents vs Home, 1248 px across. Exposed paper was 185 vs 234.
-    // Fitting the visible margins after aligning the crops gave sigma ~75 px.
-    const val BRIGHTNESS = .8f
-    private const val SIGMA = 75f / 1248f
+    // Fit to the unobstructed area of paired iPhone Home screens (see tasks/twin-blur-fix.md).
+    // Sigma is a fraction of the visible short edge. Brightness approximates the luma change.
+    const val BRIGHTNESS = .90f
+    private const val SIGMA = .05f
     const val MAX_SIDE = 256
 
     // For three box passes the total variance on each axis is r * (r + 1).
@@ -54,6 +54,11 @@ internal object WallpaperFrost {
             dim(pixels)
         }
 
+    // Android RenderEffect converts radius to sigma as radius / sqrt(3) + 0.5.
+    // Convert after downsampling so the half-pixel offset is in the layer's own units.
+    fun sceneRadiusPx(shortSidePx: Float, strength: Float = 1f): Float =
+        ((shortSidePx * SIGMA * strength - .5f) * 1.73205f).coerceAtLeast(0f)
+
     fun liveRadius(hasField: Boolean, fallback: Float): Float = if (hasField) 0f else fallback
 
     private const val KEY = "blurWallpaperCopy"
@@ -69,9 +74,18 @@ internal object WallpaperFrost {
     }
 }
 
-/** The existing wallpaper layer records just this image. Glass can sample it without
- * replaying the pager, blurring icons or filtering a previous surface's output. */
-internal class WallpaperField(val image: ImageBitmap, val layer: LayerBackdrop, val onHome: Boolean, val dim: ColorFilter?)
+/** Keep the original available for effects that filter a whole scene. The cached
+ * image is only for surfaces that display the finished wallpaper directly. */
+internal class WallpaperField(
+    val original: ImageBitmap,
+    val image: ImageBitmap,
+    val originalLayer: LayerBackdrop,
+    val layer: LayerBackdrop,
+    val onHome: Boolean,
+    val dim: ColorFilter?,
+) {
+    val selectedLayer: LayerBackdrop get() = if (onHome) layer else originalLayer
+}
 
 internal val LocalWallpaperField = compositionLocalOf<WallpaperField?> { null }
 
@@ -79,21 +93,28 @@ internal val LocalWallpaperField = compositionLocalOf<WallpaperField?> { null }
 internal fun rememberWallpaperField(dimInDarkMode: Boolean): WallpaperField? {
     val key = wallpaperCopyKeyFor(LocalConfiguration.current)
     val bitmap = SystemWallpaperCache.frostFor(key) ?: return null
+    val sharp = SystemWallpaperCache.originalFor(key) ?: return null
+    val original = remember(sharp) { sharp.asImageBitmap() }
     val image = remember(bitmap) { bitmap.asImageBitmap() }
     // Home already applies this optional user setting above its pager wallpaper.
     // Glass and the full-screen overlays are outside that dim, so match it in their image draw.
     val dim = remember(dimInDarkMode) {
         if (dimInDarkMode) ColorFilter.tint(Color.Black.copy(alpha = .3f), BlendMode.SrcAtop) else null
     }
+    val originalLayer = rememberLayerBackdrop(onDraw = {
+        drawLauncherBackground(original, horizontalFraction = WallpaperPlacement.fraction, colorFilter = dim)
+    })
     val layer = rememberLayerBackdrop(onDraw = {
         TwinRecCounters.noteWallpaper()
         drawLauncherBackground(image, horizontalFraction = WallpaperPlacement.fraction, colorFilter = dim)
     })
     val onHome = SystemWallpaperCache.blurred
-    return remember(image, layer, onHome, dim) { WallpaperField(image, layer, onHome, dim) }
+    return remember(original, image, originalLayer, layer, onHome, dim) {
+        WallpaperField(original, image, originalLayer, layer, onHome, dim)
+    }
 }
 
-/** A single copy also obscures the Home icons behind an open folder or sheet. */
+/** Fade the finished wallpaper over Home for wallpaper-only transitions. */
 @Composable
 internal fun WallpaperFieldImage(image: ImageBitmap, modifier: Modifier = Modifier, colorFilter: ColorFilter? = null,
     opacity: () -> Float = { 1f }) {
@@ -105,8 +126,7 @@ internal fun WallpaperFieldImage(image: ImageBitmap, modifier: Modifier = Modifi
     }
 }
 
-/** A live blur is only needed when Android draws the wallpaper behind the window
- * and Twin has no copy. A requested preference alone is insufficient. */
+/** Wallpaper-only glass can skip a live filter whenever the finished copy exists. */
 @Composable
 internal fun wallpaperBlurDp(fallback: Float): Float =
     WallpaperFrost.liveRadius(LocalWallpaperField.current != null, fallback)

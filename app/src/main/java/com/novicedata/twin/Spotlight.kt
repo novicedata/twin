@@ -171,8 +171,6 @@ internal object RecentApps {
 internal fun SpotlightOverlay(visible: Boolean, progress: () -> Float, state: LauncherState, onClose: () -> Unit,
     onLaunch: (AppEntry) -> Unit, onAddToHome: (AppEntry) -> Unit, onOpenTwinSetting: (CustomizationPage, String?) -> Unit = { _, _ -> }) {
     OverlayBackHandler(visible, onClose)
-    // Composed while visible or still animating out; every layer follows the one shared spring,
-    // so scrim, content and the blurred Home behind always move together.
     // Composed while visible or animating out. (A pre-warmed hidden copy measured no faster and stole
     // keyboard focus from the visible one, so it was removed.)
     var composed by remember { mutableStateOf(false) }
@@ -347,14 +345,10 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
     val leftInset = if (rtl) coverEnd else coverStart
     val rightInset = if (rtl) coverStart else coverEnd
     val solidGlass = LocalSolidGlass.current
-    // The search's own glass (27.b.8.9.2): the capsule and the panel stand in this window, over the
-    // ground Home records — the one ground the library stands on, posted by the screen that strikes
-    // it for the settled folder panels — so both sample it directly here and no split is needed.
-    // Solid glass (Reduce Transparency) and a runtime without render effects keep the flat fills.
+    // Only results filter the posted Home scene. The input never samples a backdrop.
     val glassRecipe = rememberGlassRecipe()
     val rimHighlight = rememberTwinRimHighlight()
-    val glassGround = if (solidGlass) null else PanelGlass.backdrop(context.asActivity(), PanelGlass.Kind.HOME)
-    val fieldBlur = wallpaperBlurDp(FOLDER_PANEL_BLUR_DP)
+    val glassGround = if (solidGlass) null else PanelGlass.scene(context.asActivity(), PanelGlass.Kind.HOME)
     val glassOk = glassGround != null && isRenderEffectSupported()
     // The capsule's head room. On the cover screen alone the capsule's struck 24 put its top under
     // the camera's punch hole and the hole ate it (the owner's device, 27.b.8.9.1), so there the
@@ -388,18 +382,9 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
             val pillHeight = if (cover) 92.dp else 88.dp
             val panelGap = if (cover) 11.dp else 14.dp
             val pillShape = RoundedCornerShape(50)
-            // The capsule's glass (27.b.8.9.2, the owner's read of the Duo): the shared chain over
-            // the ground, wearing the tint the Duo's capsule wears — black at its head, thinning
-            // as it falls until it stands transparent at its foot (see spotlightPillTint; the
-            // white the fall once ended in is gone since 27.b.8.9.4). The words stand at its
-            // middle, over the fall's dark half. Where the glass cannot stand, the flat black
-            // and its hairline stand as they did.
-            val pillSurface = if (glassOk) Modifier.drawBackdrop(glassGround!!, shape = { pillShape },
-                    effects = { twinGlassEffects(fieldBlur, glassRecipe.bandDp, glassRecipe.strengthDp) },
-                    highlight = { rimHighlight }, shadow = null,
-                    onDrawSurface = { drawRect(spotlightPillTint()) })
-                .twinGlassTrim(pillShape)
-            else Modifier.background(Color.Black.copy(alpha = .9f), pillShape).border(TwinGlass.edge, pillShape)
+            val pillSurface = if (solidGlass) Modifier.background(Color.Black.copy(alpha = .9f), pillShape)
+                .border(TwinGlass.edge, pillShape)
+            else Modifier.background(spotlightPillTint, pillShape).twinGlassTrim(pillShape)
             // The drop starts at screen centre (x ≈ 360) and moves over the
             // column (x ≈ 308) as it stretches. The inner column is centred.
             val startOffset = if (cover) (rightInset - leftInset) / 2 else 0.dp
@@ -474,12 +459,11 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
                 // it stretched the first build's panel to the keyboard whatever the content — the
                 // tall empty sheet the empty search stood on, with Home's grid showing through it.
                 val panelMaxHeight = (aboveKeyboard - pillTop - pillHeight - panelGap - 12.dp).coerceAtLeast(0.dp)
-                // The grey results panel uses the same recorded image as the pill.
-                // With a copy available fieldBlur is zero, leaving the lens and tint.
+                // Keep the pre-1.0.11 panel-only blur budget, including on a blurred Home.
                 val panelSurface = if (glassOk) Modifier.drawBackdrop(glassGround!!, shape = { panelShape },
-                        effects = { twinGlassEffects(fieldBlur, glassRecipe.bandDp, glassRecipe.strengthDp) },
+                        effects = { twinGlassEffects(SPOTLIGHT_PANEL_BLUR_DP, glassRecipe.bandDp, glassRecipe.strengthDp) },
                         highlight = { rimHighlight }, shadow = null,
-                        onDrawSurface = { drawRect(spotlightPanelTint()) })
+                        onDrawSurface = { drawRect(spotlightPanelTint) })
                     .twinGlassTrim(panelShape)
                 else Modifier.background(FolderBackdrop.cardBrush(solidGlass), panelShape).border(TwinGlass.edge, panelShape)
                 Box(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = panelMaxHeight)
@@ -580,21 +564,13 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
     }
 }
 
-/**
- * The search capsule's tint over its glass (27.b.8.9.2), restruck at 27.b.8.9.4 off the owner's
- * closer device read of the Duo: the capsule does not turn white at its foot at all — its black
- * simply thins as it falls, growing transparent until the ground stands through it, and the pale
- * foot the earlier strikes painted in was that show-through, with the trim's thin light at the
- * very foot. So the fall is one colour now, black alone, fading as it goes: .96 at the head,
- * .88 past the middle where the words stand, .32 at the foot. The white stops of 27.b.8.9.2 and
- * 27.b.8.9.3 are gone — on the device they read as a pale band snapping on at the capsule's foot.
- */
-private fun spotlightPillTint(): Brush = Brush.verticalGradient(
+/** Leave the lower edge clear while keeping the text on dark ink. */
+internal val spotlightPillTint: Brush = Brush.verticalGradient(
     colorStops = arrayOf(0f to Color.Black.copy(alpha = .96f), .55f to Color.Black.copy(alpha = .88f),
-        1f to Color.Black.copy(alpha = .32f)))
+        1f to Color.Transparent))
 
-/** Keep the grey tint over the same finished wallpaper as the folder panel. */
-private fun spotlightPanelTint(): Brush = SolidColor(TwinColors.SpotlightPanel.copy(alpha = .35f))
+private const val SPOTLIGHT_PANEL_BLUR_DP = 20f
+internal val spotlightPanelTint = TwinColors.SpotlightPanel.copy(alpha = .22f)
 
 /**
  * A section inside the one panel (27.b.8.9.0): a small heading with its hairline, then the rows

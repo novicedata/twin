@@ -1646,7 +1646,7 @@
     <string name="wallpaper_copy_status_live">Not in use. A live wallpaper has no picture to copy.</string>
     <string name="wallpaper_copy_status_failed">Not in use. The wallpaper could not be read.</string>
     <string name="blur_wallpaper_copy">Blur Home wallpaper</string>
-    <string name="blur_wallpaper_copy_note">Use a softly blurred, slightly darker copy on all screens. Turn this off to show the original. Folders, widgets, App Library and search use the same blur once.</string>
+    <string name="blur_wallpaper_copy_note">Use a softly blurred, slightly darker wallpaper on all screens. Turn this off to show the original, including behind folder icons and the side dock.</string>
     <string name="twin_wallpaper_note">A picture chosen here is Twin\'s own for that screen: it is cropped to fill the screen and kept as the screen\'s copy, so Home and its glass draw it whatever the system wallpaper is. The system\'s own screens keep the system wallpaper.</string>
     <string name="twin_wallpaper_cover">Cover screen</string>
     <string name="twin_wallpaper_portrait">Inner screen (upright)</string>

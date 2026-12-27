@@ -36,16 +36,16 @@ class FolderBackdropTest {
         assertEquals(0f, FolderBlur.homeAlpha(owner, false), 0f)
     }
 
-    @Test fun fallbackDimMatchesTheBrightnessBakedIntoTheCopy() {
-        assertEquals(.8f, 1f - FolderBackdrop.scrimAlpha(solid = false), .001f)
-        assertEquals(.2f, FolderBackdrop.scrim(solid = false).alpha, 1f / 255f)
+    @Test fun sceneDimMatchesTheBrightnessBakedIntoTheCopy() {
+        assertEquals(.9f, 1f - FolderBackdrop.scrimAlpha(solid = false), .001f)
+        assertEquals(.1f, FolderBackdrop.scrim(solid = false).alpha, 1f / 255f)
         assertTrue(FolderBackdrop.scrimAlpha(solid = false) < TwinGlass.scrim.alpha)
     }
 
     @Test fun panelTintAndLiveForegroundFallbackRemainAvailableWithoutACopy() {
         val recipe = GlassRecipe(GlassLab.BAKED_BLUR_DP, GlassLab.BAKED_BAND_DP, GlassLab.BAKED_STRENGTH_DP, null)
         assertEquals(.40f, recipe.folderPanelTintAlpha, 0f)
-        assertEquals(FOLDER_PANEL_BLUR_DP, FolderBackdrop.homeFieldBlurPx(32f), .001f)
+        assertEquals(17f, FOLDER_PANEL_BLUR_DP, 0f)
     }
 
     @Test fun withoutBlurTheDimIsStronger() {

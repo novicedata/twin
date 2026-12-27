@@ -23,15 +23,25 @@ class WallpaperFrostTest {
 
     @Test fun scaleFollowsTheVisibleCropAndRotation() {
         val r = WallpaperFrost.radius(165, 256, 1248f / 1933f)
-        assertEquals(75f, sqrt(r * (r + 1f)) * 1248 / 165, 4f)
+        assertEquals(62.4f, sqrt(r * (r + 1f)) * 1248 / 165, 4f)
         assertEquals(r, WallpaperFrost.radius(256, 165, 1933f / 1248f))
         assertEquals(WallpaperFrost.radius(128, 256, .5f), WallpaperFrost.radius(256, 256, .5f))
+    }
+
+    @Test fun folderSceneMatchesTheWallpaperSigmaAtQuarterResolution() {
+        val shortEdge = 1248f / 4
+        fun sigma(strength: Float) =
+            (WallpaperFrost.sceneRadiusPx(shortEdge, strength) * .57735f + .5f) * 4
+        assertEquals(62.4f, sigma(1f), .01f)
+        assertEquals(31.2f, sigma(.5f), .01f)
+        assertEquals(0f, WallpaperFrost.sceneRadiusPx(shortEdge, 0f), 0f)
+        assertEquals(0f, WallpaperFrost.sceneRadiusPx(0f), 0f)
     }
 
     @Test fun dimScalesRgbAndPreservesAlpha() {
         val pixels = intArrayOf(0x7fff6432, 0xffffffff.toInt(), 0)
         WallpaperFrost.dim(pixels)
-        assertArrayEquals(intArrayOf(0x7fcc5028, 0xffcccccc.toInt(), 0), pixels)
+        assertArrayEquals(intArrayOf(0x7fe65a2d, 0xffe6e6e6.toInt(), 0), pixels)
     }
 
     @Test fun theSameFrostCanBeSelectedRepeatedlyWithoutTouchingTheSource() {
@@ -41,7 +51,7 @@ class WallpaperFrostTest {
         cache.changed(original, "first", key)
         val frost = requireNotNull(cache.frostFor(key))
         assertNotSame(original, frost)
-        assertEquals(0xffc8c8c8.toInt(), frost.getPixel(40, 60))
+        assertEquals(0xffe1e1e1.toInt(), frost.getPixel(40, 60))
         repeat(3) {
             WallpaperFrost.select(context, true)
             assertSame(frost, cache.bitmapFor(key))

@@ -34,9 +34,12 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.layer.drawLayer
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
@@ -263,8 +266,7 @@ class MainActivity : ComponentActivity() {
             // A back swipe that closed Spotlight or a panel keeps its preview until the close ends; the next one starts clean (MO7).
             val overlayShowing = topPanel.value != null || spotlightVisible.value
             androidx.compose.runtime.LaunchedEffect(overlayShowing) { if (overlayShowing) OverlayBack.swipe.snapTo(0f) }
-            // Only a window without a wallpaper copy needs the old Home recording,
-            // render effects or panel snapshot. All other windows share the cached bitmap.
+            // Sheets can use a cached wallpaper. A Home folder always needs the scene.
             val wallpaperField = rememberWallpaperField(state.dimWallpaperDark && appearance.state.dark)
             val backdropBlurPx = with(androidx.compose.ui.platform.LocalDensity.current) {
                 WallpaperFrost.liveRadius(wallpaperField != null, (state.panelBlur * 32).dp.toPx())
@@ -273,19 +275,18 @@ class MainActivity : ComponentActivity() {
                 if (backdropBlurPx < 2f) return@remember null
                 androidx.compose.ui.graphics.BlurEffect(backdropBlurPx, backdropBlurPx, androidx.compose.ui.graphics.TileMode.Clamp)
             }
-            // A folder standing alone blurs its field softer than the overlays do (27.b.8.7.76): the Duo's folder
-            // field is the lighter blur, struck at six tenths of the shared radius. The panels keep
-            // the whole radius — the choice is made where the effect is read below, on which share is standing.
+            // Category folders retain their progressive fallback when no copy is available.
             val folderBackdropBlur = androidx.compose.runtime.remember(backdropBlurPx) {
                 if (backdropBlurPx < 2f) return@remember null
                 val px = FolderBackdrop.fieldBlurPx(backdropBlurPx)
                 androidx.compose.ui.graphics.BlurEffect(px, px, androidx.compose.ui.graphics.TileMode.Clamp)
             }
-            // Match the fixed blur to the reduced resolution of HomeFolderFieldCopy.
-            val homeFolderBackdropBlur = androidx.compose.runtime.remember(backdropBlurPx) {
-                if (backdropBlurPx < 2f) return@remember null
-                val px = FolderBackdrop.homeFieldBlurPx(backdropBlurPx) / FOLDER_FIELD_SCALE
-                androidx.compose.ui.graphics.BlurEffect(px, px, androidx.compose.ui.graphics.TileMode.Clamp)
+            val windowSize = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
+            val fieldRadius = WallpaperFrost.sceneRadiusPx(
+                minOf(windowSize.width, windowSize.height) / FOLDER_FIELD_SCALE, state.panelBlur)
+            val homeFolderBackdropBlur = androidx.compose.runtime.remember(fieldRadius) {
+                if (fieldRadius <= 0f) null
+                else androidx.compose.ui.graphics.BlurEffect(fieldRadius, fieldRadius, androidx.compose.ui.graphics.TileMode.Clamp)
             }
             // Which of the folder field's blurs stands while its share is the only one over Home: the level's own
             // share of the radius as it rises (27.b.8.7.97) and as it leaves (27.b.8.7.96), the struck fixed
@@ -477,8 +478,14 @@ class MainActivity : ComponentActivity() {
                 val homeOverlays = rememberHomeOverlays()
                 val homeEditMode = androidx.compose.runtime.remember { HomeEditMode() }
                 androidx.compose.runtime.SideEffect { closeFolderPanel = { homeOverlays.folder = null } }
-                // The launcher blurs behind the panels and the sheets with the same spring they use;
-                // Spotlight stands outside the share since 27.b.8.9.0 (see blurOpen above).
+                // Keep an already blurred wallpaper below the foreground recording. For
+                // the folder, put its sharp source back under the icons at quarter size.
+                val bakedHome = wallpaperField?.takeIf { it.onHome }
+                if (bakedHome != null) DuneWallpaper(androidx.compose.ui.Modifier.foldMotionWallpaper())
+                val showFolderField = !solidGlass && FolderBlur.isHome(this@MainActivity) && homeFolderBackdropBlur != null &&
+                    !LauncherPages.isOpen(this@MainActivity) && SettingsPeek.value == null && (!panelSession || panelSnapshotFailed)
+                val folderGround = if (showFolderField && state.folderBackground == FolderBackground.GLASS)
+                    rememberLayerBackdrop() else null
                 androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()
                     .graphicsLayer {
                     val p = overlayProgress
@@ -490,7 +497,7 @@ class MainActivity : ComponentActivity() {
                     else null
                 }
                     // Home is recorded into a layer of its own so a panel can take its picture; the effect above sits outside it.
-                    .then(if (backdropBlurPx >= 2f) androidx.compose.ui.Modifier.drawWithContent {
+                    .then(if (backdropBlurPx >= 2f || showFolderField) androidx.compose.ui.Modifier.drawWithContent {
                         PerfCounters.noteHomeRecord()
                         homeLayer.record { this@drawWithContent.drawContent() }
                         drawLayer(homeLayer)
@@ -510,31 +517,28 @@ class MainActivity : ComponentActivity() {
                     drag = homeDrag, overlays = homeOverlays, homeEdit = homeEditMode)
                 }
                 librarySearch.Render()
-                // Replaying the same opaque image covers the icons behind the overlay
-                // without filtering Home again. Only visibility changes recompose this host.
+                // Only sheets and top panels use an opaque wallpaper replacement.
                 if (wallpaperField != null && !solidGlass && !LauncherPages.isOpen(this@MainActivity) && SettingsPeek.value == null) {
                     val fieldShown by androidx.compose.runtime.remember {
-                        androidx.compose.runtime.derivedStateOf {
-                            overlayProgress > .001f || FolderBlur.isOpen(this@MainActivity)
-                        }
+                        androidx.compose.runtime.derivedStateOf { overlayProgress > .001f }
                     }
-                    if (fieldShown) WallpaperFieldImage(wallpaperField.image, colorFilter = wallpaperField.dim) {
-                        maxOf(overlayProgress, FolderBlur.homeAlpha(this@MainActivity, false))
-                    }
+                    if (fieldShown) WallpaperFieldImage(wallpaperField.image, colorFilter = wallpaperField.dim) { overlayProgress }
                 }
-                if (!solidGlass && FolderBlur.isHome(this@MainActivity) && backdropBlurPx >= 2f &&
-                    !LauncherPages.isOpen(this@MainActivity) && SettingsPeek.value == null && (!panelSession || panelSnapshotFailed))
-                    HomeFolderFieldCopy(homeLayer, homeFolderBackdropBlur,
+                // Record references to the scaled field and its dim together. The glass card
+                // can sample them without a second filter or an opaque wallpaper overlay.
+                if (FolderBlur.isOpen(this@MainActivity)) Box(androidx.compose.ui.Modifier.fillMaxSize()
+                    .then(if (folderGround != null) androidx.compose.ui.Modifier.layerBackdrop(folderGround)
+                        else androidx.compose.ui.Modifier)) {
+                    if (showFolderField) HomeFolderFieldCopy(homeLayer, homeFolderBackdropBlur, bakedHome,
                         alpha = { if (overlayProgress > .02f) 0f
                             else FolderBlur.homeAlpha(this@MainActivity, solidGlass) })
-                if ((solidGlass || wallpaperField == null) && FolderBlur.isOpen(this@MainActivity)) androidx.compose.foundation.layout.Box(
-                    androidx.compose.ui.Modifier.fillMaxSize()
+                    Box(androidx.compose.ui.Modifier.fillMaxSize()
                         .graphicsLayer {
-                            // One solid rectangle can fade without a window-sized offscreen buffer.
                             compositingStrategy = CompositingStrategy.ModulateAlpha
                             alpha = FolderBlur.level(this@MainActivity)
                         }
                         .background(FolderBackdrop.scrim(solidGlass)))
+                }
                 // The open folder's panel stands here (27.b.8.10.0), over the dim: in this window,
                 // in this stack, where it samples the ground Home posts itself and its glass stands
                 // from the first frame of the grow. Until this build the panel stood in its own
@@ -550,7 +554,7 @@ class MainActivity : ComponentActivity() {
                     focusLock = LocalFocusLock.current, focus = androidx.compose.ui.platform.LocalFocusManager.current,
                     keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current,
                     haptic = androidx.compose.ui.platform.LocalHapticFeedback.current, homeEdit = homeEditMode,
-                    homeView = androidx.compose.ui.platform.LocalView.current, sharedBlurPx = backdropBlurPx,
+                    homeView = androidx.compose.ui.platform.LocalView.current, folderGround = folderGround,
                     onLaunchFrom = ::launchApp)
                 // Home stays portrait on the cover screen (FoldAvoidance.kt).
                 CoverPortraitLock(false)
@@ -1111,7 +1115,7 @@ internal class RequestLatch {
 internal fun panelBackdropSnapshotWanted(blurPx: Float, pagesOpen: Boolean, settingsPeeking: Boolean, safeMode: Boolean): Boolean =
     !safeMode && blurPx >= 2f && !pagesOpen && !settingsPeeking
 
-// Without a wallpaper copy, sample the foreground at a quarter of each
+// Sample the entire Home scene at a quarter of each
 // dimension. Only the single finished image fades, so no full-size alpha buffer
 // or animated render effect is needed. Leave the live Home recording untouched.
 private const val FOLDER_FIELD_SCALE = 4f
@@ -1120,6 +1124,7 @@ private const val FOLDER_FIELD_SCALE = 4f
 private fun HomeFolderFieldCopy(
     homeLayer: androidx.compose.ui.graphics.layer.GraphicsLayer,
     blur: androidx.compose.ui.graphics.RenderEffect?,
+    bakedHome: WallpaperField?,
     alpha: () -> Float,
 ) {
     BoxWithConstraints(androidx.compose.ui.Modifier.fillMaxSize().graphicsLayer {
@@ -1141,6 +1146,8 @@ private fun HomeFolderFieldCopy(
             }
             .drawWithContent {
                 PerfCounters.noteFieldCopyDraw()
+                if (bakedHome != null) drawLauncherBackground(bakedHome.original,
+                    horizontalFraction = WallpaperPlacement.fraction)
                 scale(size.width / widthPx, size.height / heightPx, pivot = androidx.compose.ui.geometry.Offset.Zero) {
                     drawLayer(homeLayer)
                 }

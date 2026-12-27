@@ -34,55 +34,19 @@ object GlassLab {
     const val BAKED_RAIL_GLOW_STRENGTH = .92f
     const val BAKED_RAIL_GLOW_SIZE = 1.5f
 
-    /** The folder panels' own knobs (27.b.8.7.86): the panels' light and fill, tuned apart from
-     *  both groups above. They started from the library group's settled recipe — the edge
-     *  light's peaks at the boxes' own .14, its corner fans at the library fan's share and its
-     *  strength at the library glow's — and stand since 27.b.8.7.88 at the values the owner
-     *  settled on the device itself, slider by slider: the glow strength at its full 150, the
-     *  corner fans at 38, the head's peak at 21 and the foot's at 54, and the fill's three
-     *  multipliers (the veil's tint, the background stack's master alpha, its brightness) at
-     *  90, 49 and 133. The knobs stay in the lab, so the owner can move them again; with the
-     *  lab off these struck values are what the panels stand at. The foot's own peak is gone
-     *  since 27.b.8.7.89: the foot reads the head's peak, at the owner's word that the foot's
-     *  light never stood at its own values on the device. Two of the six move in
-     *  27.b.8.10.11, at the owner's device read that the panel's light stands near
-     *  absent beside the Duo's: the head's peak rises 21 to 35 and the corner fans 38
-     *  to 55 — the owner's captures read the Duo's ridge at an effective .39–.70 of
-     *  white over its inside, a plateau some five pixels broad, where the panel's
-     *  struck peak stood at .315 (the 21 peak read through the 150 strength) — so the
-     *  peak product stands at .525 now, inside the Duo's measured band, while the
-     *  glow strength keeps its 150, the cap of its own slider. */
-    const val BAKED_PANEL_TINT = .9f
-    const val BAKED_PANEL_OPACITY = .49f
-    const val BAKED_PANEL_BRIGHTNESS = 1.33f
-    const val BAKED_PANEL_FAN_STRENGTH = .55f
-    const val BAKED_PANEL_TOP_LIGHT = .35f
-    const val BAKED_PANEL_GLOW_STRENGTH = 1.5f
+    // Home folder only. The first three controls are for the painted fallback.
+    const val BAKED_PANEL_TINT = .65f
+    const val BAKED_PANEL_OPACITY = 1f
+    const val BAKED_PANEL_BRIGHTNESS = 1f
+    const val BAKED_PANEL_FAN_STRENGTH = .66f
+    const val BAKED_PANEL_TOP_LIGHT = .38f
+    const val BAKED_PANEL_GLOW_STRENGTH = 1f
 
     /** Start at the tile's centre and size. The old .97 default skipped nearly
      *  the entire grow. An explicit lab setting can still shorten the path. */
     const val BAKED_FOLDER_GROW_PATH_START = 0f
 
-    /** The folder panel's own tint strength, a lab word since 27.b.8.10.11 (the colour
-     *  it lays is [FOLDER_PANEL_TINT] in TwinGlass.kt): the panel's tint has been its
-     *  own since 27.b.8.10.8, struck apart from the palette and the recipe both, but it
-     *  stood as a constant at .05 there — which the owner read on the device as too
-     *  clear, the panel wanting some of its old brightness back. It is a knob now,
-     *  driving the real panel the way the grow's word does. Its baked stand was
-     *  struck at .18 in 27.b.8.10.11 off the 27.b.8.10.8 survey's model — the
-     *  panel's inside at (1 − a)·L + a·Lt of its ground's luminance L, the tint's
-     *  own luminance at 128 — and the owner then ran the knob on the device and
-     *  settled it at 32, so the baked stand follows his settled word in
-     *  27.b.8.10.12: at .32 the inside reads ≈1.27 of the ground at the dark
-     *  band's middle (L 70), ≈1.37 at its dark end (L 59) and ≈1.19 at its light
-     *  end (L 81), where the .05 of 27.b.8.10.8 read ≈1.04 and the palette stack
-     *  the panel left read 1.48. The slider's span covers both: nothing stands at
-     *  the Duo's own 1.03, and its head (.6) reads ≈1.50 at the band's middle,
-     *  the old stack's measure. The owner ran the knob again on the device and
-     *  settled it at 47, so the baked stand follows his settled word again in
-     *  27.b.8.10.21. The Duo comparison backs off to .40 to let more contrast
-     *  through the grey while retaining the veil behind white labels. */
-    const val BAKED_FOLDER_PANEL_TINT_ALPHA = .40f
+    const val BAKED_FOLDER_PANEL_TINT_ALPHA = .28f
 
     /** The folder opening's speed, a lab word since 27.b.8.10.16: a plain multiplier
      *  on the stiffness of the panel's own springs — the opening's and the close's
@@ -95,16 +59,6 @@ object GlassLab {
      *  a half, so it follows his settled word in 27.b.8.10.21; the knob and its
      *  span do not move. */
     const val BAKED_FOLDER_SPEED = 0.5f
-
-    /** The folder panel glass's strike interval, a lab word since 27.b.8.10.20: the
-     *  lens is struck once in this many frames while one of the panel's springs rolls
-     *  the travel (the glass gate of 27.b.8.10.4), the frames between replaying the
-     *  strike. Two is the stand the gate was struck at — every other frame; one
-     *  strikes every frame, the sample never stale; a greater word spends less on
-     *  the lens and leaves the sample staler under its frost 17. The gate's other
-     *  words stand untouched: a finger's frames never raise it, and the spring's
-     *  end lowers it for one last live strike at the seat. */
-    const val BAKED_FOLDER_LENS_STRIKE_INTERVAL = 2
 
     /** The Today page's flow speed, a lab word since 27.b.8.11.7: a plain multiplier
      *  on the stiffness of the springs that carry the page's tiles to their new seats
@@ -191,10 +145,6 @@ object GlassLab {
      *  measure until the lab says otherwise, exactly as the grow's word does. */
     var folderSpeed by mutableStateOf(BAKED_FOLDER_SPEED)
         private set
-    /** The lens strike interval (27.b.8.10.20): stands at its baked measure until
-     *  the lab says otherwise, exactly as the speed's word does. */
-    var folderLensStrikeInterval by mutableStateOf(BAKED_FOLDER_LENS_STRIKE_INTERVAL)
-        private set
     /** The Today page's flow speed multiplier (27.b.8.11.7): stands at its baked
      *  measure until the lab says otherwise, exactly as the folder speed's word does. */
     var todayFlowSpeed by mutableStateOf(BAKED_TODAY_FLOW_SPEED)
@@ -225,7 +175,6 @@ object GlassLab {
         folderGrowPathStart = prefs.getFloat("folder_grow_path", BAKED_FOLDER_GROW_PATH_START)
         folderPanelTintAlpha = prefs.getFloat("folder_panel_tint_alpha", BAKED_FOLDER_PANEL_TINT_ALPHA)
         folderSpeed = prefs.getFloat("folder_speed", BAKED_FOLDER_SPEED)
-        folderLensStrikeInterval = prefs.getInt("folder_lens_strike_interval", BAKED_FOLDER_LENS_STRIKE_INTERVAL).coerceIn(1, 8)
         todayFlowSpeed = prefs.getFloat("today_flow_speed", BAKED_TODAY_FLOW_SPEED)
     }
 
@@ -261,7 +210,6 @@ object GlassLab {
     fun applyFolderGrowPathStart(value: Float) { folderGrowPathStart = value; save("folder_grow_path", value) }
     fun applyFolderPanelTintAlpha(value: Float) { folderPanelTintAlpha = value; save("folder_panel_tint_alpha", value) }
     fun applyFolderSpeed(value: Float) { folderSpeed = value; save("folder_speed", value) }
-    fun applyFolderLensStrikeInterval(value: Int) { val struck = value.coerceIn(1, 8); folderLensStrikeInterval = struck; save("folder_lens_strike_interval", struck) }
     fun applyTodayFlowSpeed(value: Float) { todayFlowSpeed = value; save("today_flow_speed", value) }
 
     fun reset() {
@@ -286,7 +234,6 @@ object GlassLab {
         applyFolderGrowPathStart(BAKED_FOLDER_GROW_PATH_START)
         applyFolderPanelTintAlpha(BAKED_FOLDER_PANEL_TINT_ALPHA)
         applyFolderSpeed(BAKED_FOLDER_SPEED)
-        applyFolderLensStrikeInterval(BAKED_FOLDER_LENS_STRIKE_INTERVAL)
         applyTodayFlowSpeed(BAKED_TODAY_FLOW_SPEED)
     }
 }
@@ -325,11 +272,6 @@ internal class GlassRecipe(val blurDp: Float, val bandDp: Float, val strengthDp:
      *  panel's springs — the opening's and the close's — read it; no other spring
      *  does, and the predictive swipe's frames are not a spring's to scale. */
     val folderSpeed: Float = GlassLab.BAKED_FOLDER_SPEED,
-    /** The folder panel glass's strike interval (27.b.8.10.20), riding beside the
-     *  speed's word: the lab's while the lab is on, its baked measure otherwise. The
-     *  panel's glass gate reads it for its cadence alone — the gate's other words,
-     *  when it stands and when it lowers, do not move with it. */
-    val folderLensStrikeInterval: Int = GlassLab.BAKED_FOLDER_LENS_STRIKE_INTERVAL,
     /** The Today page's flow speed multiplier (27.b.8.11.7), riding beside the
      *  folder speed's word: the lab's while the lab is on, its baked measure
      *  otherwise. The springs that carry the widget page's tiles to their new
@@ -346,7 +288,7 @@ internal fun rememberGlassRecipe(): GlassRecipe {
         GlassLab.panelTint, GlassLab.panelOpacity, GlassLab.panelBrightness, GlassLab.panelFanStrength,
         GlassLab.panelTopLight, GlassLab.panelGlowStrength, folderGrowPathStart = GlassLab.folderGrowPathStart,
         folderPanelTintAlpha = GlassLab.folderPanelTintAlpha, folderSpeed = GlassLab.folderSpeed,
-        folderLensStrikeInterval = GlassLab.folderLensStrikeInterval, todayFlowSpeed = GlassLab.todayFlowSpeed)
+        todayFlowSpeed = GlassLab.todayFlowSpeed)
     else GlassRecipe(GlassLab.BAKED_BLUR_DP, GlassLab.BAKED_BAND_DP, GlassLab.BAKED_STRENGTH_DP, null)
 }
 

@@ -56,8 +56,13 @@ internal object WallpaperFrost {
 
     // Android RenderEffect converts radius to sigma as radius / sqrt(3) + 0.5.
     // Convert after downsampling so the half-pixel offset is in the layer's own units.
-    fun sceneRadiusPx(shortSidePx: Float, strength: Float = 1f): Float =
-        ((shortSidePx * SIGMA * strength - .5f) * 1.73205f).coerceAtLeast(0f)
+    // The open folder shows sharper icon colors than a blurred wallpaper.
+    // The gaps between the apps in the 750 px recording fit sigma ≈ 17 px.
+    private const val FOLDER_SIGMA = 17f / 750f
+    fun sceneRadiusPx(shortSidePx: Float, strength: Float = 1f, glass: Boolean = true): Float {
+        val sigma = if (glass) FOLDER_SIGMA else SIGMA
+        return ((shortSidePx * sigma * strength - .5f) * 1.73205f).coerceAtLeast(0f)
+    }
 
     fun liveRadius(hasField: Boolean, fallback: Float): Float = if (hasField) 0f else fallback
 

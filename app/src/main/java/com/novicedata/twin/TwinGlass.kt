@@ -83,66 +83,14 @@ internal object FolderBackdrop {
     const val SHEEN_TOP = .07f
     /** The share of the card's height the sheen has faded over, top to nothing. */
     const val SHEEN_END = .55f
-    /**
-     * The folder panels' own trim measures (27.b.8.7.79, restruck 27.b.8.7.81): the panels alone take these,
-     * struck as constants the lab way — values, not structure — and every other surface keeps the shared
-     * trim as it stands. The .81 strike reads the Duo's edge direction by direction (see the line and core
-     * measures below), and what is left of the soft bands the .79 strike stood here stands shrunk under
-     * that structure: the head's band at .15 over 6 dp, where .30 over 8 stood — and the foot's
-     * band stands at the head's own measure since 27.b.8.7.89, its own .10 gone with it.
-     */
-    const val PANEL_TRIM_TOP_ALPHA = .15f
-    /** The reach of the folder panels' top band, against the shared 7 dp. */
-    const val PANEL_TRIM_TOP_LENGTH_DP = 6f
-    /** The folder panels' boundary line's weight, against the shared 1.25 dp. Halved in
-     *  27.b.8.10.11 at the owner's word: the struck point rendered a dark core near two
-     *  pixels wide (≈.76 dp on the owner's captures) where the Duo's own groove reads a
-     *  single pixel (≈.37 pt), so the weight stands at half a point now and the core at
-     *  the Duo's measure; the line's shares — the sides' .85, the foot's .3, the head's
-     *  none — do not move. */
+    // The 2x iPhone capture has a one-pixel dark side groove, no dark
+    // horizontal run and a two-pixel bright ridge above a softer 16 px band.
+    const val PANEL_TRIM_TOP_ALPHA = .12f
+    const val PANEL_TRIM_TOP_LENGTH_DP = 8f
     const val PANEL_TRIM_LINE_WIDTH_DP = .5f
-    /**
-     * The panels' dark line (27.b.8.7.81, restruck 27.b.8.7.83), struck off the Duo's edge profile
-     * direction by direction: the line sits just inside the boundary — the Duo's valley stands
-     * inside its edge, where the .81 line centred on the boundary lost its outer half to the clip
-     * and on the device the groove barely stood at all — and is not one strength all round: down
-     * the sides it reads near black (a valley at 29 and 36 against grounds of 82 and 88), so the
-     * sides take .85 of black; at the foot it barely stands (a valley at 101 against 102), so the
-     * foot takes .3; at the head there is none at all, and the corners take the sides' strength as
-     * the line wraps them — save the head's two corners since 27.b.8.7.84, where the wrap eases
-     * from the sides' strength at the side's tangent to nothing at the head's, so no dark rim
-     * climbs onto the head where no bright light stands against it.
-     */
-    const val PANEL_TRIM_LINE_SIDE_ALPHA = .85f
-    /** The foot's share of the panels' dark line, against the sides' .85 and the head's none. */
-    const val PANEL_TRIM_LINE_BOTTOM_ALPHA = .3f
-    /**
-     * The bright light inside the panels' boundary (27.b.8.7.81, restruck as a smear 27.b.8.7.83):
-     * the Duo's light does not sit on the boundary but a breath inside it — a peak at 251 some 3 px
-     * in at the head, over an inside of 216. The .81 strike stood it as a hard band a point wide and
-     * on the device it read as a plain white line, gone before the corners turned; it is a smear
-     * now — white easing from its peak at the boundary to nothing over [PANEL_TRIM_CORE_LENGTH_DP],
-     * drawn through the corner fans so the whole outline carries it unbroken, and nothing down the
-     * sides worth the name. The reach is
-     * struck off the Duo's own edge (27.b.8.7.83, the owner's re-measure): the Duo's ridge is two to
-     * three pixels thick, its peak some 3 px inside the boundary, and it rides the corner arc to its
-     * end, fading 219 to 195 along the turn, where Twin's line died before the corner turned. Two
-     * restrikes since, both at the owner's word on the device: the reach widened to three points in
-     * 27.b.8.7.84 and stands at two again in 27.b.8.7.85, and the light no longer runs even along
-     * the edge — an even band stood on the panel as a cap, so along the straight run it pools at
-     * the edge's middle and fades toward its ends, and the corners take their own radial fan off
-     * their arc's centre, the two meeting at the tangent with no step.
-     * The smear's strengths are the lab's now (27.b.8.7.86): the head's and the foot's peaks, the
-     * corner fans' strength and the glow strength the peaks are read through are the Glass Lab's
-     * panel knobs, struck at the library recipe's baked values — the boxes' own .14 peaks, the
-     * library fan's share, the library glow's .88 — where the panels' own .55/.35/.35 stood as
-     * constants here until this build. The owner tunes them on the bench from that start; what
-     * stands here is only the smear's reach, its own struck geometry. The two peaks are one
-     * since 27.b.8.7.89: the foot reads the head's knob, at the owner's word that the foot's
-     * light never stood at its own values.
-     */
-    /** The bright inside smear's reach: two dp of falloff inside the boundary (27.b.8.7.83), widened to three in 27.b.8.7.84 and back to two in 27.b.8.7.85 — at three the pooled light stood on the panel as a cap. */
-    const val PANEL_TRIM_CORE_LENGTH_DP = 2f
+    const val PANEL_TRIM_LINE_SIDE_ALPHA = .60f
+    const val PANEL_TRIM_LINE_BOTTOM_ALPHA = 0f
+    const val PANEL_TRIM_CORE_LENGTH_DP = 1.5f
     /** How much of the shared overlay blur's radius an open folder's field takes when the folder stands alone.
      *  Struck at .6 until 27.b.8.10.3, where the share rose to five eighths at the owner's word — the folder's
      *  backgrounds at the search's own low resolution — so the field's whole radius stands at 20 dp, the search
@@ -311,42 +259,6 @@ internal class FolderFieldBlur {
 }
 
 /**
- * How much harder the folder panel's glass bends the scene at its edge than the shared recipe
- * strikes it (27.b.8.8.10, the owner's word: with the box's face restored, the rim still bent the
- * icons around it less than the Duo's panel does). In the chain the recipe's strength is the
- * fused lens's refraction amount and nothing else — the band keeps its reach and no light moves
- * with it — so this multiplier, laid on the panel glass's own calls alone, moves only how far
- * the edge's sample is displaced. Every other surface keeps the recipe's own strength. The
- * panel makes the call itself since 27.b.8.10.0; until then the split layer in Home's window
- * made it, at the settled panel's posted place.
- */
-internal const val PANEL_GLASS_REFRACTION_BOOST = 1.5f
-
-/** Fallback when the folder card has no filtered scene to sample. */
-internal const val FOLDER_PANEL_BLUR_DP = 17f
-
-/**
- * The folder panel's own tint colour (27.b.8.10.8, the owner's word and the survey's
- * measure). Until this build the panel took the palette glass — the near-white colour
- * every surface shares (0xFFE8EFF2, luminance .93) — in Luminosity at the recipe's
- * alpha, with the lab's stored tint riding in over the recipe's word besides. A
- * near-white tint hauls the ground's luminance toward its own, and the darker the
- * ground the harder the haul: the survey read the panel's inside standing at 1.48 of
- * its ground where the Duo's own panel stands at 1.03. The panel's tint is its own
- * now, struck apart from the palette and the lab both: a middle grey, whose pull runs
- * toward the ground's own middle instead of toward white, at the light alpha struck
- * beside it. On the survey's model — the inside stands at (1 − a)·L + a·Lt of its
- * ground's luminance L, the tint's own luminance Lt beside it — the struck pair reads
- * ≈1.03–1.06 of the ground across the dark band the survey measured (L 59–81), ≈1.04
- * at its middle: the Duo's own measure. Every other surface keeps the palette tint
- * exactly as it stood, and no veil or second layer is laid to compensate — the word
- * itself is what changed. The alpha is the lab's folder word since 27.b.8.10.11
- * (GlassLab's BAKED_FOLDER_PANEL_TINT_ALPHA, read through the recipe): the .05 struck
- * here read too clear on the device. The folder uses the baked alpha unless the lab overrides it.
- */
-internal val FOLDER_PANEL_TINT = Color(0xFF808080)
-
-/**
  * The ground a panel reads for its true glass, posted by the screen that records it
  * (27.b.8.8.5; the panel's own reading since 27.b.8.10.0).
  *
@@ -365,16 +277,21 @@ internal val FOLDER_PANEL_TINT = Color(0xFF808080)
 internal object PanelGlass {
     enum class Kind { HOME, CATEGORY }
 
-    private val backdrops = androidx.compose.runtime.mutableStateMapOf<Any, Pair<Kind, Backdrop>>()
+    private data class Scenes(val kind: Kind, val original: Backdrop, val selected: Backdrop)
+    private val backdrops = androidx.compose.runtime.mutableStateMapOf<Any, Scenes>()
 
-    fun postBackdrop(owner: Any, kind: Kind, backdrop: Backdrop) {
-        val post = kind to backdrop
+    fun postBackdrop(owner: Any, kind: Kind, backdrop: Backdrop, selected: Backdrop = backdrop) {
+        val post = Scenes(kind, backdrop, selected)
         if (backdrops[owner] != post) backdrops[owner] = post
     }
     fun clearBackdrop(owner: Any) { backdrops.remove(owner) }
     /** The posted scene includes the original wallpaper, pager and dock, in that order. */
     fun scene(owner: Any?, kind: Kind): Backdrop? =
-        owner?.let { backdrops[it] }?.takeIf { it.first == kind }?.second
+        owner?.let { backdrops[it] }?.takeIf { it.kind == kind }?.original
+
+    /** The capsule has only a light lens. Its input must already match the visible Home. */
+    fun capsule(owner: Any?): Backdrop? =
+        owner?.let { backdrops[it] }?.takeIf { it.kind == Kind.HOME }?.selected
 
     /** Menus that only need the wallpaper can still skip live filtering. */
     @androidx.compose.runtime.Composable

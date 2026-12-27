@@ -9,6 +9,11 @@ from 27.b.1.4.3 this fork numbered its builds IOS.b.MAJOR.MINOR.BUILD. This file
 release sorts correctly and installs over the one before it.
 Twin shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [1.0.14] - Unreleased
+
+### Added
+- **Folder glass · 폴더 유리 · 文件夹玻璃** Folder icons and panels have new lighting and tint. Search follows your wallpaper blur. As you swipe into App Library, Home icons blur and the side dock fades. 폴더 아이콘과 패널의 빛과 색감을 조정했습니다. 검색창에 배경화면 흐림 설정이 반영됩니다. 앱 보관함으로 넘길수록 홈 아이콘이 흐려지고 사이드 독이 서서히 사라집니다. 调整了文件夹图标和面板的光泽与色调。搜索栏跟随壁纸模糊设置。滑向 App 资源库时，主屏幕图标逐渐模糊，侧边程序坞逐渐淡出。 <!-- beta 0 -->
+
 ## [1.0.13] - Unreleased
 
 ### Added

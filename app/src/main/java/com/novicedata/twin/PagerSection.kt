@@ -592,7 +592,8 @@ internal fun PagerSection(
                     // struck coordinate stand where they stood when the page filled the box.
                     Row(Modifier.fillMaxSize().testTag("home-surface").offset(x = screenCenterShift + homeCenterShift)
                         .padding(top = pagerLift?.top ?: 0.dp), horizontalArrangement = if (!geometry.horizontalDock) (if (state.leftHanded) Arrangement.End else Arrangement.Start) else Arrangement.Center) {
-                        Box(Modifier.pageEffect(pageEffect, nativePager, physicalPage)) {
+                        Box(Modifier.pageEffect(pageEffect, nativePager, physicalPage)
+                            .then(if (page == rightWidgetPage - 1) Modifier.libraryDefocus(nativePager) else Modifier)) {
                             HomePagePane(page, state, previewLayout.slots, previewLayout.leadingSlots, previewLayout.widgetPlacements, appsById, geometry, contentHeight,
                                 bottomSpace, widgets, drag, target, insertionTarget, showLargeWidget = false,
                                 onLaunch = onLaunchFrom, onActions = { overlays.menu = it.id },

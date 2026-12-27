@@ -27,7 +27,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.Icons
@@ -70,7 +69,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlin.math.roundToInt
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -93,8 +91,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.isRenderEffectSupported
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -426,26 +422,7 @@ internal fun FolderTile(folder: FolderEntry, apps: Map<String, AppEntry>, size: 
             // folder's inside had no numbered badge to answer for; a total of none draws no
             // badge here, not even the dot.
             val folderBadge = badgeShape(look.badges, dot = false)
-            // The tile's plate (27.b.8.7.90, the owner's struck mockup): the Duo's folder tile is
-            // frosted glass standing on the scene behind it, so the plate strikes the glass over
-            // the backdrop its seat hands it. The lens reads its corners off a round shape of the
-            // tile's own tangent length, the way the dock's glass reads its own, and the standing
-            // clip keeps the tile's superellipse for its silhouette; the trim is the glass's thin
-            // rim where the flat plate's plain border stood. With no backdrop in hand, or on a
-            // runtime without render effects, the tile keeps the flat plate it stood at.
-            // The tile samples the selected wallpaper and adds only the rail lens and tint.
-            val glassRecipe = rememberGlassRecipe()
-            val rimHighlight = rememberTwinRimHighlight()
-            val railTint = DockGlassTint
-            val tileGlassShape = RoundedCornerShape((size * TILE_ICON_TANGENT_FRACTION).dp)
-            val plate = if (backdrop != null && isRenderEffectSupported()) Modifier.drawBackdrop(backdrop, shape = { tileGlassShape },
-                effects = { twinGlassLens(glassRecipe.bandDp, glassRecipe.strengthDp) },
-                highlight = { rimHighlight },
-                shadow = null,
-                onDrawSurface = { if (tint != null) drawRect(tint.copy(alpha = .78f))
-                    drawRect(railTint.copy(alpha = TWIN_RAIL_TINT_ALPHA), blendMode = BlendMode.Luminosity) })
-                .twinGlassTrim(TileIconShape)
-            else Modifier.background(tint?.copy(alpha = .78f) ?: Glass.copy(alpha = .72f)).border(1.dp, Color.White.copy(alpha = .55f), TileIconShape)
+            val plate = folderIconGlass(backdrop, size, tint)
             Box(Modifier.fillMaxSize().clip(TileIconShape).then(plate)
                 .testTag("folder-drop-${folder.id}")) {
             // The minis (27.b.8.7.90, drawn together 27.b.8.7.91): the folder's first nine

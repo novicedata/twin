@@ -28,12 +28,12 @@ class WallpaperFrostTest {
         assertEquals(WallpaperFrost.radius(128, 256, .5f), WallpaperFrost.radius(256, 256, .5f))
     }
 
-    @Test fun folderSceneMatchesTheWallpaperSigmaAtQuarterResolution() {
-        val shortEdge = 1248f / 4
+    @Test fun folderSceneMatchesTheIPhoneGapsAtQuarterResolution() {
+        val shortEdge = 750f / 4
         fun sigma(strength: Float) =
             (WallpaperFrost.sceneRadiusPx(shortEdge, strength) * .57735f + .5f) * 4
-        assertEquals(62.4f, sigma(1f), .01f)
-        assertEquals(31.2f, sigma(.5f), .01f)
+        assertEquals(17f, sigma(1f), .01f)
+        assertEquals(8.5f, sigma(.5f), .01f)
         assertEquals(0f, WallpaperFrost.sceneRadiusPx(shortEdge, 0f), 0f)
         assertEquals(0f, WallpaperFrost.sceneRadiusPx(0f), 0f)
     }

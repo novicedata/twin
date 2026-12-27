@@ -2589,8 +2589,6 @@
     <string name="glass_folder_panel_tint">文件夹面板色调</string>
     <string name="glass_folder_speed">文件夹打开速度</string>
     <string name="glass_today_flow_speed">小组件页面流动速度</string>
-    <string name="glass_folder_lens_interval">文件夹玻璃拍摄间隔</string>
-    <string name="glass_folder_lens_interval_value">每 %1$d 帧</string>
     <string name="glass_lab_duo_home">Duo — 主屏幕</string>
     <string name="glass_lab_twin">Twin — 实时</string>
     <string name="glass_lab_compare">与 Duo 对比</string>

@@ -182,7 +182,9 @@ class PageEffectsTest {
         // The layer wraps the pane, not the full-width Row: a cube pivoting on the Row would hinge on the window
         // edge whenever the grid is centred and narrower than the window.
         assertTrue("Home's effect should wrap the pane, not the Row",
-            "Box(Modifier.pageEffect(pageEffect, nativePager, physicalPage))" in screen)
+            "Box(Modifier.pageEffect(pageEffect, nativePager, physicalPage)" in screen)
+        assertTrue("only the outgoing Home pane blurs on the way into Library",
+            ".then(if (page == rightWidgetPage - 1) Modifier.libraryDefocus(nativePager) else Modifier)" in screen)
         assertTrue("the Row should carry no layer of its own",
             """Row(Modifier.fillMaxSize().testTag("home-surface")""" in screen)
     }

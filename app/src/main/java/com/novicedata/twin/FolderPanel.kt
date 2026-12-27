@@ -42,8 +42,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
@@ -55,7 +54,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.boundsInParent
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.TransformOrigin
 import kotlin.math.E
@@ -63,7 +61,6 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.zIndex
-import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.isRenderEffectSupported
 import kotlinx.coroutines.launch
 
@@ -92,17 +89,6 @@ internal fun FolderPanel(
     // Zoom in from the folder's tile on Home and back into it on close, like iPhone folders.
     val appear = remember(folder.id) { androidx.compose.animation.core.Animatable(0f) }
     val scope = rememberCoroutineScope()
-    // Gate only the lens while an animation drives the panel. Predictive back
-    // uses snapTo, so its frames still sample the live backdrop.
-    val animationRuns = remember(folder.id) { mutableIntStateOf(0) }
-    suspend fun runAppear(target: Float, spec: androidx.compose.animation.core.AnimationSpec<Float>) {
-        animationRuns.intValue++
-        try { appear.animateTo(target, spec) } finally { animationRuns.intValue-- }
-    }
-    // The plate the gate replays (27.b.8.10.4): the last struck frame of the panel's glass,
-    // recorded whole, and the book its parity is read from.
-    val plateLayer = androidx.compose.ui.graphics.rememberGraphicsLayer()
-    val plateBook = remember(folder.id) { PlateBook() }
     var closing by remember(folder.id) { mutableStateOf(false) }
     // True from the moment an app is carried past the card's edge: the panel is drawn at zero opacity but stays, because
     // it is the window that has the finger and has to keep receiving it until the app is let go.
@@ -117,12 +103,13 @@ internal fun FolderPanel(
     // knob while the lab is on — read here, in composition, so the panel takes a
     // slider's new word the next time it stands — and its baked measure otherwise,
     // the road's head, where the grow stands on its tile whole.
-    val growPathStart = rememberGlassRecipe().folderGrowPathStart
+    val panelRecipe = rememberGlassRecipe()
+    val growPathStart = panelRecipe.folderGrowPathStart
     // The lab speed applies to opening and closing, leaving predictive back alone.
-    val folderSpeed = rememberGlassRecipe().folderSpeed
+    val folderSpeed = panelRecipe.folderSpeed
     val close: () -> Unit = {
         if (!closing) { closing = true; scope.launch {
-            runAppear(0f, folderCloseSpec(folderSpeed, appear.value))
+            appear.animateTo(0f, folderCloseSpec(folderSpeed, appear.value))
             onDismiss()
         } }
     }
@@ -137,7 +124,7 @@ internal fun FolderPanel(
     // Appear token's .78 overshot the panel's standing size by a percent or two at the end of
     // the grow, so the panel swelled once more before it settled. Appear's stiffness, no bounce.
     LaunchedEffect(folder.id) {
-        runAppear(1f, FolderOpenSpec(folderSpeed))
+        appear.animateTo(1f, FolderOpenSpec(folderSpeed))
     }
     DisposableEffect(folder.id) {
         onDispose(FolderOpening.register(folder.id, appear.asState()))
@@ -164,24 +151,12 @@ internal fun FolderPanel(
     var folderW by remember(folder.id) { mutableFloatStateOf(size?.width?.coerceIn(minFolderW, maxFolderW) ?: -1f) }
     var folderH by remember(folder.id) { mutableFloatStateOf(size?.height?.coerceIn(minFolderH, maxFolderH) ?: -1f) }
     val density = LocalDensity.current.density
-    // The panel stands in the activity's own stack since 27.b.8.10.0, over the folder's dim in
-    // Home's window — no window of its own any more. It stood in a real Dialog until this build:
-    // measured directly (Compose onGloballyPositioned on its scrim), the shared window's content
-    // stopped 104 dp short of the true top and 39 dp short of the bottom there — a genuine
-    // measure constraint, immune to enableEdgeToEdge, setDecorFitsSystemWindows,
-    // layoutInDisplayCutoutMode and even the legacy FLAG_LAYOUT_NO_LIMITS, all tried and measured
-    // with zero effect — and no backdrop can be sampled across windows besides, so the panel's
-    // glass had to be laid in Home's window under it by a split layer, at its settled seat alone
-    // (27.b.8.8.5). In this window the panel samples the posted ground itself, the way Spotlight
-    // does, and the glass stands from the first frame of the travel: the gate, the painted fill's
-    // lift and the split layer are gone with the window. AppContextMenu.kt and
-    // WidgetContextMenu.kt keep their own windows still, for their own measures.
     // Predictive back: the folder shrinks toward its icon as you swipe, and closes (or springs
     // back) when you let go — on the activity's dispatcher now, the one dispatcher there is.
     // The spring back runs at full damping too (27.b.8.8.3): Quick's .8 bounced the panel past
     // its size on the way back.
     PredictiveBack(enabled = !closing, onProgress = { p -> scope.launch { appear.snapTo(1f - .35f * p) } },
-        onCancel = { scope.launch { runAppear(1f, TwinMotion.spring(1f to 700f)) } },
+        onCancel = { scope.launch { appear.animateTo(1f, TwinMotion.spring(1f to 700f)) } },
         onBack = { close() })
     // No dim is drawn here any more (27.b.8.7.73): the dim stands in Home's window, which reaches the strips this
     // window is kept out of; this box keeps the taps that close the folder and the ground the panel centres on.
@@ -267,12 +242,31 @@ internal fun FolderPanel(
             config.screenWidthDp > config.screenHeightDp -> 20.6f
             else -> 2.6f
         }
+        val targetX = folderDisplacementDp(targetDisplacementPx / density, config.screenWidthDp.toFloat(), folderW).dp
         val animatedDisplacementDp by animateDpAsState(
-            // Never so far that the card leaves the screen: a 640 dp card does not fit in a 375 dp half, so it sits as close to the half as fits.
-            targetValue = folderDisplacementDp(targetDisplacementPx / density, config.screenWidthDp.toFloat(), folderW).dp,
+            targetValue = targetX,
             animationSpec = TwinMotion.spring(TwinMotion.Settle),
             label = "folder fold displacement" // english-only
         )
+        // A sibling of the moving column samples the resting card. Wait for
+        // registration so the first composition cannot bake the unfiltered
+        // scene and then immediately replace it with the quarter-size field.
+        val glass = folderLook.background == FolderBackground.GLASS && !solidGlass
+        val fieldVisible by remember(appear) { derivedStateOf { appear.value > 0f } }
+        val ground = if (glass && fieldVisible && FolderBlur.isHome(glassOwner))
+            folderGround ?: PanelGlass.scene(glassOwner, PanelGlass.Kind.HOME) else null
+        val panelShape = FolderGlass.panelShape
+        val plate = if (ground != null && isRenderEffectSupported() && !SafeMode.active) {
+            key(folder.id, folderW, folderH, config.screenWidthDp, config.screenHeightDp, density, targetX) {
+                bakedGlassImage(
+                    bounds = Modifier.offset(x = targetX, y = (seatCompDp - centreLiftDp).dp).size(folderW.dp, folderH.dp),
+                    capture = { layer ->
+                        PerfCounters.noteLensStrike()
+                        layer.toImageBitmap()
+                    }
+                ) { folderPanelGlass(ground, folderGround != null, panelRecipe.folderPanelTintAlpha) }
+            }
+        } else null
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier
             .offset(x = animatedDisplacementDp)
             // The card, not the title-and-card column, is what centres (27.b.8.4.7):
@@ -304,13 +298,12 @@ internal fun FolderPanel(
                     // backwards whole. Where no tile stands there is no road to read:
                     // the scale takes the struck nominal share (the tile's own .2 of
                     // the panel) and the panel grows where it stands, as it did. The
-                    // glass gate of 27.b.8.10.4 stands untouched: the grow is a
-                    // transform of the column over the plate's recorded layer, which
-                    // the gate already replays under a live transform.
-                    val q = growPathStart + (1f - growPathStart) * p
+                    // baked picture moves with the grid in both directions.
+                    val q = FolderOpening.growProgress(p, growPathStart)
                     val tileShare = if (tile != null && panelBounds.width > 0f)
                         (tile.width().toFloat() / panelBounds.width).coerceIn(0f, 1f) else .2f
-                    val s = tileShare + (1f - tileShare) * q; scaleX = s; scaleY = s
+                    scaleX = FolderOpening.growScale(q, tileShare)
+                    scaleY = scaleX
                     if (tile != null && panelBounds.width > 0f) {
                         translationX = (tile.exactCenterX() - panelBounds.center.x) * (1f - q)
                         translationY = (tile.exactCenterY() - panelBounds.center.y) * (1f - q)
@@ -417,19 +410,6 @@ internal fun FolderPanel(
         val latestCarryStart by rememberUpdatedState(onCarryStart)
         val latestCarryFinish by rememberUpdatedState(onCarryFinish)
         fun toHome(point: Offset) = point - drag.landing.rootInWindow + drag.rootOrigin
-        // The shared edge light in place of the hairline (27.b.8.7.70): the trim the boxes and
-        // the rail wear — the dark line on the boundary and the bright bands easing in off the
-        // top and bottom edges. The lens and the blur stay out of the trim itself: the light is
-        // plain drawing over the fill, whichever fill stands. A clear card has no fill to carry a line,
-        // so it keeps neither, as its border stood before. The panel takes the trim's own
-        // stronger measures now (27.b.8.7.79, FolderBackdrop's PANEL_TRIM constants): the Duo's
-        // panel edge reads near white where the shared band stood grey. Over the glass fill a
-        // thin white sheen stands at the card's head (FolderBackdrop.cardSheen), the Duo's head
-        // reading a shade brighter than its foot; the solid and clear cards take neither.
-        // The panel's outline is the icons' own superellipse corner at the panel's corner
-        // size since 27.b.8.7.99, where a plain arc stood before: the fill, the clips and
-        // the trim's light all read this one shape, so they turn the one corner together.
-        val panelShape = SuperellipsePanelShape(TILE_ICON_EXPONENT, 38.dp)
         Surface(Modifier.width(folderW.dp).height(folderH.dp)
             .onGloballyPositioned { cardBounds = it.boundsInWindow() }
             .clickable(
@@ -438,7 +418,8 @@ internal fun FolderPanel(
                 onClick = {},
             )
             .testTag("folder-panel-content")
-            .then(if (folderLook.background == FolderBackground.CLEAR) Modifier else Modifier.twinGlassTrim(panelShape, panel = true)),
+            .then(if (folderLook.background == FolderBackground.CLEAR || plate != null) Modifier
+                else Modifier.twinGlassTrim(panelShape, panel = true)),
             color = when (folderLook.background) {
                 // A glass card's fill is laid by the boxes inside now (27.b.8.7.83): the
                 // gradient frost, or the picture under its lighter veil — the Surface's own
@@ -475,162 +456,15 @@ internal fun FolderPanel(
             val folderLabelLine = with(LocalDensity.current) { (LocalLabelSize.current.lineSp * glanceFontFactor(fontScale)).sp.toDp().value }
             val folderRowHeight = (folderIconDp + TwinSpace.SNUG + folderLabelLine).dp
             val folderRowGap = ((folderH - 56.8f - 3f * (folderIconDp + TwinSpace.SNUG + folderLabelLine)) / 2f).dp
-            // The card refracts the same blurred image and dim seen around it.
-            // Before the field is available, filter the posted Home scene in the
-            // card itself. Keep the painted fallback when glass is unavailable.
-            val panelRecipe = rememberGlassRecipe()
-            if (folderLook.background == FolderBackground.GLASS && !solidGlass) {
-                val groundBackdrop = folderGround ?: PanelGlass.scene(glassOwner, PanelGlass.Kind.HOME)
-                if (groundBackdrop != null && isRenderEffectSupported()) {
-                    val glassShape = remember { SuperellipsePanelGlassShape(TILE_ICON_EXPONENT, 38.dp) }
-                    // The panel's own tint (27.b.8.10.8), struck for this panel alone and
-                    // read at no other surface; read here, the draw lambda cannot. Its
-                    // strength is the lab's folder word since 27.b.8.10.11, read the
-                    // same way off the recipe the panel already holds.
-                    val glassTint = FOLDER_PANEL_TINT
-                    val glassTintAlpha = panelRecipe.folderPanelTintAlpha
-                    val glassBlurDp = if (folderGround != null) 0f else FOLDER_PANEL_BLUR_DP
-                    // The tile's place in the geometry words the panel and the card already
-                    // speak (27.b.8.10.19): IconBounds hands the tile as the framework's
-                    // integer rect, and the grow's inverse reads it as a plain rect of
-                    // figures, struck off the same fields — its width the right less the
-                    // left, its centre the fields' own mean — so the measure the inverse
-                    // strikes is the measure it struck, and the measure can be struck off
-                    // the device as well as on it.
-                    val tileBounds = tile?.let {
-                        androidx.compose.ui.geometry.Rect(it.left.toFloat(), it.top.toFloat(),
-                            it.right.toFloat(), it.bottom.toFloat())
-                    }
-                    // The glass gate (27.b.8.10.4): the movement is never gated — this column's
-                    // layer reads the live progress every frame and the panel glides at the
-                    // screen's full rate — but the lens pass under it is struck once in
-                    // every few frames while an animation drives the
-                    // travel: the cadence is the lab's strike interval word since
-                    // 27.b.8.10.20, standing at two — every other frame, the stand the
-                    // gate was struck at — where one strikes every frame, the sample
-                    // never stale, and a greater word spends less on the lens and
-                    // leaves the sample staler under its frost. The gate's other words
-                    // stand untouched. The
-                    // struck frame is recorded whole into the plate's layer; the frame between
-                    // replays that recording, so only the glass's sample stands one frame
-                    // stale. A finger's frames never raise the gate (the predictive swipe drives the value by
-                    // snaps), and the animation's end lowers it, so the plate
-                    // is struck once more live at the very seat it came to rest in.
-                    val lensStrikeInterval = panelRecipe.folderLensStrikeInterval
-                    // The sample's seat against the grow (27.b.8.10.18): the lens reads the
-                    // posted ground by layout place — the seat the panel settles in — and
-                    // the column's grow then fell on the sample as on everything else in
-                    // the column, so the ground seen through the glass stood pressed by
-                    // the grow's scale about the panel's centre and swelled into its
-                    // place as the panel grew, parting from the field's ground at the
-                    // panel's edge. The sample is seated against the grow now, in three
-                    // parts. The clip stands outside, over the whole seat: the panel's
-                    // silhouette rides the grow as it always has, and cuts the sample
-                    // where it stands. The gate's box stands at the card's own size
-                    // under a layer carrying the grow's inverse — the reciprocal scale
-                    // about the column's centre and the translation's return, struck
-                    // off the grow's own words by folderGrowInverse — so a frame's
-                    // sample, struck or replayed, is laid by the two transforms
-                    // cancelling, in the window exactly where the ground stands; the
-                    // gate records inside that layer, so its plate keeps the sample as
-                    // it stood at the strike, one frame stale in the window's frame
-                    // now, the staleness the gate has always spent. And the sample
-                    // itself, inside the gate, is laid out over the card's standing
-                    // place on screen — placed at the grow's visual rect's head, but
-                    // measured at the card's own size, not the visual measure: the
-                    // lens as drawn wears the grow's scale a second time, so at the
-                    // visual measure it covered only the scale's share of the
-                    // standing place and an inner outline stood in the travel (the
-                    // owner's device read of 27.b.8.10.19, the repair struck in
-                    // 27.b.8.10.20); at the card's measure the second wearing sets
-                    // the drawn lens at the visual measure whole, its rim meeting
-                    // the panel's rim the whole travel, the clip outside cutting
-                    // the sample to the silhouette as before — where the backdrop's
-                    // reading takes the ground that truly stands under the panel at
-                    // that frame, its glass shape's corner struck at the standing
-                    // measure scaled by the grow, so its outline is the frame's own
-                    // outline at that frame and its refraction hugs the edge the eye
-                    // sees. At the seat the inverse is the identity and the sample
-                    // stands at its settled place under no second transform: the
-                    // settled glass is this chain exactly as it stood. The tint rides
-                    // the sample's own surface word still — a flat wash in Luminosity
-                    // over the sample itself, cut by the clip outside like the sample.
-                    Box(Modifier.fillMaxSize().clip(glassShape)) {
-                        Box(Modifier.fillMaxSize()
-                            .graphicsLayer {
-                                val inverse = folderGrowInverse(appear.value, growPathStart, still,
-                                    tileBounds, panelBounds, cardBounds)
-                                if (inverse != null) {
-                                    // This scope's own size, named outright: the bare word in
-                                    // this lambda binds to the panel's folder size, not the
-                                    // layer scope's, as at the gate's strike below.
-                                    val layerSize = this.size
-                                    scaleX = 1f / inverse.scale; scaleY = 1f / inverse.scale
-                                    transformOrigin = TransformOrigin(
-                                        inverse.pivotX / layerSize.width, inverse.pivotY / layerSize.height)
-                                    translationX = -inverse.translationX / inverse.scale
-                                    translationY = -inverse.translationY / inverse.scale
-                                }
-                            }
-                            .drawWithContent {
-                                // Switching back to live glass is a draw change, not a
-                                // reason to recompose the grid on the final animation frame.
-                                if (animationRuns.intValue == 0) { plateBook.recorded = false; drawContent() }
-                                else {
-                                    // This scope's own size, named outright: the bare word in this
-                                    // lambda binds to the panel's folder size, not the draw scope's.
-                                    val plateSize = this.size
-                                    val strike = !plateBook.recorded || plateSize != plateBook.size ||
-                                        plateBook.frames % lensStrikeInterval == 0
-                                    plateBook.frames++
-                                    if (strike) {
-                                        PerfCounters.noteLensStrike()
-                                        plateLayer.record { this@drawWithContent.drawContent() }
-                                        plateBook.recorded = true; plateBook.size = plateSize
-                                    }
-                                    drawLayer(plateLayer)
-                                }
-                            }
-                        ) {
-                            Box(Modifier
-                                // The inverse moves a card-sized sample. Read progress in
-                                // placement so each animation tick can reuse the measurement.
-                                .fillMaxSize()
-                                .layout { measurable, constraints ->
-                                    val sample = measurable.measure(constraints)
-                                    layout(sample.width, sample.height) {
-                                        val inverse = folderGrowInverse(appear.value, growPathStart, still,
-                                            tileBounds, panelBounds, cardBounds)
-                                        sample.place(inverse?.offsetX?.roundToInt() ?: 0,
-                                            inverse?.offsetY?.roundToInt() ?: 0)
-                                    }
-                                }
-                                .drawBackdrop(groundBackdrop, shape = {
-                                    val inverse = folderGrowInverse(appear.value, growPathStart, still,
-                                        tileBounds, panelBounds, cardBounds)
-                                    if (inverse == null) glassShape
-                                    else SuperellipsePanelGlassShape(TILE_ICON_EXPONENT,
-                                        (38f * inverse.scale).dp)
-                                },
-                                    effects = { twinGlassEffects(glassBlurDp, panelRecipe.bandDp,
-                                        panelRecipe.strengthDp * PANEL_GLASS_REFRACTION_BOOST,
-                                        exponent = TILE_ICON_EXPONENT) },
-                                    highlight = null, shadow = null,
-                                    onDrawSurface = { drawRect(glassTint.copy(alpha = glassTintAlpha),
-                                        blendMode = androidx.compose.ui.graphics.BlendMode.Luminosity) }))
-                        }
-                    }
-                } else {
-                    Box(Modifier.fillMaxSize().graphicsLayer {
-                        alpha = panelRecipe.panelOpacity
-                        renderEffect = panelBrightnessEffect(panelRecipe.panelBrightness)
-                    }) {
-                        Box(Modifier.fillMaxSize().clip(panelShape)
-                            .background(FolderBackdrop.cardBrush(solid = false, tintK = panelRecipe.panelTint)))
-                        // The sheen over the frost (27.b.8.7.79): under the apps, over the fill, glass cards only.
-                        Box(Modifier.fillMaxSize().background(FolderBackdrop.cardSheen()))
-                    }
-                }
+            if (plate != null) {
+                Box(Modifier.fillMaxSize().drawBehind { drawImage(plate) })
+            } else if (glass) {
+                // No retries. Keep a painted card while capturing, on failure
+                // and on devices without render effects.
+                Box(Modifier.fillMaxSize().graphicsLayer {
+                    alpha = panelRecipe.panelOpacity
+                    renderEffect = panelBrightnessEffect(panelRecipe.panelBrightness)
+                }.background(FolderBackdrop.cardBrush(solid = false, tintK = panelRecipe.panelTint)))
             }
             // The one cell, struck once for both arrangements below: a page of the pager and a
             // row of the scrolling grid draw the same child, the same drag struck on it. The
@@ -1010,15 +844,6 @@ internal class FolderOpenSpec(speed: Float) : FloatAnimationSpec {
     }
 }
 
-/** The folder plate's replay book (27.b.8.10.4): whether the plate's layer holds a struck frame,
- *  the size it was struck at, and the gate's frame count, whose parity strikes and replays in
- *  turn. Plain fields — the draw pass alone reads and writes them. */
-private class PlateBook {
-    var recorded = false
-    var size = androidx.compose.ui.geometry.Size.Zero
-    var frames = 0
-}
-
 /** Home needs only the first fifth of the panel's motion, in either direction. */
 internal object FolderOpening {
     const val HANDOVER = .2f
@@ -1081,6 +906,10 @@ internal object FolderOpening {
         return t * t * (3f - 2f * t)
     }
 
+    fun growProgress(progress: Float, pathStart: Float) = pathStart + (1f - pathStart) * progress
+
+    fun growScale(progress: Float, tileShare: Float) = tileShare + (1f - tileShare) * progress
+
     /** Cancel 85% of the remaining travel in the parent's scaled coordinate space. */
     fun titleCorrection(progress: Float, pathStart: Float, tileShare: Float): Float {
         val remaining = (1f - pathStart) * (1f - progress.coerceIn(0f, 1f))
@@ -1105,100 +934,4 @@ internal object FolderOpening {
 internal fun folderDisplacementDp(wantedDp: Float, screenWidthDp: Float, folderWidthDp: Float, marginDp: Float = 16f): Float {
     val slack = ((screenWidthDp - folderWidthDp) / 2f - marginDp).coerceAtLeast(0f)
     return wantedDp.coerceIn(-slack, slack)
-}
-
-/**
- * The folder grow's terms and the seat of its inverse, struck for the panel glass's sample
- * (27.b.8.10.18). The grow is the column layer's word over the whole panel: the scale
- * [scale] about the column's centre and the translation ([translationX], [translationY])
- * toward the tile, both read off the one road measure q the column's own layer reads (see
- * its strike in [FolderPanel]). The lens samples the posted ground by layout place alone —
- * the seat the panel settles in — so a sample laid inside the grow wears the grow a second
- * time: the ground seen through the glass stands pressed by the scale about the panel's
- * centre and travels with it, swelling into its place as the panel grows, and at the
- * panel's edge the glass's ground and the field's ground part company. The sample is seated
- * against it instead: it is laid out over the card's standing place on screen — placed at
- * the visual rect's head (the card's own head plus ([offsetX], [offsetY])) but measured at
- * the card's own size ([sampleWidth] × [sampleHeight]), not the visual rect's
- * ([visualWidth] × [visualHeight]): the lens as drawn wears the grow's scale a second
- * time, so a sample measured at the visual measure covered only the scale's share of the
- * standing place, from its head, and the rest of the panel's face stood without the lens
- * through the travel — an inner outline in the panel, at the owner's device read of
- * 27.b.8.10.19 (the repair struck in 27.b.8.10.20). At the card's measure the second
- * wearing sets the drawn lens at the visual measure whole, and the clip outside cuts the
- * sample to the panel's silhouette as before. Where it stands, the backdrop's own
- * reading takes the ground that truly stands there, and the
- * layer over it carries the grow's inverse (the reciprocal scale about the column's
- * centre, whose place in the card's own frame is ([pivotX], [pivotY]), and the
- * translation's return), so the two transforms cancel and the sample stands in the window
- * exactly where the ground stands, while the panel's frame, its clip and its trim ride the
- * grow outside it. At the seat — the scale whole, no translation — the inverse is the
- * identity itself, and this returns null there, and wherever it cannot be struck (Reduce
- * Motion's still stand, or the bounds not yet measured): the glass then stands exactly as
- * it stood before the pass, its sample at its settled seat under no second transform.
- */
-internal data class FolderGrowInverse(
-    /** The grow's scale on the column at this measure. */
-    val scale: Float,
-    /** The grow's translation toward the tile, in window pixels. */
-    val translationX: Float,
-    /** The grow's translation toward the tile, in window pixels. */
-    val translationY: Float,
-    /** The card's standing place on screen under the grow: its size, in pixels. */
-    val visualWidth: Float,
-    /** The card's standing place on screen under the grow: its size, in pixels. */
-    val visualHeight: Float,
-    /** The size the sample is laid out at, in pixels: the card's own size — the visual
-     *  measure with the grow's scale divided back out, so the lens's second wearing of
-     *  the scale lands it on the visual measure whole (27.b.8.10.20). */
-    val sampleWidth: Float,
-    /** The size the sample is laid out at, in pixels: the card's own size. */
-    val sampleHeight: Float,
-    /** The visual rect's head less the card's own head, in pixels: where the sample is laid from the card's seat. */
-    val offsetX: Float,
-    /** The visual rect's head less the card's own head, in pixels: where the sample is laid from the card's seat. */
-    val offsetY: Float,
-    /** The column's centre in the card's own frame, in pixels: the inverse layer's pivot, that layer standing over the card. */
-    val pivotX: Float,
-    /** The column's centre in the card's own frame, in pixels: the inverse layer's pivot, that layer standing over the card. */
-    val pivotY: Float,
-)
-
-/**
- * The inverse seat for the panel glass's sample at [progress] along the grow's road, or
- * null where the seat needs none (see [FolderGrowInverse]). The road's own measures are
- * struck here exactly as the column's layer strikes them — the same q off [pathStart], the
- * same tile share (the tile's width against the panel's, the struck nominal .2 where no
- * tile stands), the same ride of the centre toward the tile — so the inverse is the grow's
- * own, read off the same words, and the two can never part. The tile is read in the
- * geometry words alone — its width and its centre off its own fields, no framework call —
- * so the measure stands to be proved off the device exactly as it runs on it.
- */
-internal fun folderGrowInverse(
-    progress: Float, pathStart: Float, still: Boolean,
-    tile: androidx.compose.ui.geometry.Rect?,
-    panelBounds: androidx.compose.ui.geometry.Rect,
-    cardBounds: androidx.compose.ui.geometry.Rect,
-): FolderGrowInverse? {
-    if (still) return null
-    if (panelBounds.width <= 0f || cardBounds.width <= 0f || cardBounds.height <= 0f) return null
-    val q = pathStart + (1f - pathStart) * progress
-    val tileShare = if (tile != null)
-        (tile.width / panelBounds.width).coerceIn(0f, 1f) else .2f
-    val s = tileShare + (1f - tileShare) * q
-    var tx = 0f; var ty = 0f
-    if (tile != null) {
-        tx = (tile.center.x - panelBounds.center.x) * (1f - q)
-        ty = (tile.center.y - panelBounds.center.y) * (1f - q)
-    }
-    if (s == 1f && tx == 0f && ty == 0f) return null
-    val centre = panelBounds.center
-    val visualLeft = centre.x + s * (cardBounds.left - centre.x) + tx
-    val visualTop = centre.y + s * (cardBounds.top - centre.y) + ty
-    return FolderGrowInverse(
-        scale = s, translationX = tx, translationY = ty,
-        visualWidth = s * cardBounds.width, visualHeight = s * cardBounds.height,
-        sampleWidth = cardBounds.width, sampleHeight = cardBounds.height,
-        offsetX = visualLeft - cardBounds.left, offsetY = visualTop - cardBounds.top,
-        pivotX = centre.x - cardBounds.left, pivotY = centre.y - cardBounds.top)
 }

@@ -46,7 +46,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.focus.FocusRequester
@@ -54,12 +53,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.layer.GraphicsLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -72,8 +68,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.foundation.combinedClickable
@@ -356,6 +350,7 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
     val glassRecipe = rememberGlassRecipe()
     val rimHighlight = rememberTwinRimHighlight()
     val glassGround = if (solidGlass) null else PanelGlass.scene(context.asActivity(), PanelGlass.Kind.HOME)
+    val capsuleGround = if (solidGlass) null else PanelGlass.capsule(context.asActivity())
     val glassOk = glassGround != null && isRenderEffectSupported()
     // The capsule's head room. On the cover screen alone the capsule's struck 24 put its top under
     // the camera's punch hole and the hole ate it (the owner's device, 27.b.8.9.1), so there the
@@ -397,10 +392,10 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
             Box(Modifier.fillMaxWidth().height(pillHeight)) {
                 // Sample at the resting bounds, outside the drop transform. Typing, the
                 // keyboard and animation progress must never invalidate the picture.
-                val baked = if (glassOk && !SafeMode.active) key(glassGround, configuration.screenWidthDp,
+                val baked = if (capsuleGround != null && isRenderEffectSupported() && !SafeMode.active) key(capsuleGround, configuration.screenWidthDp,
                     configuration.densityDpi, rtl, pillTop, pillHeight) {
-                    spotlightGlassImage {
-                        Modifier.drawBackdrop(glassGround!!, shape = { pillShape },
+                    bakedGlassImage {
+                        Modifier.drawBackdrop(capsuleGround, shape = { pillShape },
                             effects = { twinGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
                             highlight = { rimHighlight }, shadow = null,
                             onDrawSurface = { drawRect(spotlightPillTint) })
@@ -583,41 +578,6 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
         }
     }
     }
-}
-
-/** Record only the glass, never the editable row. Remove the recorder and its
- * backdrop effects as soon as the snapshot succeeds or fails. The image lives
- * in the Spotlight composition through dismissal and is dropped with it. */
-@Composable
-internal fun BoxScope.spotlightGlassImage(
-    capture: suspend (GraphicsLayer) -> ImageBitmap = { it.toImageBitmap() },
-    surface: @Composable () -> Modifier
-): ImageBitmap? {
-    var image by remember { mutableStateOf<ImageBitmap?>(null) }
-    var pending by remember { mutableStateOf(true) }
-    if (pending) {
-        val layer = rememberGraphicsLayer()
-        val recorded = remember { CompletableDeferred<Unit>() }
-        Box(Modifier.matchParentSize().drawWithContent {
-            if (!recorded.isCompleted && size.minDimension > 0f) {
-                layer.record { this@drawWithContent.drawContent() }
-                recorded.complete(Unit)
-            }
-        }.then(surface()))
-        LaunchedEffect(layer) {
-            recorded.await()
-            image = try {
-                capture(layer)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // Keep the gradient and trim without retrying on every redraw.
-                null
-            }
-            pending = false
-        }
-    }
-    return image
 }
 
 /** Leave the lower edge clear while keeping the text on dark ink. */

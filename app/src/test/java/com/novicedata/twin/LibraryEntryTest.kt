@@ -11,7 +11,15 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class LibraryEntryTest {
-    @Test fun dockUsesOnlyFourBlurStepsAfterInitialSliver() {
+    @Test fun sideDockFollowsEntryAndReversalsEvenBetweenBlurSteps() {
+        val travel = listOf(0f, .04f, .25f, .5f, .75f, 1f, .75f, .04f, 0f)
+        val expected = listOf(1f, .96f, .75f, .5f, .25f, 0f, .25f, .96f, 1f)
+        travel.zip(expected).forEach { (p, alpha) -> assertEquals(alpha, sideDockAlpha(p), .0001f) }
+        assertEquals(1f, sideDockAlpha(-.1f), 0f)
+        assertEquals(0f, sideDockAlpha(1.1f), 0f)
+    }
+
+    @Test fun homeUsesOnlyFourBlurStepsAfterInitialSliver() {
         assertEquals(-1, libraryBlurStep(.079f))
         assertEquals(0, libraryBlurStep(.08f))
         assertEquals(listOf(0, 1, 2, 3), (8..100).map { libraryBlurStep(it / 100f) }.distinct())

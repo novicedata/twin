@@ -24,14 +24,19 @@ internal class HomeBackdrops(
     val pager: LayerBackdrop,
     val home: Backdrop
 ) {
-    /** The rail sees icons sliding past, but never its own recording. Reuse the
-     * panel's base unless the visible wallpaper differs from the original. */
+    // Reuse the two existing recordings. Neither the rail nor the capsule needs
+    // to record the pager a second time when Home displays the blurred copy.
     @Composable
-    fun dockGround(horizontal: Boolean): Backdrop {
-        val field = LocalWallpaperField.current ?: return home
-        if (horizontal) return wallpaper
-        return if (field.onHome) rememberCombinedBackdrop(wallpaper, pager) else home
-    }
+    fun visibleHome(): Backdrop = if (LocalWallpaperField.current?.onHome == true)
+        rememberCombinedBackdrop(wallpaper, pager) else home
+
+    @Composable
+    fun capsuleGround(visible: Backdrop, dock: LayerBackdrop, originalScene: Backdrop): Backdrop =
+        if (visible === home) originalScene else rememberCombinedBackdrop(visible, dock)
+
+    @Composable
+    fun dockGround(horizontal: Boolean, visible: Backdrop): Backdrop =
+        if (horizontal && LocalWallpaperField.current != null) wallpaper else visible
 }
 
 // The caller suppresses Today View's fade on expanded layouts. Library travel

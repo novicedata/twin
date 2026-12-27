@@ -36,16 +36,32 @@ class FolderBackdropTest {
         assertEquals(0f, FolderBlur.homeAlpha(owner, false), 0f)
     }
 
-    @Test fun sceneDimMatchesTheBrightnessBakedIntoTheCopy() {
+    @Test fun fallbackDimMatchesTheBrightnessBakedIntoTheCopy() {
         assertEquals(.9f, 1f - FolderBackdrop.scrimAlpha(solid = false), .001f)
         assertEquals(.1f, FolderBackdrop.scrim(solid = false).alpha, 1f / 255f)
         assertTrue(FolderBackdrop.scrimAlpha(solid = false) < TwinGlass.scrim.alpha)
     }
 
-    @Test fun panelTintAndLiveForegroundFallbackRemainAvailableWithoutACopy() {
-        val recipe = GlassRecipe(GlassLab.BAKED_BLUR_DP, GlassLab.BAKED_BAND_DP, GlassLab.BAKED_STRENGTH_DP, null)
-        assertEquals(.40f, recipe.folderPanelTintAlpha, 0f)
-        assertEquals(17f, FOLDER_PANEL_BLUR_DP, 0f)
+    @Test fun panelAndTileTransmitDifferentSharesOfTheSameSource() {
+        val alpha = GlassLab.BAKED_FOLDER_PANEL_TINT_ALPHA
+        assertEquals(.72f, 1f - alpha, .001f)
+        assertEquals(37f, 255f * alpha * FolderGlass.PANEL_TINT.red, .5f)
+        val icon = FolderGlass.ICON_TINT
+        assertEquals(.85f, 1f - icon.alpha, .002f)
+        assertEquals(27f, 255f * icon.alpha * icon.red, .5f)
+        assertEquals(9f, 255f * FolderGlass.FIELD_TINT.alpha * FolderGlass.FIELD_TINT.red, .5f)
+        assertEquals(14f, FolderGlass.FALLBACK_BLUR_DP, 0f)
+    }
+
+    @Test fun railAndLibraryKeepTheirOwnLensAndLighting() {
+        assertEquals(8f, GlassLab.BAKED_BAND_DP, 0f)
+        assertEquals(80f, GlassLab.BAKED_STRENGTH_DP, 0f)
+        assertEquals(.17f, TWIN_RAIL_TINT_ALPHA, 0f)
+        assertEquals(.88f, GlassLab.BAKED_GLOW_STRENGTH, 0f)
+        assertEquals(20f, FolderGlass.PANEL_BAND_DP, 0f)
+        assertEquals(60f, FolderGlass.PANEL_STRENGTH_DP, 0f)
+        assertEquals(12f, 60f * FolderGlass.ICON_BAND_FRACTION, .01f)
+        assertEquals(21.6f, 60f * FolderGlass.ICON_STRENGTH_FRACTION, .01f)
     }
 
     @Test fun withoutBlurTheDimIsStronger() {
@@ -97,60 +113,22 @@ class FolderBackdropTest {
         assertEquals(.22f, (FolderBackdrop.CARD_TOP + FolderBackdrop.CARD_BOTTOM) / 2f, 1f / 255f)
     }
 
-    @Test fun panelTrimAndSheenStandAtTheirStruckMeasures() {
-        // The folder panels' own edge (27.b.8.7.79, restruck 27.b.8.7.81): the soft bands stand
-        // shrunk under the line structure — the head's at .15 over 6 dp, past the shared .14 over
-        // 7 dp in strength and short of it in reach — and the boundary line is half a point
-        // wide where the shared one stands at 1.25 (a point until 27.b.8.10.11, halved at
-        // the owner's word: its rendered core read two pixels against the Duo's one). The
-        // foot's band has no measure of its own since
-        // 27.b.8.7.89: it stands at the head's, so there is no foot band constant to pin here.
-        assertEquals(.15f, FolderBackdrop.PANEL_TRIM_TOP_ALPHA, 0f)
-        assertTrue(FolderBackdrop.PANEL_TRIM_TOP_ALPHA > .14f)
-        assertEquals(6f, FolderBackdrop.PANEL_TRIM_TOP_LENGTH_DP, 0f)
-        assertTrue(FolderBackdrop.PANEL_TRIM_TOP_LENGTH_DP < 7f)
+    @Test fun panelHasANarrowSideGrooveAndLightAtBothEnds() {
+        assertEquals(.12f, FolderBackdrop.PANEL_TRIM_TOP_ALPHA, 0f)
+        assertEquals(8f, FolderBackdrop.PANEL_TRIM_TOP_LENGTH_DP, 0f)
         assertEquals(.5f, FolderBackdrop.PANEL_TRIM_LINE_WIDTH_DP, 0f)
-        assertTrue(FolderBackdrop.PANEL_TRIM_LINE_WIDTH_DP < 1.25f)
-        // The line structure (27.b.8.7.81, restruck 27.b.8.7.83), struck off the Duo's edge profile
-        // direction by direction: the dark line just inside the boundary is strong down the sides
-        // (a valley at 29 against a ground of 82) and middling at the foot (101 against 102).
-        // The width was a difference after all, read on the owner's 27.b.8.10.11 captures:
-        // Twin's core at two pixels, the Duo's at one. The bright light
-        // inside it keeps only its reach here — its strengths are the lab's panel knobs since
-        // 27.b.8.7.86, pinned in panelLightStandsAtTheOwnersStruckRecipe below.
-        assertEquals(.85f, FolderBackdrop.PANEL_TRIM_LINE_SIDE_ALPHA, 0f)
-        assertEquals(.3f, FolderBackdrop.PANEL_TRIM_LINE_BOTTOM_ALPHA, 0f)
-        assertTrue(FolderBackdrop.PANEL_TRIM_LINE_SIDE_ALPHA > FolderBackdrop.PANEL_TRIM_LINE_BOTTOM_ALPHA)
-        assertTrue(FolderBackdrop.PANEL_TRIM_LINE_BOTTOM_ALPHA > 0f)
-        assertEquals(2f, FolderBackdrop.PANEL_TRIM_CORE_LENGTH_DP, 0f)
-        assertTrue(FolderBackdrop.PANEL_TRIM_CORE_LENGTH_DP < FolderBackdrop.PANEL_TRIM_TOP_LENGTH_DP)
+        assertEquals(.60f, FolderBackdrop.PANEL_TRIM_LINE_SIDE_ALPHA, 0f)
+        assertEquals(0f, FolderBackdrop.PANEL_TRIM_LINE_BOTTOM_ALPHA, 0f)
+        assertEquals(1.5f, FolderBackdrop.PANEL_TRIM_CORE_LENGTH_DP, 0f)
         assertEquals(.07f, FolderBackdrop.SHEEN_TOP, 0f)
         assertEquals(.55f, FolderBackdrop.SHEEN_END, 0f)
         assertTrue(FolderBackdrop.SHEEN_TOP < FolderBackdrop.CARD)
     }
 
-    @Test fun panelLightStandsAtTheOwnersStruckRecipe() {
-        // The panels' light and fill are the Glass Lab's panel knobs (27.b.8.7.86), and their
-        // baked stand is the recipe the owner settled on the device in 27.b.8.7.87 and had
-        // struck in 27.b.8.7.88 — the values the sliders read as they stood: the glow
-        // strength at its full 150, the corner fans at 38, the head's peak at 21 and the
-        // foot's at 54, the veil's tint at 90, the fill's transparency at 49 and its
-        // brightness at 133. They are the panels' own values now, not the library group's:
-        // the fan and the glow strength no longer stand at the boxes' shares. The foot's
-        // peak is gone since 27.b.8.7.89 — the foot reads the head's one peak, so there is
-        // no foot value to pin: the recipe carries the head's alone. Two of the values are
-        // restruck in 27.b.8.10.11 at the owner's device read — the panel's light standing
-        // near absent beside the Duo's, whose ridge the captures read at an effective
-        // .39–.70 of white over its inside: the head's peak stands at 35 now and the
-        // corner fans at 55, for a peak product of .525 through the strength's 150.
-        assertEquals(.35f, GlassLab.BAKED_PANEL_TOP_LIGHT, 0f)
-        assertEquals(.55f, GlassLab.BAKED_PANEL_FAN_STRENGTH, 0f)
-        assertEquals(1.5f, GlassLab.BAKED_PANEL_GLOW_STRENGTH, 0f)
-        assertEquals(.9f, GlassLab.BAKED_PANEL_TINT, 0f)
-        assertEquals(.49f, GlassLab.BAKED_PANEL_OPACITY, 0f)
-        assertEquals(1.33f, GlassLab.BAKED_PANEL_BRIGHTNESS, 0f)
-        // A recipe struck with the lab off — the state every surface stands in — carries the
-        // baked panel values whole.
+    @Test fun panelLightDefaultsAreSpecificToTheFolder() {
+        assertEquals(.38f, GlassLab.BAKED_PANEL_TOP_LIGHT, 0f)
+        assertEquals(.66f, GlassLab.BAKED_PANEL_FAN_STRENGTH, 0f)
+        assertEquals(1f, GlassLab.BAKED_PANEL_GLOW_STRENGTH, 0f)
         val recipe = GlassRecipe(GlassLab.BAKED_BLUR_DP, GlassLab.BAKED_BAND_DP, GlassLab.BAKED_STRENGTH_DP, null)
         assertEquals(GlassLab.BAKED_PANEL_TOP_LIGHT, recipe.panelTopLight, 0f)
         assertEquals(GlassLab.BAKED_PANEL_FAN_STRENGTH, recipe.panelFanStrength, 0f)

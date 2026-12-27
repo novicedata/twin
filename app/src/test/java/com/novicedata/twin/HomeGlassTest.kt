@@ -42,7 +42,7 @@ class HomeGlassTest {
         SystemWallpaperCache.changed(null)
     }
 
-    @Test fun sideDockKeepsThePagerOverEitherWallpaperAndPanelsKeepTheOriginal() {
+    @Test fun sideDockAndCapsuleFollowTheWallpaperWhileResultsKeepTheOriginal() {
         val original = Bitmap.createBitmap(80, 120, Bitmap.Config.ARGB_8888)
         SystemWallpaperCache.selectBlur(false)
         SystemWallpaperCache.changed(original, key = WallpaperCopyKey.COVER)
@@ -54,17 +54,20 @@ class HomeGlassTest {
             val current = rememberWallpaperField(false) ?: return@setContent
             val pager = rememberLayerBackdrop()
             val home = rememberCombinedBackdrop(current.originalLayer, pager)
-            val scene = rememberCombinedBackdrop(home, rememberLayerBackdrop())
+            val dock = rememberLayerBackdrop()
+            val scene = rememberCombinedBackdrop(home, dock)
             val layers = HomeBackdrops(current.selectedLayer, pager, home)
             CompositionLocalProvider(LocalWallpaperField provides current) {
-                val sideDock = layers.dockGround(horizontal = false)
-                val bottomDock = layers.dockGround(horizontal = true)
+                val visible = layers.visibleHome()
+                val sideDock = layers.dockGround(horizontal = false, visible = visible)
+                val capsule = layers.capsuleGround(visible, dock, scene)
+                val bottomDock = layers.dockGround(horizontal = true, visible = visible)
                 SideEffect {
                     field = current
                     base = home
                     rail = sideDock
                     bottom = bottomDock
-                    PanelGlass.postBackdrop(owner, PanelGlass.Kind.HOME, scene)
+                    PanelGlass.postBackdrop(owner, PanelGlass.Kind.HOME, scene, capsule)
                 }
             }
         }
@@ -72,6 +75,7 @@ class HomeGlassTest {
             assertSame(field.originalLayer, field.selectedLayer)
             assertSame(field.selectedLayer, bottom)
             assertSame(base, rail)
+            assertSame(PanelGlass.scene(owner, PanelGlass.Kind.HOME), PanelGlass.capsule(owner))
             assertEquals(1.9f, TWIN_RAIL_BLUR_DP, 0f)
             SystemWallpaperCache.selectBlur(true)
         }
@@ -84,12 +88,15 @@ class HomeGlassTest {
             val scene = PanelGlass.scene(owner, PanelGlass.Kind.HOME)
             assertNotNull(scene)
             assertNotSame(rail, scene)
+            assertNotNull(PanelGlass.capsule(owner))
+            assertNotSame(scene, PanelGlass.capsule(owner))
             assertNull(PanelGlass.scene(owner, PanelGlass.Kind.CATEGORY))
             SystemWallpaperCache.selectBlur(false)
         }
         compose.runOnIdle {
             assertSame(field.originalLayer, field.selectedLayer)
             assertSame(base, rail)
+            assertSame(PanelGlass.scene(owner, PanelGlass.Kind.HOME), PanelGlass.capsule(owner))
         }
     }
 
@@ -103,7 +110,7 @@ class HomeGlassTest {
             Box(Modifier.size(160.dp, 80.dp).testTag("capsule")) {
                 if (visible.value) {
                     val tint = color.value
-                    val image = spotlightGlassImage(capture = { layer ->
+                    val image = bakedGlassImage(capture = { layer ->
                         assertEquals(2 * layer.size.height, layer.size.width)
                         if (++captures > 1) error("Capture unavailable")
                         snapshot
@@ -132,6 +139,31 @@ class HomeGlassTest {
             assertEquals(2, captures)
             assertNull(displayed)
         }
+    }
+
+    @Test fun folderBakesAtRestingSizeOnceAcrossGrowthAndReversal() {
+        val progress = mutableStateOf(.1f)
+        var captures = 0
+        val snapshot = ImageBitmap(24, 32)
+        compose.setContent {
+            Box(Modifier.size(160.dp).testTag("folder")) {
+                val plate = bakedGlassImage(bounds = Modifier.size(90.dp, 120.dp), capture = { layer ->
+                    assertEquals(.75f, layer.size.width.toFloat() / layer.size.height, .01f)
+                    captures++
+                    snapshot
+                }) { Modifier.background(Color.Gray) }
+                if (plate != null) {
+                    assertSame(snapshot, plate)
+                    Box(Modifier.size((90f * progress.value).dp).background(Color.Red))
+                }
+            }
+        }
+        for (p in listOf(.1f, .5f, 1f, .4f, 1f)) {
+            compose.runOnIdle { progress.value = p }
+            compose.onNodeWithTag("folder").captureToImage()
+            compose.waitForIdle()
+        }
+        compose.runOnIdle { assertEquals(1, captures) }
     }
 
     @Test fun searchGradientClearsAtTheFootAndResultsTransmitTheScene() {

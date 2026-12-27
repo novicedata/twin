@@ -255,8 +255,8 @@ internal const val DUO_SEAT_HALO_DP = 5.28f
  */
 internal fun BackdropEffectScope.twinGlassEffects(blurDp: Float = GlassLab.BAKED_BLUR_DP,
     bandDp: Float = GlassLab.BAKED_BAND_DP, strengthDp: Float = GlassLab.BAKED_STRENGTH_DP,
-    exponent: Float = 2f) {
-    if (blurDp <= 0f) return twinGlassLens(bandDp, strengthDp, exponent)
+    exponent: Float = 2f, saturation: Float = 1.5f) {
+    if (blurDp <= 0f) return twinGlassLens(bandDp, strengthDp, exponent, saturation)
     if (isRuntimeShaderSupported()) {
         val blurPx = blurDp.dp.toPx()
         blur(blurPx)
@@ -266,7 +266,7 @@ internal fun BackdropEffectScope.twinGlassEffects(blurDp: Float = GlassLab.BAKED
         // and the fused lens takes its band back out of it exactly as the stock lens did —
         // the surface's layer stands the size it always stood.
         if (blurPx > padding) padding = blurPx
-        twinFusedLens(bandDp.dp.toPx(), strengthDp.dp.toPx(), exponent)
+        twinFusedLens(bandDp.dp.toPx(), strengthDp.dp.toPx(), exponent, saturation)
     } else {
         vibrancy()
         blur(blurDp.dp.toPx())
@@ -304,22 +304,15 @@ internal fun BackdropEffectScope.twinGlassBlurOnly(blurDp: Float = GlassLab.BAKE
  * reads the same support test), so the box wears it either way.
  */
 internal fun BackdropEffectScope.twinGlassLens(bandDp: Float = GlassLab.BAKED_BAND_DP,
-    strengthDp: Float = GlassLab.BAKED_STRENGTH_DP, exponent: Float = 2f) {
-    if (isRuntimeShaderSupported()) twinFusedLens(bandDp.dp.toPx(), strengthDp.dp.toPx(), exponent)
+    strengthDp: Float = GlassLab.BAKED_STRENGTH_DP, exponent: Float = 2f, saturation: Float = 1.5f) {
+    if (isRuntimeShaderSupported()) twinFusedLens(bandDp.dp.toPx(), strengthDp.dp.toPx(), exponent, saturation)
 }
 
 /**
- * The library lens's own refraction shader, carried in Twin since 27.b.8.7.33 with the
- * recipe's saturation lift folded into its tail: the shader is the backdrop library's plain
- * refraction (its text stands in the library's AAR in the open), struck here through the
- * library's public runtimeShaderEffect with the same uniforms the stock lens sets — size,
- * offset, cornerRadii, refractionHeight, refractionAmount (negated, as the stock lens passes
- * it), depthEffect — and the same padding the stock lens leaves. The one change is at the
- * shader's two exits: the sampled colour runs through the shader's twinVibrant helper — the
- * saturation
- * of [TwinVibrantColorFilter] written in the shader (the luma weights 0.213 / 0.715 / 0.072,
- * mixed at 1.5) — before it stands. Folding the lift into the lens's tail takes one effect
- * node (and its intermediate target) out of every glass chain in the app, every frame.
+ * Fuse the saturation lift into both exits of the refraction shader. The
+ * old depthEffect was always zero. Use that uniform slot for saturation
+ * so the two folder surfaces can choose their own lift in the same pass.
+ * Every other surface retains the original 1.5 multiplier.
  *
  * Since 27.b.8.7.45 the corner distance is struck on the caller's own curve: the shader
  * carries a superellipse exponent uniform, and the distance and gradient helpers measure
@@ -338,8 +331,8 @@ uniform float2 offset;
 uniform float4 cornerRadii;
 uniform float refractionHeight;
 uniform float refractionAmount;
-uniform float depthEffect;
 uniform float superellipseExponent;
+uniform float saturation;
 
 
 float radiusAt(float2 coord, float4 radii) {
@@ -407,7 +400,7 @@ float circleMap(float x) {
 
 half4 twinVibrant(half4 color) {
     float luma = dot(float3(color.rgb), float3(0.213, 0.715, 0.072));
-    color.rgb = half3(mix(float3(luma), float3(color.rgb), 1.5));
+    color.rgb = half3(mix(float3(luma), float3(color.rgb), saturation));
     return color;
 }
 
@@ -424,7 +417,7 @@ half4 main(float2 coord) {
 
     float d = circleMap(1.0 - -sd / refractionHeight) * refractionAmount;
     float gradRadius = min(radius * 1.5, min(halfSize.x, halfSize.y));
-    float2 grad = normalize(gradSdSuperellipseRect(centeredCoord, halfSize, gradRadius, superellipseExponent) + depthEffect * normalize(centeredCoord));
+    float2 grad = normalize(gradSdSuperellipseRect(centeredCoord, halfSize, gradRadius, superellipseExponent));
 
     float2 refractedCoord = coord + d * grad;
     return twinVibrant(content.eval(refractedCoord));
@@ -441,22 +434,22 @@ half4 main(float2 coord) {
  * two exits.)
  */
 private fun BackdropEffectScope.twinFusedLens(refractionHeightPx: Float, refractionAmountPx: Float,
-    exponent: Float = 2f) {
+    exponent: Float, saturation: Float) {
     if (refractionHeightPx <= 0f || refractionAmountPx <= 0f) return
     if (padding > 0f) padding = (padding - refractionHeightPx).coerceAtLeast(0f)
     val radii = twinCornerRadii()
         ?: throw UnsupportedOperationException("Only RoundedRectangularShape or CornerBasedShape is supported in lens effects.")
     // The library's shader cache is keyed on the key alone — the text is not part of the
     // key (its bytecode reads the map by key and only builds on a miss) — so the key
-    // carries the shader's own version: TwinRefractionVibrant2 is the superellipse text.
-    runtimeShaderEffect("TwinRefractionVibrant2", TWIN_FUSED_LENS_SHADER, "content") {
+    // carries the shader's own version: version 3 replaces the unused depth with saturation.
+    runtimeShaderEffect("TwinRefractionVibrant3", TWIN_FUSED_LENS_SHADER, "content") {
         setFloatUniform("size", size.width, size.height)
         setFloatUniform("offset", -padding, -padding)
         setFloatUniform("cornerRadii", radii)
         setFloatUniform("refractionHeight", refractionHeightPx)
         setFloatUniform("refractionAmount", -refractionAmountPx)
-        setFloatUniform("depthEffect", 0f)
         setFloatUniform("superellipseExponent", exponent)
+        setFloatUniform("saturation", saturation)
     }
 }
 
@@ -827,8 +820,8 @@ internal fun Modifier.twinGlassTrim(shape: Shape, rail: Boolean = false, box: Bo
     // strength at both edges. The panel's smear fans already read recipe.panelFanStrength;
     // its bands read it now too, at the head and the foot alike.
     val bandFanK = if (panel) recipe.panelFanStrength else fanK
-    val glowK = if (railKnobs) recipe.railGlowStrength else recipe.glowStrength
-    val sizeK = if (railKnobs) recipe.railGlowSize else recipe.glowSize
+    val glowK = if (panel) 1f else if (railKnobs) recipe.railGlowStrength else recipe.glowStrength
+    val sizeK = if (panel) 1f else if (railKnobs) recipe.railGlowSize else recipe.glowSize
     // The rail's line and its bottom band follow the ground the surface stands on (27.b.8.7.22, rim
     // spec §14): read once here, the same reading the rim's own strength takes at these sites.
     val groundLuma = rememberBackdropLuma()
@@ -929,7 +922,8 @@ internal fun Modifier.twinGlassTrim(shape: Shape, rail: Boolean = false, box: Bo
                 val topAlpha = if (panel) FolderBackdrop.PANEL_TRIM_TOP_ALPHA else .14f
                 val topLength = if (panel) FolderBackdrop.PANEL_TRIM_TOP_LENGTH_DP else 7f
                 twinEdgeGlowFan(alpha0 = topAlpha * glowK, lengthDp = topLength * sizeK,
-                    curve = glowTopCurve(topLength * sizeK, sizeK), outline = outline, top = true,
+                    curve = if (panel) PANEL_BAND_STOPS else glowTopCurve(topLength * sizeK, sizeK),
+                    outline = outline, top = true,
                     taper = TWIN_GLOW_ARC_TAPER, fanK = bandFanK, walkedFan = panel,
                     fanCorners = seCorners?.let { it[0] to it[1] })
                 // The bright smear inside the panel's head (27.b.8.7.81, restruck 27.b.8.7.83,
@@ -962,7 +956,7 @@ internal fun Modifier.twinGlassTrim(shape: Shape, rail: Boolean = false, box: Bo
                 val bottomAlpha = if (box) boxGlowLuma?.let { twinBoxBottomGlowAlpha(it) } ?: .14f
                     else if (panel) FolderBackdrop.PANEL_TRIM_TOP_ALPHA else .09f
                 val bottomLength = if (panel) FolderBackdrop.PANEL_TRIM_TOP_LENGTH_DP else 9.5f
-                val bottomCurve = if (panel) glowTopCurve(bottomLength * sizeK, sizeK)
+                val bottomCurve = if (panel) PANEL_BAND_STOPS
                     else glowDistanceCurve(TWIN_GLOW_BOTTOM_FRACTIONS, bottomLength * sizeK)
                 twinEdgeGlowFan(alpha0 = bottomAlpha * glowK, lengthDp = bottomLength * sizeK,
                     curve = bottomCurve, outline = outline, top = false,
@@ -1134,27 +1128,17 @@ private val TWIN_GLOW_TOP_STOPS = listOf(
     0f to 1f, .75f to .75f, 1.5f to .42f, 2.3f to .29f, 3f to .18f,
     3.8f to .13f, 4.6f to .10f, 5.4f to .055f, 6.2f to .02f, 7f to 0f,
 )
-/**
- * The folder panels' inside-smear curve (27.b.8.7.81, restruck 27.b.8.7.83): the bright light that
- * stands inside the panels' boundary — the whole strength at the edge, easing through the smear's
- * two points and gone at its end, where the .81 strike held most of its strength through a single
- * point and read on the device as a plain white line. The reach is struck off the Duo's own edge,
- * re-measured by the owner: the Duo's ridge is two to three pixels thick, its peak some 3 px inside
- * the boundary, so the smear holds near its peak through the first point and is gone by the second.
- * The .84 strike stretched the distances by half again at the same ratios, and the stretched light
- * stood on the panel as a cap; the .83 distances stand again since 27.b.8.7.85. The fan reads the
- * same curve by radial distance in the corners, so the smear runs the whole outline unbroken, the
- * way the Duo's panel light does: a peak just inside the boundary, softening inward to the panel's
- * plain inside.
- */
-internal val TWIN_PANEL_CORE_STOPS = listOf(
-    0f to 1f, .5f to .88f, 1f to .6f, 1.5f to .25f, 2f to 0f,
+// The shoulder extends well past the narrow highlight in both iPhone frames.
+private val PANEL_BAND_STOPS = listOf(
+    0f to 1f, 1f to .88f, 2f to .62f, 4f to .28f, 6f to .10f, FolderBackdrop.PANEL_TRIM_TOP_LENGTH_DP to 0f,
 )
-
-// One pixel inside the lower rim the report found 50 luma levels above
-// the interior on Duo and 88 on Twin. Reduce the inner stops in that ratio.
+// With additive light the 2x profiles fall roughly 95 -> 65 -> 30
+// levels above the body. The lower rim falls more quickly.
+internal val TWIN_PANEL_CORE_STOPS = listOf(
+    0f to 1f, .5f to .74f, 1f to .14f, 1.5f to 0f,
+)
 internal val TWIN_PANEL_BOTTOM_CORE_STOPS = listOf(
-    0f to 1f, .5f to .50f, 1f to .34f, 1.5f to .14f, 2f to 0f,
+    0f to 1f, .5f to .54f, 1f to .08f, 1.5f to 0f,
 )
 
 /** Lift the top ends and their adjoining corner fans together. Preserve the lab's off and full settings. */

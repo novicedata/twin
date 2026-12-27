@@ -124,15 +124,13 @@ internal fun BoxScope.DockSection(
     // and every other window keeps the padding chain exactly as it was.
     val dockBarPlacedByCoordinates = geometry.horizontalDock && geometry.coordinateMode &&
         !(hinge?.active == true && hinge.vertical) && !geometry.dockBesideRail
-    // During Library entry the wallpaper is already frosted. Blurring the
-    // live pager + wallpaper again under the icons leaves a rectangular seam.
-    val defocused by remember(nativePager, geometry.horizontalDock) {
-        derivedStateOf { !geometry.horizontalDock && libraryBlurStep(nativePager.libraryTravel()) >= 0 }
+    // Only entering or leaving the transition changes composition. Alpha follows
+    // the guarded pager position in the existing graphics layer, including reversals.
+    val travelling by remember(nativePager, geometry.horizontalDock) {
+        derivedStateOf { !geometry.horizontalDock && nativePager.libraryTravel() > 0f }
     }
-    val iconsOnly = defocused && isRenderEffectSupported() && !SafeMode.active
     val dockBlur = if (geometry.horizontalDock) wallpaperBlurDp(glassRecipe.blurDp) else TWIN_RAIL_BLUR_DP
-    val dockSurface = if (iconsOnly) Modifier.libraryDefocus(nativePager, padEdges = true)
-    else Modifier
+    val liveSurface = Modifier
         .then(if (isRenderEffectSupported()) Modifier.drawBackdrop(dockGround, shape = { RoundedCornerShape(dockCorner) },
             effects = { twinGlassEffects(dockBlur, glassRecipe.bandDp, glassRecipe.strengthDp) },
             highlight = { rimHighlight },
@@ -144,7 +142,12 @@ internal fun BoxScope.DockSection(
         else Modifier.background(dockGlassTint.copy(alpha = dockGlassAlpha), RoundedCornerShape(dockCorner)))
         .twinGlassTrim(RoundedCornerShape(dockCorner), rail = !geometry.horizontalDock,
             railKnobs = !geometry.horizontalDock)
-    // Portrait still clears its bottom dock. The two side docks stay seated and defocus.
+    val dockSurface = if (travelling && !dockAwayForToday && !SafeMode.active && isRenderEffectSupported())
+        androidx.compose.runtime.key(preset.dockWidth, dockHeightShown, dockGround) {
+            frozenDockSurface(liveSurface, Modifier.background(dockGlassTint.copy(alpha = dockGlassAlpha),
+                RoundedCornerShape(dockCorner)))
+        }
+    else liveSurface
     if (!dockAwayForToday) { Box((if (geometry.horizontalDock) (if (hinge?.active == true && hinge.vertical)
             // Half folded like a book: the bar sits centered on the trailing half, off the hinge.
             Modifier.align(Alignment.BottomEnd).padding(end = ((contentWidth / 2 - dockBarWidthShown) / 2).coerceAtLeast(0.dp))
@@ -162,7 +165,9 @@ internal fun BoxScope.DockSection(
         else Modifier.align(railTop(state.leftHanded)).railEdge(state.leftHanded, 12.dp + caseFitInset).offset(y = dockTopShown.dp)
             .width(preset.dockWidth.dp).height(dockRailHeightShown.dp)).hideDuringLibrarySearch().graphicsLayer {
             translationX = dockShake.value * this.density
-            if (dockStepsAsideForToday || geometry.horizontalDock) {
+            if (!geometry.horizontalDock) {
+                alpha = sideDockAlpha(nativePager.libraryTravel())
+            } else {
                 // Read here, not in composition, so following the swipe doesn't recompose the screen.
                 val towardToday = if (dockStepsAsideForToday) (1f - nativePager.currentPage - nativePager.currentPageOffsetFraction).coerceIn(0f, 1f) else 0f
                 // The far-right widget page's own turn (27.b.8.11.61): the pager's last page is
@@ -175,7 +180,7 @@ internal fun BoxScope.DockSection(
                 translationY = towardWidget * size.height * .6f
             }
             // Composite the stationary dock independently of the shared pager layer (not while magnifying: it would clip).
-            compositingStrategy = if (iconsOnly || state.dockMagnify) androidx.compose.ui.graphics.CompositingStrategy.Auto
+            compositingStrategy = if (state.dockMagnify) androidx.compose.ui.graphics.CompositingStrategy.Auto
                 else androidx.compose.ui.graphics.CompositingStrategy.Offscreen
         }.layerBackdrop(dockBackdrop)
         .then(dockSurface).testTag("dock")) {

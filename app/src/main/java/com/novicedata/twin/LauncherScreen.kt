@@ -890,13 +890,11 @@ internal fun LauncherScreen(
         // TwinRec counters while they stand (TwinRec.kt).
         val dockBackdrop = rememberLayerBackdrop(onDraw = TwinRecDockOnDraw)
         val groundBackdrop = rememberCombinedBackdrop(homeBackdrop, dockBackdrop)
-        // The panel glass's ground (27.b.8.8.5): the folder panel's true glass — and Spotlight's —
-        // samples the one struck here, Home and the dock in one recording, the very ground the
-        // folder panel and Spotlight stand on. Until 27.b.8.10.0 the panel stood in its own window and a split layer
-        // in the activity laid the glass at its posted place; the panel stands in the activity's
-        // stack now and lays its own glass, so only the ground is posted, for as long as this
-        // screen stands.
-        androidx.compose.runtime.SideEffect { PanelGlass.postBackdrop(launcherActivity, PanelGlass.Kind.HOME, groundBackdrop) }
+        val visibleHome = backdrops.visibleHome()
+        // The search capsule samples the selected wallpaper. Results apply a
+        // much stronger blur to the original scene and must not filter it twice.
+        val capsuleGround = backdrops.capsuleGround(visibleHome, dockBackdrop, groundBackdrop)
+        androidx.compose.runtime.SideEffect { PanelGlass.postBackdrop(launcherActivity, PanelGlass.Kind.HOME, groundBackdrop, capsuleGround) }
         androidx.compose.runtime.DisposableEffect(launcherActivity) { onDispose { PanelGlass.clearBackdrop(launcherActivity) } }
         // Home never moves for the keyboard: including IME insets here re-measured the whole grid on every
         // frame of the keyboard animation (Spotlight/search jank). Sheets that need it use imePadding themselves.
@@ -1021,13 +1019,13 @@ internal fun LauncherScreen(
                 derivedStateOf {
                     val position = nativePager.currentPage + nativePager.currentPageOffsetFraction
                     (dockStepsAsideForToday && position <= .02f) ||
-                        (geometry.horizontalDock && position >= nativePager.pageCount - 1 - .02f)
+                        (position >= nativePager.pageCount - 1 - (if (geometry.horizontalDock) .02f else 0f))
                 }
             }
             DockSection(geometry = geometry, preset = preset, state = state, shownDock = shownDock,
                 previewDock = previewLayout.dock, appsById = appsById, drag = drag, insertionTarget = insertionTarget,
                 onLaunchFrom = onLaunchFrom, onChooseDockSlot = { dockSlot = it; sheet = "dock" },
-                onFolder = { overlays.folder = it }, dockGround = backdrops.dockGround(geometry.horizontalDock),
+                onFolder = { overlays.folder = it }, dockGround = backdrops.dockGround(geometry.horizontalDock, visibleHome),
                 dockBackdrop = dockBackdrop, caseFitInset = caseFitInset,
                 hinge = hinge, contentWidth = contentWidth, pagerWidth = pagerWidth, controlsSpace = controlsSpace,
                 dockUnderControls = dockUnderControls, screenCenterShift = screenCenterShift,

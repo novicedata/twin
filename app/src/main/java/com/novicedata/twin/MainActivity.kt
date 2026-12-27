@@ -283,7 +283,8 @@ class MainActivity : ComponentActivity() {
             }
             val windowSize = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
             val fieldRadius = WallpaperFrost.sceneRadiusPx(
-                minOf(windowSize.width, windowSize.height) / FOLDER_FIELD_SCALE, state.panelBlur)
+                minOf(windowSize.width, windowSize.height) / FOLDER_FIELD_SCALE, state.panelBlur,
+                glass = state.folderBackground == FolderBackground.GLASS)
             val homeFolderBackdropBlur = androidx.compose.runtime.remember(fieldRadius) {
                 if (fieldRadius <= 0f) null
                 else androidx.compose.ui.graphics.BlurEffect(fieldRadius, fieldRadius, androidx.compose.ui.graphics.TileMode.Clamp)
@@ -524,12 +525,10 @@ class MainActivity : ComponentActivity() {
                     }
                     if (fieldShown) WallpaperFieldImage(wallpaperField.image, colorFilter = wallpaperField.dim) { overlayProgress }
                 }
-                // Record references to the scaled field and its dim together. The glass card
-                // can sample them without a second filter or an opaque wallpaper overlay.
-                if (FolderBlur.isOpen(this@MainActivity)) Box(androidx.compose.ui.Modifier.fillMaxSize()
-                    .then(if (folderGround != null) androidx.compose.ui.Modifier.layerBackdrop(folderGround)
-                        else androidx.compose.ui.Modifier)) {
-                    if (showFolderField) HomeFolderFieldCopy(homeLayer, homeFolderBackdropBlur, bakedHome,
+                // The card samples the full-strength field before its animated
+                // opacity and tint. Even an early capture gets the settled colors.
+                if (FolderBlur.isOpen(this@MainActivity)) Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                    if (showFolderField) HomeFolderFieldCopy(homeLayer, homeFolderBackdropBlur, bakedHome, folderGround,
                         alpha = { if (overlayProgress > .02f) 0f
                             else FolderBlur.homeAlpha(this@MainActivity, solidGlass) })
                     Box(androidx.compose.ui.Modifier.fillMaxSize()
@@ -537,7 +536,7 @@ class MainActivity : ComponentActivity() {
                             compositingStrategy = CompositingStrategy.ModulateAlpha
                             alpha = FolderBlur.level(this@MainActivity)
                         }
-                        .background(FolderBackdrop.scrim(solidGlass)))
+                        .background(if (folderGround != null) FolderGlass.FIELD_TINT else FolderBackdrop.scrim(solidGlass)))
                 }
                 // The open folder's panel stands here (27.b.8.10.0), over the dim: in this window,
                 // in this stack, where it samples the ground Home posts itself and its glass stands
@@ -1125,12 +1124,13 @@ private fun HomeFolderFieldCopy(
     homeLayer: androidx.compose.ui.graphics.layer.GraphicsLayer,
     blur: androidx.compose.ui.graphics.RenderEffect?,
     bakedHome: WallpaperField?,
+    ground: com.kyant.backdrop.backdrops.LayerBackdrop?,
     alpha: () -> Float,
 ) {
     BoxWithConstraints(androidx.compose.ui.Modifier.fillMaxSize().graphicsLayer {
         compositingStrategy = CompositingStrategy.ModulateAlpha
         this.alpha = alpha()
-    }) {
+    }.then(if (ground != null) androidx.compose.ui.Modifier.layerBackdrop(ground) else androidx.compose.ui.Modifier)) {
         // Use the actual pixel ratio in both directions so rounding the small
         // layer to whole pixels never leaves an uncovered strip at an edge.
         val widthPx = constraints.maxWidth.toFloat()

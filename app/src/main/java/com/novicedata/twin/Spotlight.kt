@@ -350,7 +350,7 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
     val glassRecipe = rememberGlassRecipe()
     val rimHighlight = rememberTwinRimHighlight()
     val glassGround = if (solidGlass) null else PanelGlass.scene(context.asActivity(), PanelGlass.Kind.HOME)
-    val capsuleGround = if (solidGlass) null else PanelGlass.capsule(context.asActivity())
+    val capsuleGround = if (solidGlass) null else PanelGlass.visibleHome(context.asActivity())
     val glassOk = glassGround != null && isRenderEffectSupported()
     // The capsule's head room. On the cover screen alone the capsule's struck 24 put its top under
     // the camera's punch hole and the hole ate it (the owner's device, 27.b.8.9.1), so there the

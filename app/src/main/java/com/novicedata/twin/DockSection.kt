@@ -25,16 +25,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -124,11 +128,15 @@ internal fun BoxScope.DockSection(
     // and every other window keeps the padding chain exactly as it was.
     val dockBarPlacedByCoordinates = geometry.horizontalDock && geometry.coordinateMode &&
         !(hinge?.active == true && hinge.vertical) && !geometry.dockBesideRail
-    // Only entering or leaving the transition changes composition. Alpha follows
-    // the guarded pager position in the existing graphics layer, including reversals.
+    // The bottom bar leaves with its apps. On the side, only the glass leaves.
+    if (geometry.horizontalDock && dockAwayForToday) return
     val travelling by remember(nativePager, geometry.horizontalDock) {
         derivedStateOf { !geometry.horizontalDock && nativePager.libraryTravel() > 0f }
     }
+    // Once the Library fills the screen, keep the blurred apps behind the
+    // pager and remove their slots from Home's drag targets.
+    val dockDrag = if (dockAwayForToday) remember { HomeDragState() } else drag
+    val placement = if (dockAwayForToday) Modifier.zIndex(-1f).clearAndSetSemantics {} else Modifier
     val dockBlur = if (geometry.horizontalDock) wallpaperBlurDp(glassRecipe.blurDp) else TWIN_RAIL_BLUR_DP
     val liveSurface = Modifier
         .then(if (isRenderEffectSupported()) Modifier.drawBackdrop(dockGround, shape = { RoundedCornerShape(dockCorner) },
@@ -142,13 +150,7 @@ internal fun BoxScope.DockSection(
         else Modifier.background(dockGlassTint.copy(alpha = dockGlassAlpha), RoundedCornerShape(dockCorner)))
         .twinGlassTrim(RoundedCornerShape(dockCorner), rail = !geometry.horizontalDock,
             railKnobs = !geometry.horizontalDock)
-    val dockSurface = if (travelling && !dockAwayForToday && !SafeMode.active && isRenderEffectSupported())
-        androidx.compose.runtime.key(preset.dockWidth, dockHeightShown, dockGround) {
-            frozenDockSurface(liveSurface, Modifier.background(dockGlassTint.copy(alpha = dockGlassAlpha),
-                RoundedCornerShape(dockCorner)))
-        }
-    else liveSurface
-    if (!dockAwayForToday) { Box((if (geometry.horizontalDock) (if (hinge?.active == true && hinge.vertical)
+    Box((if (geometry.horizontalDock) (if (hinge?.active == true && hinge.vertical)
             // Half folded like a book: the bar sits centered on the trailing half, off the hinge.
             Modifier.align(Alignment.BottomEnd).padding(end = ((contentWidth / 2 - dockBarWidthShown) / 2).coerceAtLeast(0.dp))
         else if (geometry.dockBesideRail)
@@ -163,11 +165,9 @@ internal fun BoxScope.DockSection(
             .offset(x = screenCenterShift)
             .width(dockBarWidthShown).height(geometry.dockBarHeight.dp)
         else Modifier.align(railTop(state.leftHanded)).railEdge(state.leftHanded, 12.dp + caseFitInset).offset(y = dockTopShown.dp)
-            .width(preset.dockWidth.dp).height(dockRailHeightShown.dp)).hideDuringLibrarySearch().graphicsLayer {
+            .width(preset.dockWidth.dp).height(dockRailHeightShown.dp)).then(placement).hideDuringLibrarySearch().graphicsLayer {
             translationX = dockShake.value * this.density
-            if (!geometry.horizontalDock) {
-                alpha = sideDockAlpha(nativePager.libraryTravel())
-            } else {
+            if (geometry.horizontalDock) {
                 // Read here, not in composition, so following the swipe doesn't recompose the screen.
                 val towardToday = if (dockStepsAsideForToday) (1f - nativePager.currentPage - nativePager.currentPageOffsetFraction).coerceIn(0f, 1f) else 0f
                 // The far-right widget page's own turn (27.b.8.11.61): the pager's last page is
@@ -179,14 +179,23 @@ internal fun BoxScope.DockSection(
                 alpha = 1f - towardWidget
                 translationY = towardWidget * size.height * .6f
             }
-            // Composite the stationary dock independently of the shared pager layer (not while magnifying: it would clip).
-            compositingStrategy = if (state.dockMagnify) androidx.compose.ui.graphics.CompositingStrategy.Auto
-                else androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+            // Let magnification and the quarter-size icon blur extend past the rail.
+            compositingStrategy = if (travelling || state.dockMagnify) CompositingStrategy.Auto
+                else CompositingStrategy.Offscreen
         }.layerBackdrop(dockBackdrop)
-        .then(dockSurface).testTag("dock")) {
-        Column(if (geometry.horizontalDock) (if (dockBarScrolls) Modifier.fillMaxHeight().horizontalEdgeFade(dockBarScroll).horizontalScroll(dockBarScroll) else Modifier.fillMaxSize()).padding(horizontal = TwinSpace.SMALL.dp) else Modifier.padding(vertical = TwinSpace.SNUG.dp).edgeFade(dockScroll).verticalScroll(dockScroll)) {
+        .then(if (travelling) Modifier else liveSurface).testTag("dock")) {
+        if (travelling && !dockAwayForToday) key(preset.dockWidth, dockHeightShown, dockGround) {
+            SideDockGlass(liveSurface, Modifier.background(dockGlassTint.copy(alpha = dockGlassAlpha),
+                RoundedCornerShape(dockCorner)), travel = { nativePager.libraryTravel() })
+        }
+        val apps = if (geometry.horizontalDock) {
+            (if (dockBarScrolls) Modifier.fillMaxHeight().horizontalEdgeFade(dockBarScroll).horizontalScroll(dockBarScroll)
+            else Modifier.fillMaxSize()).padding(horizontal = TwinSpace.SMALL.dp)
+        } else Modifier.libraryDefocus(nativePager, padEdges = true)
+            .padding(vertical = TwinSpace.SNUG.dp).edgeFade(dockScroll).verticalScroll(dockScroll)
+        Column(apps) {
             DockAppColumn(if (geometry.horizontalDock) shownDock else shownDock.take(geometry.dockShownSlots), if (geometry.horizontalDock) previewDock else previewDock.take(geometry.dockShownSlots), appsById, dockPitchShown,
-                geometry.dockIcon, drag, insertionTarget,
+                geometry.dockIcon, dockDrag, insertionTarget,
                 onLaunch = onLaunchFrom, onChoose = onChooseDockSlot,
                 folders = state.folders.associateBy { it.id }, onFolder = onFolder,
                 magnify = FeatureScopes.on(state.featureScopes, "dockMagnify", state.dockMagnify, screenFor(wide)) &&
@@ -194,5 +203,5 @@ internal fun BoxScope.DockSection(
                 magnifyAmount = TweakOptions.magnifyAmount(state.tweakOptions), magnifyTick = TweakOptions.on(state.tweakOptions, "dockMagnify", "tick"),
                 backdrop = dockGround)
         }
-    } }
+    }
 }

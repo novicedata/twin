@@ -10,19 +10,20 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 import com.kyant.backdrop.isRenderEffectSupported
 
 internal fun PagerState.libraryTravel() = PagerFeel.guardedEntryProgress(
     currentPage + currentPageOffsetFraction, lastHomePage = pageCount - 2)
 
-internal fun sideDockAlpha(travel: Float): Float = 1f - travel.coerceIn(0f, 1f)
+internal fun sideDockGlassAlpha(travel: Float): Float = 1f - travel.coerceIn(0f, 1f)
 
 // Ignore the initial sliver as before. Observe the discrete step so continuous
 // pager motion does not invalidate the same replay on every frame.
@@ -30,13 +31,13 @@ internal fun libraryBlurStep(travel: Float): Int =
     if (travel < .08f) -1 else (travel * 5f).roundToInt().coerceIn(0, 3)
 
 /**
- * Soften only the outgoing Home pane without changing placement,
+ * Soften the outgoing Home pane and the side dock's apps without changing placement,
  * hit testing or gesture owners. HomeBackground handles wallpaper separately.
  * Record once at the original measure, then filter a quarter-size replay. No
  * readback, animated kernel, or full-window render target.
  */
 @Composable
-internal fun Modifier.libraryDefocus(pager: PagerState): Modifier {
+internal fun Modifier.libraryDefocus(pager: PagerState, padEdges: Boolean = false): Modifier {
     val step by remember(pager) { derivedStateOf { libraryBlurStep(pager.libraryTravel()) } }
     val entering by remember(pager) { derivedStateOf { step >= 0 } }
     if (!entering || !isRenderEffectSupported() || SafeMode.active) return this
@@ -49,10 +50,11 @@ internal fun Modifier.libraryDefocus(pager: PagerState): Modifier {
             BlurEffect(r, r, TileMode.Decal)
         }
     }
-    // Capture the pane once at this size. Replaying a step while the pager
-    // moves must not record the grid or rebuild the small layer each frame.
+    // Let the dock icons blur past the narrow rail without cutting a straight
+    // edge into the wallpaper. Keep the larger Home pane at its original size.
+    val pad = if (padEdges) ceil(radius * 3f).toInt() else 0
     return drawWithCache {
-        val quarter = IntSize((size.width.toInt() + 3) / 4, (size.height.toInt() + 3) / 4)
+        val quarter = IntSize((size.width.toInt() + 3) / 4 + 2 * pad, (size.height.toInt() + 3) / 4 + 2 * pad)
         var recorded = false
         onDrawWithContent {
             val index = step
@@ -63,12 +65,18 @@ internal fun Modifier.libraryDefocus(pager: PagerState): Modifier {
             if (!recorded) {
                 source.record { this@onDrawWithContent.drawContent() }
                 small.record(this, layoutDirection, quarter) {
-                    scale(.25f, pivot = Offset.Zero) { drawLayer(source) }
+                    withTransform({
+                        if (pad > 0) translate(pad.toFloat(), pad.toFloat())
+                        scale(.25f, .25f, Offset.Zero)
+                    }) { drawLayer(source) }
                 }
                 recorded = true
             }
             small.renderEffect = steps[index]
-            scale(4f, pivot = Offset.Zero) { drawLayer(small) }
+            withTransform({
+                scale(4f, 4f, Offset.Zero)
+                if (pad > 0) translate(-pad.toFloat(), -pad.toFloat())
+            }) { drawLayer(small) }
         }
     }
 }

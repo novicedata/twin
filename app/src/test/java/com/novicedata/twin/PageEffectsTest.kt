@@ -183,8 +183,13 @@ class PageEffectsTest {
         // edge whenever the grid is centred and narrower than the window.
         assertTrue("Home's effect should wrap the pane, not the Row",
             "Box(Modifier.pageEffect(pageEffect, nativePager, physicalPage)" in screen)
-        assertTrue("only the outgoing Home pane blurs on the way into Library",
+        assertTrue("among pager pages only the outgoing Home pane blurs on the way into Library",
             ".then(if (page == rightWidgetPage - 1) Modifier.libraryDefocus(nativePager) else Modifier)" in screen)
+        val dock = source("DockSection.kt")
+        assertTrue("the side apps use Home's blur and keep their transparent margin",
+            "Modifier.libraryDefocus(nativePager, padEdges = true)" in dock)
+        assertTrue("only the bottom dock should leave with its apps",
+            "if (geometry.horizontalDock && dockAwayForToday) return" in dock)
         assertTrue("the Row should carry no layer of its own",
             """Row(Modifier.fillMaxSize().testTag("home-surface")""" in screen)
     }

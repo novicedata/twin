@@ -11,12 +11,13 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class LibraryEntryTest {
-    @Test fun sideDockFollowsEntryAndReversalsEvenBetweenBlurSteps() {
+    @Test fun sideDockGlassFadesWhileAppsReachTheLastHomeBlurStepAndReverse() {
         val travel = listOf(0f, .04f, .25f, .5f, .75f, 1f, .75f, .04f, 0f)
         val expected = listOf(1f, .96f, .75f, .5f, .25f, 0f, .25f, .96f, 1f)
-        travel.zip(expected).forEach { (p, alpha) -> assertEquals(alpha, sideDockAlpha(p), .0001f) }
-        assertEquals(1f, sideDockAlpha(-.1f), 0f)
-        assertEquals(0f, sideDockAlpha(1.1f), 0f)
+        travel.zip(expected).forEach { (p, alpha) -> assertEquals(alpha, sideDockGlassAlpha(p), .0001f) }
+        assertEquals(listOf(-1, -1, 1, 3, 3, 3, 3, -1, -1), travel.map(::libraryBlurStep))
+        assertEquals(1f, sideDockGlassAlpha(-.1f), 0f)
+        assertEquals(0f, sideDockGlassAlpha(1.1f), 0f)
     }
 
     @Test fun homeUsesOnlyFourBlurStepsAfterInitialSliver() {

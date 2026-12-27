@@ -23,9 +23,24 @@ class WallpaperFrostTest {
 
     @Test fun scaleFollowsTheVisibleCropAndRotation() {
         val r = WallpaperFrost.radius(165, 256, 1248f / 1933f)
-        assertEquals(62.4f, sqrt(r * (r + 1f)) * 1248 / 165, 4f)
+        assertEquals(79.872f, sqrt(r * (r + 1f)) * 1248 / 165, 4f)
         assertEquals(r, WallpaperFrost.radius(256, 165, 1933f / 1248f))
         assertEquals(WallpaperFrost.radius(128, 256, .5f), WallpaperFrost.radius(256, 256, .5f))
+    }
+
+    @Test fun openingAFolderAddsALittleBlurToTheBakedWallpaper() {
+        // Three box passes on the 750 × 1334 reference scaled to a 256 px long edge.
+        val r = WallpaperFrost.radius(143, 256, 750f / 1334)
+        val home = sqrt(r * (r + 1f)) * 750 / 143
+        assertEquals(48f, home, 3f)
+        for (glass in listOf(true, false)) {
+            val radius = WallpaperFrost.sceneRadiusPx(750f / 4, glass = glass, blurredHome = true)
+            val extra = (radius * .57735f + .5f) * 4
+            assertEquals(17f, extra, .01f)
+            val open = sqrt(home * home + extra * extra)
+            assertTrue(open > home && open < home + 4f)
+            assertEquals(0f, WallpaperFrost.sceneRadiusPx(750f / 4, 0f, glass, blurredHome = true), 0f)
+        }
     }
 
     @Test fun folderSceneMatchesTheIPhoneGapsAtQuarterResolution() {
@@ -34,6 +49,8 @@ class WallpaperFrostTest {
             (WallpaperFrost.sceneRadiusPx(shortEdge, strength) * .57735f + .5f) * 4
         assertEquals(17f, sigma(1f), .01f)
         assertEquals(8.5f, sigma(.5f), .01f)
+        val plain = WallpaperFrost.sceneRadiusPx(shortEdge, glass = false)
+        assertEquals(37.5f, (plain * .57735f + .5f) * 4, .01f)
         assertEquals(0f, WallpaperFrost.sceneRadiusPx(shortEdge, 0f), 0f)
         assertEquals(0f, WallpaperFrost.sceneRadiusPx(0f), 0f)
     }
@@ -41,7 +58,7 @@ class WallpaperFrostTest {
     @Test fun dimScalesRgbAndPreservesAlpha() {
         val pixels = intArrayOf(0x7fff6432, 0xffffffff.toInt(), 0)
         WallpaperFrost.dim(pixels)
-        assertArrayEquals(intArrayOf(0x7fe65a2d, 0xffe6e6e6.toInt(), 0), pixels)
+        assertArrayEquals(intArrayOf(0x7fed5d2f, 0xffededed.toInt(), 0), pixels)
     }
 
     @Test fun theSameFrostCanBeSelectedRepeatedlyWithoutTouchingTheSource() {
@@ -51,7 +68,7 @@ class WallpaperFrostTest {
         cache.changed(original, "first", key)
         val frost = requireNotNull(cache.frostFor(key))
         assertNotSame(original, frost)
-        assertEquals(0xffe1e1e1.toInt(), frost.getPixel(40, 60))
+        assertEquals(0xffe9e9e9.toInt(), frost.getPixel(40, 60))
         repeat(3) {
             WallpaperFrost.select(context, true)
             assertSame(frost, cache.bitmapFor(key))

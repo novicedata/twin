@@ -254,7 +254,7 @@ internal fun FolderPanel(
         val glass = folderLook.background == FolderBackground.GLASS && !solidGlass
         val fieldVisible by remember(appear) { derivedStateOf { appear.value > 0f } }
         val ground = if (glass && fieldVisible && FolderBlur.isHome(glassOwner))
-            folderGround ?: PanelGlass.scene(glassOwner, PanelGlass.Kind.HOME) else null
+            folderGround ?: PanelGlass.visibleHome(glassOwner) else null
         val panelShape = FolderGlass.panelShape
         val plate = if (ground != null && isRenderEffectSupported() && !SafeMode.active) {
             key(folder.id, folderW, folderH, config.screenWidthDp, config.screenHeightDp, density, targetX) {

@@ -17,8 +17,8 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
-/** Tiles sample only the selected wallpaper. The panel scene includes the pager
- * over the original, so its blur never starts from a prefiltered wallpaper. */
+/** Tiles sample only the selected wallpaper. Search results use the pager
+ * over the original, while lighter glass effects use the visible scene. */
 internal class HomeBackdrops(
     val wallpaper: LayerBackdrop,
     val pager: LayerBackdrop,

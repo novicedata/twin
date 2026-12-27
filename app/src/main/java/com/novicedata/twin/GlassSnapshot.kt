@@ -9,8 +9,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
@@ -66,12 +69,25 @@ internal fun BoxScope.bakedGlassImage(
     return snapshot.image
 }
 
-/** Freeze the whole side dock once during Library travel. Keep its layout and
- * input nodes, but stop sampling the moving pager through the rail lens. */
+/** Capture just the glass and its trim. A single bitmap can fade directly
+ * without an offscreen buffer or another sample of the moving pager. */
 @Composable
-internal fun frozenDockSurface(live: Modifier, fallback: Modifier): Modifier {
-    val snapshot = glassSnapshot({ it.toImageBitmap() }, showRecording = true)
-    snapshot.recorder?.let { return it.then(live) }
-    val image = snapshot.image ?: return fallback
-    return Modifier.drawWithContent { drawImage(image) }
+internal fun BoxScope.SideDockGlass(
+    live: Modifier,
+    fallback: Modifier,
+    travel: () -> Float,
+    capture: suspend (GraphicsLayer) -> ImageBitmap = { it.toImageBitmap() }
+) {
+    val snapshot = if (!SafeMode.active && com.kyant.backdrop.isRenderEffectSupported())
+        glassSnapshot(capture, showRecording = true) else null
+    val surface = when {
+        snapshot == null -> live
+        snapshot.recorder != null -> snapshot.recorder.then(live)
+        snapshot.image != null -> Modifier.drawBehind { drawImage(snapshot.image) }
+        else -> fallback
+    }
+    Box(Modifier.matchParentSize().graphicsLayer {
+        alpha = sideDockGlassAlpha(travel())
+        if (snapshot?.image != null) compositingStrategy = CompositingStrategy.ModulateAlpha
+    }.then(surface))
 }

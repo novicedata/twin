@@ -9,6 +9,11 @@ from 27.b.1.4.3 this fork numbered its builds IOS.b.MAJOR.MINOR.BUILD. This file
 release sorts correctly and installs over the one before it.
 Twin shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [1.0.15] - Unreleased
+
+### Added
+- **Folder blur · 폴더 흐림 · 文件夹模糊** Folders blur wallpaper a bit more. In App Library, side dock icons blur like Home icons. Only the glass and rim fade. 폴더를 열면 배경이 조금 더 흐려집니다. 앱 보관함에서 사이드 독 앱은 홈 아이콘처럼 흐려지고 유리와 테두리만 사라집니다. 打开文件夹时壁纸会更模糊。进入 App 资源库时，侧边程序坞图标与主屏幕图标同步模糊，仅玻璃和边框淡出。 <!-- beta 0 -->
+
 ## [1.0.14] - Unreleased
 
 ### Added

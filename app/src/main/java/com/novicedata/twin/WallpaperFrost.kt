@@ -22,10 +22,10 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 internal object WallpaperFrost {
-    // Fit to the unobstructed area of paired iPhone Home screens (see tasks/twin-blur-fix.md).
-    // Sigma is a fraction of the visible short edge. Brightness approximates the luma change.
-    const val BRIGHTNESS = .90f
-    private const val SIGMA = .05f
+    // The paired iPhone wallpaper and recording fit σ ≈ 48 px at 750 px wide
+    // and a luma multiplier near .93 (see tasks/twin-folder-blur.md).
+    private const val BRIGHTNESS = .93f
+    private const val SIGMA = 48f / 750f
     const val MAX_SIDE = 256
 
     // For three box passes the total variance on each axis is r * (r + 1).
@@ -56,11 +56,17 @@ internal object WallpaperFrost {
 
     // Android RenderEffect converts radius to sigma as radius / sqrt(3) + 0.5.
     // Convert after downsampling so the half-pixel offset is in the layer's own units.
-    // The open folder shows sharper icon colors than a blurred wallpaper.
-    // The gaps between the apps in the 750 px recording fit sigma ≈ 17 px.
+    // This is the extra blur on the visible scene, including icons. At 750 px
+    // the wallpaper goes from σ ≈ 48 to √(48² + 17²) ≈ 51 px. Keep the older
+    // field strength for a solid or clear folder over a sharp wallpaper.
     private const val FOLDER_SIGMA = 17f / 750f
-    fun sceneRadiusPx(shortSidePx: Float, strength: Float = 1f, glass: Boolean = true): Float {
-        val sigma = if (glass) FOLDER_SIGMA else SIGMA
+    fun sceneRadiusPx(
+        shortSidePx: Float,
+        strength: Float = 1f,
+        glass: Boolean = true,
+        blurredHome: Boolean = false,
+    ): Float {
+        val sigma = if (glass || blurredHome) FOLDER_SIGMA else .05f
         return ((shortSidePx * sigma * strength - .5f) * 1.73205f).coerceAtLeast(0f)
     }
 
@@ -79,10 +85,9 @@ internal object WallpaperFrost {
     }
 }
 
-/** Keep the original available for effects that filter a whole scene. The cached
- * image is only for surfaces that display the finished wallpaper directly. */
+/** Search results use the original layer. The folder, capsule and rail sample
+ * the wallpaper that is visible on Home. */
 internal class WallpaperField(
-    val original: ImageBitmap,
     val image: ImageBitmap,
     val originalLayer: LayerBackdrop,
     val layer: LayerBackdrop,
@@ -90,6 +95,10 @@ internal class WallpaperField(
     val dim: ColorFilter?,
 ) {
     val selectedLayer: LayerBackdrop get() = if (onHome) layer else originalLayer
+
+    // Sharp wallpaper is already in the Home recording. In blur mode only the
+    // foreground and the user's dim are recorded, so restore the same baked image.
+    val folderUnderlay: ImageBitmap? get() = if (onHome) image else null
 }
 
 internal val LocalWallpaperField = compositionLocalOf<WallpaperField?> { null }
@@ -115,7 +124,7 @@ internal fun rememberWallpaperField(dimInDarkMode: Boolean): WallpaperField? {
     })
     val onHome = SystemWallpaperCache.blurred
     return remember(original, image, originalLayer, layer, onHome, dim) {
-        WallpaperField(original, image, originalLayer, layer, onHome, dim)
+        WallpaperField(image, originalLayer, layer, onHome, dim)
     }
 }
 

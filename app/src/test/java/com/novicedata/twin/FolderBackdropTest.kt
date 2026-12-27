@@ -36,7 +36,7 @@ class FolderBackdropTest {
         assertEquals(0f, FolderBlur.homeAlpha(owner, false), 0f)
     }
 
-    @Test fun fallbackDimMatchesTheBrightnessBakedIntoTheCopy() {
+    @Test fun fallbackDimStaysAtTenPercentIndependentlyOfTheWallpaper() {
         assertEquals(.9f, 1f - FolderBackdrop.scrimAlpha(solid = false), .001f)
         assertEquals(.1f, FolderBackdrop.scrim(solid = false).alpha, 1f / 255f)
         assertTrue(FolderBackdrop.scrimAlpha(solid = false) < TwinGlass.scrim.alpha)

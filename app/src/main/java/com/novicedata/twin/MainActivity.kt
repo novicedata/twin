@@ -284,7 +284,8 @@ class MainActivity : ComponentActivity() {
             val windowSize = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
             val fieldRadius = WallpaperFrost.sceneRadiusPx(
                 minOf(windowSize.width, windowSize.height) / FOLDER_FIELD_SCALE, state.panelBlur,
-                glass = state.folderBackground == FolderBackground.GLASS)
+                glass = state.folderBackground == FolderBackground.GLASS,
+                blurredHome = wallpaperField?.onHome == true)
             val homeFolderBackdropBlur = androidx.compose.runtime.remember(fieldRadius) {
                 if (fieldRadius <= 0f) null
                 else androidx.compose.ui.graphics.BlurEffect(fieldRadius, fieldRadius, androidx.compose.ui.graphics.TileMode.Clamp)
@@ -479,9 +480,9 @@ class MainActivity : ComponentActivity() {
                 val homeOverlays = rememberHomeOverlays()
                 val homeEditMode = androidx.compose.runtime.remember { HomeEditMode() }
                 androidx.compose.runtime.SideEffect { closeFolderPanel = { homeOverlays.folder = null } }
-                // Keep an already blurred wallpaper below the foreground recording. For
-                // the folder, put its sharp source back under the icons at quarter size.
-                val bakedHome = wallpaperField?.takeIf { it.onHome }
+                // The folder reuses this same wallpaper beneath the recorded icons
+                // and widgets. Only the small scene receives the extra folder blur.
+                val bakedHome = wallpaperField?.folderUnderlay
                 if (bakedHome != null) DuneWallpaper(androidx.compose.ui.Modifier.foldMotionWallpaper())
                 val showFolderField = !solidGlass && FolderBlur.isHome(this@MainActivity) && homeFolderBackdropBlur != null &&
                     !LauncherPages.isOpen(this@MainActivity) && SettingsPeek.value == null && (!panelSession || panelSnapshotFailed)
@@ -1123,7 +1124,7 @@ private const val FOLDER_FIELD_SCALE = 4f
 private fun HomeFolderFieldCopy(
     homeLayer: androidx.compose.ui.graphics.layer.GraphicsLayer,
     blur: androidx.compose.ui.graphics.RenderEffect?,
-    bakedHome: WallpaperField?,
+    bakedHome: androidx.compose.ui.graphics.ImageBitmap?,
     ground: com.kyant.backdrop.backdrops.LayerBackdrop?,
     alpha: () -> Float,
 ) {
@@ -1146,7 +1147,7 @@ private fun HomeFolderFieldCopy(
             }
             .drawWithContent {
                 PerfCounters.noteFieldCopyDraw()
-                if (bakedHome != null) drawLauncherBackground(bakedHome.original,
+                if (bakedHome != null) drawLauncherBackground(bakedHome,
                     horizontalFraction = WallpaperPlacement.fraction)
                 scale(size.width / widthPx, size.height / heightPx, pivot = androidx.compose.ui.geometry.Offset.Zero) {
                     drawLayer(homeLayer)

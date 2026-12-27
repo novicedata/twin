@@ -42,7 +42,7 @@ class HomeGlassTest {
         SystemWallpaperCache.changed(null)
     }
 
-    @Test fun sideDockAndCapsuleFollowTheWallpaperWhileResultsKeepTheOriginal() {
+    @Test fun folderDockAndCapsuleFollowTheWallpaperWhileResultsKeepTheOriginal() {
         val original = Bitmap.createBitmap(80, 120, Bitmap.Config.ARGB_8888)
         SystemWallpaperCache.selectBlur(false)
         SystemWallpaperCache.changed(original, key = WallpaperCopyKey.COVER)
@@ -73,9 +73,10 @@ class HomeGlassTest {
         }
         compose.runOnIdle {
             assertSame(field.originalLayer, field.selectedLayer)
+            assertNull(field.folderUnderlay)
             assertSame(field.selectedLayer, bottom)
             assertSame(base, rail)
-            assertSame(PanelGlass.scene(owner, PanelGlass.Kind.HOME), PanelGlass.capsule(owner))
+            assertSame(PanelGlass.scene(owner, PanelGlass.Kind.HOME), PanelGlass.visibleHome(owner))
             assertEquals(1.9f, TWIN_RAIL_BLUR_DP, 0f)
             SystemWallpaperCache.selectBlur(true)
         }
@@ -84,19 +85,23 @@ class HomeGlassTest {
             assertSame(field.selectedLayer, bottom)
             assertNotSame(field.selectedLayer, rail)
             assertNotSame(base, rail)
-            assertSame(original, field.original.asAndroidBitmap())
+            val underlay = requireNotNull(field.folderUnderlay)
+            assertSame(field.image, underlay)
+            assertSame(SystemWallpaperCache.bitmapFor(WallpaperCopyKey.COVER), underlay.asAndroidBitmap())
+            assertNotSame(original, underlay.asAndroidBitmap())
             val scene = PanelGlass.scene(owner, PanelGlass.Kind.HOME)
             assertNotNull(scene)
             assertNotSame(rail, scene)
-            assertNotNull(PanelGlass.capsule(owner))
-            assertNotSame(scene, PanelGlass.capsule(owner))
+            assertNotNull(PanelGlass.visibleHome(owner))
+            assertNotSame(scene, PanelGlass.visibleHome(owner))
             assertNull(PanelGlass.scene(owner, PanelGlass.Kind.CATEGORY))
             SystemWallpaperCache.selectBlur(false)
         }
         compose.runOnIdle {
             assertSame(field.originalLayer, field.selectedLayer)
+            assertNull(field.folderUnderlay)
             assertSame(base, rail)
-            assertSame(PanelGlass.scene(owner, PanelGlass.Kind.HOME), PanelGlass.capsule(owner))
+            assertSame(PanelGlass.scene(owner, PanelGlass.Kind.HOME), PanelGlass.visibleHome(owner))
         }
     }
 
@@ -162,6 +167,37 @@ class HomeGlassTest {
             compose.runOnIdle { progress.value = p }
             compose.onNodeWithTag("folder").captureToImage()
             compose.waitForIdle()
+        }
+        compose.runOnIdle { assertEquals(1, captures) }
+    }
+
+    @Test fun sideDockCapturesGlassOnceAndLeavesTheAppLayerOpaqueOnReversal() {
+        val travel = mutableStateOf(.25f)
+        val icon = mutableStateOf(Color.Blue)
+        var captures = 0
+        compose.setContent {
+            Box(Modifier.size(64.dp, 120.dp).testTag("side-dock").background(Color.Black)) {
+                SideDockGlass(Modifier.background(Color.Red), Modifier.background(Color.Green),
+                    travel = { travel.value }, capture = { layer ->
+                        captures++
+                        ImageBitmap(layer.size.width, layer.size.height).apply {
+                            asAndroidBitmap().eraseColor(android.graphics.Color.WHITE)
+                        }
+                    })
+                Box(Modifier.size(32.dp).background(icon.value))
+            }
+        }
+        val dock = compose.onNodeWithTag("side-dock")
+        dock.captureToImage()
+        compose.waitForIdle()
+        for (p in listOf(.25f, .75f, 1f, .5f)) {
+            compose.runOnIdle {
+                travel.value = p
+                icon.value = if (p > .5f) Color.Red else Color.Blue
+            }
+            val pixels = dock.captureToImage().toPixelMap()
+            assertEquals(icon.value, pixels[2, 2])
+            assertEquals(1f - p, pixels[pixels.width / 2, pixels.height - 3].blue, .02f)
         }
         compose.runOnIdle { assertEquals(1, captures) }
     }

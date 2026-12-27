@@ -53,8 +53,8 @@ internal object TwinGlass {
  * uses a stronger dim and a solid card.
  */
 internal object FolderBackdrop {
-    /** The scene starts from the original wallpaper, so apply the dim once over the whole scene. */
-    const val SCRIM = 1f - WallpaperFrost.BRIGHTNESS
+    /** Fallback and category dim, independent of the Home wallpaper setting. */
+    const val SCRIM = .10f
     /** Dim when there is no blur to help: Reduce Transparency, or the system has window blur off. */
     const val SCRIM_SOLID = .78f
     /** Opacity of the folder card's white frost: .27 of white over the field, the Duo's struck measure. */
@@ -289,8 +289,9 @@ internal object PanelGlass {
     fun scene(owner: Any?, kind: Kind): Backdrop? =
         owner?.let { backdrops[it] }?.takeIf { it.kind == kind }?.original
 
-    /** The capsule has only a light lens. Its input must already match the visible Home. */
-    fun capsule(owner: Any?): Backdrop? =
+    /** The selected wallpaper, pager and dock for the search capsule and
+     * the folder lens when the quarter-size scene is unavailable. */
+    fun visibleHome(owner: Any?): Backdrop? =
         owner?.let { backdrops[it] }?.takeIf { it.kind == Kind.HOME }?.selected
 
     /** Menus that only need the wallpaper can still skip live filtering. */

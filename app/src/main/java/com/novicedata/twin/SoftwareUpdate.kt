@@ -36,6 +36,7 @@ internal object SoftwareUpdate {
      */
     private const val RELEASES_FEED = "https://github.com/novicedata/twin/releases.atom"
     private const val RELEASES = "https://github.com/novicedata/twin/releases"
+    private const val REFS = "https://github.com/novicedata/twin.git/info/refs?service=git-upload-pack"
 
     /*
      * Where betas come from: McCal-Codes/folio-beta, a repository of releases and no code, kept private (McCal's
@@ -358,20 +359,22 @@ internal object SoftwareUpdate {
     private fun publicReleases(): List<JSONObject> {
         // The atom feed stopped naming new releases after the repository was renamed and left its fork
         // network (verified 2026-12-26: its newest entry was 27.b.8.14.2, with 1.0.0 and 1.0.1 absent),
-        // so the releases page itself is read as well and the tags from both are merged. Either source
-        // failing alone still leaves the other; both failing is a failed check.
+        // and the releases page's first screen lists old tags, not the newest (verified 2026-12-27:
+        // v27.b.8.9.x only, with 1.0.3 absent). The git refs endpoint names every tag, newest included,
+        // with no API quota; the feed is merged in as a second source. Either failing alone still
+        // leaves the other; both failing is a failed check.
         val feedTags = runCatching {
             val feed = open(RELEASES_FEED, null, 15_000).inputStream.bufferedReader().use { it.readText() }
             Regex("<id>tag:github\\.com,2008:Repository/\\d+/(v[^<]+)</id>").findAll(feed)
                 .map { match -> match.groupValues[1] }.toList()
         }.getOrNull()
-        val pageTags = runCatching {
-            val page = open(RELEASES, null, 15_000).inputStream.bufferedReader().use { it.readText() }
-            Regex("/novicedata/twin/releases/tag/(v[^\"]+)").findAll(page)
-                .map { match -> match.groupValues[1] }.toList()
+        val refTags = runCatching {
+            val refs = open(REFS, null, 15_000).inputStream.bufferedReader().use { it.readText() }
+            Regex("refs/tags/(v[^\\s\\u0000]+)").findAll(refs)
+                .map { match -> match.groupValues[1].removeSuffix("^{}") }.toList()
         }.getOrNull()
-        if (feedTags == null && pageTags == null) error("no release list")
-        return (pageTags.orEmpty() + feedTags.orEmpty()).distinct().map { tag ->
+        if (feedTags == null && refTags == null) error("no release list")
+        return (refTags.orEmpty() + feedTags.orEmpty()).distinct().map { tag ->
                 JSONObject().apply {
                     put("tag_name", tag)
                     put("html_url", "$RELEASES/tag/$tag")

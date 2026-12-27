@@ -1000,6 +1000,19 @@
           "status": "done"
         }
       ]
+    },
+    {
+      "release": "1.0.4",
+      "items": [
+        {
+          "icon": "dock",
+          "color": "#30D158",
+          "title": "Updates are found again",
+          "detail": "The update check reads the repository tags directly, so stale listings cannot hide a newer Twin.",
+          "status": "building",
+          "beta": true
+        }
+      ]
     }
   ]
 }

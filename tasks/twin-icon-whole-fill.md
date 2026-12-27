@@ -1,3 +1,9 @@
+---
+id: twin-icon-whole-fill
+status: done
+created: 2026-12-27
+branch: liquid-floating-rail
+---
 # Twin 아이콘 전체 확대 기준 정정
 
 ## 문제 (연우 원문, 2026-12-27 22:42)

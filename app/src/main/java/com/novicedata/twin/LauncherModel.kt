@@ -1849,7 +1849,7 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
 
 /**
  * A launcher drawable can already have a night shade and a frame flattened into it. Read the
- * activity's own resource (including alias overrides) before measuring the glyph or adding light.
+ * activity's own resource (including alias overrides) before measuring the whole icon or adding light.
  * Keep Android's badges for other profiles and its fallback for missing or inaccessible resources.
  */
 internal fun installedIcon(pm: PackageManager, activity: ActivityInfo, personal: Boolean, badged: () -> Drawable): Drawable {
@@ -1864,36 +1864,26 @@ internal fun installedIcon(pm: PackageManager, activity: ActivityInfo, personal:
 }
 
 /**
- * Render every icon into the same tile: adaptive layers full-bleed, legacy artwork filled to the tile (below), and
- * one corner baked in — the tile's own radius, so a clipped tile and a bare bitmap agree on the shape. Drawing it
- * differently needs [SavedIcons.FORMAT] bumped, or starts keep showing icons saved the old way.
+ * Fit the complete, unmasked icon to Twin's tile. An opaque background already fills it,
+ * regardless of the foreground's size or the colour around it. Bump [SavedIcons.FORMAT]
+ * when changing the rendering so saved icons are drawn again.
  */
 internal fun launcherIcon(drawable: Drawable, zoom: Float = DEFAULT_ICON_ZOOM): Bitmap {
     val size = 288
-    val pixels = IntArray(size * size)
     val artwork: Bitmap
     val fill: Float
     if (drawable is AdaptiveIconDrawable) {
-        // setBounds gives both layers Android's overscan. Keep them aligned through the final scale.
+        // Keep Android's layer bounds but leave the device mask out of the measurement.
         drawable.setBounds(0, 0, size, size)
-        val foreground = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        drawable.foreground?.draw(Canvas(foreground))
         artwork = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(artwork)
         val background = drawable.background
         background?.draw(canvas)
-        canvas.drawBitmap(foreground, 0f, 0f, null)
-        // An inset backing only needs to cover the tile. With a full backing, fit the logo
-        // inside it as before. A solid Android background already covers every corner.
-        val cover = if (background is ColorDrawable && background.alpha == 255) null else {
-            artwork.getPixels(pixels, 0, size, 0, 0, size, size)
-            backingFill(pixels, size)
-        }
-        fill = cover ?: artworkFill(foreground, pixels) ?: artworkFill(artwork, pixels) ?: 1f
+        drawable.foreground?.draw(canvas)
+        fill = if (background is ColorDrawable && background.alpha == 255) 1f else backingFill(artwork)
     } else {
         artwork = drawable.toBitmap(size, size)
-        artwork.getPixels(pixels, 0, size, 0, 0, size, size)
-        fill = backingFill(pixels, size) ?: logoFit(pixels, size) ?: 1f
+        fill = backingFill(artwork)
     }
     // Resample once. The editor adjusts the automatic fit, never the tile outline or its light.
     return bakeGlassLight(tileClip(scaleArtwork(artwork, fill * zoom)))
@@ -1923,10 +1913,14 @@ private fun tileReach(x: Int, y: Int): Float {
 
 /** Find the largest centred tile inside the opaque backing, then enlarge it to the output size.
  * Only exterior transparency counts. Holes within a row (e.g. lettering) stay in the artwork. */
-private fun backingFill(pixels: IntArray, size: Int): Float? {
+private fun backingFill(artwork: Bitmap): Float {
+    if (!artwork.hasAlpha()) return 1f
+    val size = artwork.width
+    val pixels = IntArray(size * size)
+    artwork.getPixels(pixels, 0, size, 0, 0, size, size)
     val mid = size / 2
     // A hollow mark (e.g. a ring) can have exactly the same outer spans as a solid disc.
-    if (pixels[mid * size + mid] ushr 24 <= 128) return null
+    if (pixels[mid * size + mid] ushr 24 <= 128) return 1f
     var inside = mid.toFloat()
     var outside = 0
     for (y in 0 until size) {
@@ -1942,58 +1936,11 @@ private fun backingFill(pixels: IntArray, size: Int): Float? {
         val dx = minOf(mid - left, right - mid).coerceAtLeast(0)
         inside = minOf(inside, if (dx == 0) (dy - 1).toFloat() else tileReach(dx, dy - 1))
     }
-    // A narrow or sparse mark has no tile backing. If even the inner square's diagonal
-    // cannot reach its ends, keep the whole mark visible with logoFit.
-    if (inside >= mid || inside <= 1f || 2f * inside * inside < outside * outside) return null
+    // Stop at 1x when covered. Also leave narrow, unbacked artwork at its original
+    // size if even the inner square's diagonal cannot reach the outer edges.
+    if (inside >= mid || inside <= 1f || 2f * inside * inside < outside * outside) return 1f
     // Map pixel centres so bilinear filtering does not pull a transparent seam back in.
     return (mid - .5f) / (inside - .5f)
-}
-
-private fun artworkFill(bitmap: Bitmap, pixels: IntArray): Float? {
-    val size = bitmap.width
-    bitmap.getPixels(pixels, 0, size, 0, 0, size, size)
-    return logoFit(pixels, size)
-}
-
-/** Uniform zoom about the centre of a square layer. An empty foreground defers to the background. */
-private fun logoFit(pixels: IntArray, size: Int): Float? {
-    val mid = size / 2
-    // A flattened icon can carry its own solid padding. Only discount a colour shared by
-    // all four sides. Never replace it in the artwork (e.g. the gaps inside a letter).
-    val edge = pixels[mid]
-    val tangent = (size * TILE_ICON_TANGENT_FRACTION).toInt()
-    val flat = edge ushr 24 == 255 && (tangent until size - tangent).all { i ->
-        pixels[i] == edge && pixels[pixels.size - size + i] == edge &&
-            pixels[i * size] == edge && pixels[i * size + size - 1] == edge
-    }
-    var reachX = 0
-    var reachY = 0
-    var cornerReach = 0f
-    var covered = 0
-    for (y in 0 until size) {
-        val dy = mid - minOf(y, size - 1 - y)
-        var rowReach = 0
-        for (x in 0 until size) {
-            val pixel = pixels[y * size + x]
-            if (pixel ushr 24 <= 128 || (flat && pixel == edge)) continue
-            covered++
-            rowReach = maxOf(rowReach, mid - minOf(x, size - 1 - x))
-        }
-        if (rowReach == 0) continue
-        if (rowReach == mid || dy == mid) return 1f
-        reachX = maxOf(reachX, rowReach)
-        reachY = maxOf(reachY, dy)
-        // Only the outermost pixel of each row can limit the centred fit.
-        cornerReach = maxOf(cornerReach, tileReach(rowReach, dy))
-    }
-    if (covered == 0) return if (flat) 1f else null
-    // A single line or speck has no usable area to enlarge.
-    if (minOf(reachX, reachY) <= 1) return 1f
-    // A complete centred square is itself a tile. Trim its frame and let tileClip round it.
-    // Otherwise fit the entire mark, leaving the backing visible wherever the mark ends.
-    val reach = maxOf(reachX, reachY)
-    if (covered == 4 * reach * reach) return mid.toFloat() / reach
-    return maxOf(1f, mid / maxOf(reach.toFloat(), cornerReach))
 }
 
 /**

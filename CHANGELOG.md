@@ -9,6 +9,11 @@ from 27.b.1.4.3 this fork numbered its builds IOS.b.MAJOR.MINOR.BUILD. This file
 release sorts correctly and installs over the one before it.
 Twin shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [1.0.8] - Unreleased
+
+### Added
+- **Whole icon fit · 아이콘 전체 맞춤 · 完整图标适配** Twin enlarges the whole icon, including its background, just enough to fill the rounded tile. 배경을 포함한 원본 아이콘 전체를 둥근 타일에 빈틈이 없을 만큼만 확대합니다. Twin 将包含背景的整个图标居中放大，直到刚好填满圆角区域。 <!-- beta 0 -->
+
 ## [1.0.7] - Unreleased
 
 ### Added

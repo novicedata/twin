@@ -1056,6 +1056,18 @@
           "status": "done"
         }
       ]
+    },
+    {
+      "release": "1.0.8",
+      "items": [
+        {
+          "icon": "apps",
+          "color": "#64D2FF",
+          "title": "Whole icon fit · 아이콘 전체 맞춤 · 完整图标适配",
+          "detail": "Twin enlarges the whole icon, including its background, just enough to fill the rounded tile. 배경을 포함한 원본 아이콘 전체를 둥근 타일에 빈틈이 없을 만큼만 확대합니다. Twin 将包含背景的整个图标居中放大，直到刚好填满圆角区域。",
+          "status": "done"
+        }
+      ]
     }
   ]
 }

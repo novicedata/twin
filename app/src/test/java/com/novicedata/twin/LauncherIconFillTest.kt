@@ -84,31 +84,42 @@ class LauncherIconFillTest {
         assertEquals(Color.BLUE, tile.getPixel(72, 144))
     }
 
-    @Test fun `a hollow logo keeps its outer stroke instead of covering the corners`() {
+    @Test fun `a hollow icon stays at its original size`() {
         val tile = launcherIcon(layer {
             drawCircle(144f, 144f, 96f, Paint().apply { color = Color.BLUE })
             drawCircle(144f, 144f, 84f, Paint().apply { blendMode = android.graphics.BlendMode.CLEAR })
         })
-        assertEquals(Color.BLUE, tile.getPixel(12, 144))
+        assertEquals(0, Color.alpha(tile.getPixel(12, 144)))
+        assertEquals(Color.BLUE, tile.getPixel(54, 144))
         assertEquals(0, Color.alpha(tile.getPixel(144, 144)))
         assertEquals(0, Color.alpha(tile.getPixel(30, 30)))
     }
 
-    @Test fun `a circle reaches the sides and its backing fills the squircle corners`() {
+    @Test fun `a full adaptive background leaves the circular foreground at its original radius`() {
         val icon = AdaptiveIconDrawable(ColorDrawable(Color.BLACK), layer {
             drawCircle(144f, 144f, 68f, Paint().apply { color = Color.GREEN })
         })
         val tile = launcherIcon(icon)
-        for ((x, y) in listOf(12 to 144, 275 to 144)) {
-            assertTrue("green at ($x, $y)", Color.green(tile.getPixel(x, y)) > 245)
-        }
+        for (x in listOf(72, 216)) assertEquals(Color.BLACK, tile.getPixel(x, 144))
+        for (x in listOf(80, 208)) assertEquals(Color.GREEN, tile.getPixel(x, 144))
         assertEquals(Color.BLACK, tile.getPixel(36, 36))
-        assertTrue(Color.green(tile.getPixel(144, 255)) in 237..241)
         assertEquals(Color.BLACK, tile.getPixel(251, 251))
         assertEquals(0, Color.alpha(tile.getPixel(0, 0)))
     }
 
-    @Test fun `wide and tall logos keep both ends on adaptive and flattened icons`() {
+    @Test fun `transparent corners outside the squircle do not enlarge an off-centre foreground`() {
+        val icon = AdaptiveIconDrawable(layer {
+            drawRoundRect(0f, 0f, 288f, 288f, 32f, 32f, Paint().apply { color = Color.YELLOW })
+        }, layer {
+            drawRect(144f, 120f, 248f, 164f, Paint().apply { color = Color.BLACK })
+        })
+        val tile = launcherIcon(icon)
+        assertEquals(Color.YELLOW, tile.getPixel(32, 32))
+        assertEquals(Color.BLACK, tile.getPixel(244, 144))
+        assertEquals(Color.YELLOW, tile.getPixel(252, 144))
+    }
+
+    @Test fun `wide and tall marks retain their original margins and both coloured ends`() {
         for (tall in listOf(false, true)) {
             fun Canvas.logo() {
                 if (tall) rotate(90f, 144f, 144f)
@@ -122,11 +133,16 @@ class LauncherIconFillTest {
             for (art in listOf(adaptive, flat, bare)) {
                 val tile = launcherIcon(art)
                 fun sample(x: Int, y: Int) = if (tall) tile.getPixel(287 - y, x) else tile.getPixel(x, y)
-                assertEquals(Color.RED, sample(24, 144))
-                assertTrue(Color.blue(sample(264, 144)) > 230)
-                assertEquals(0, Color.red(sample(264, 144)))
+                val background = if (art === bare) Color.TRANSPARENT else Color.YELLOW
+                assertEquals(background, sample(40, 144))
+                assertEquals(Color.RED, sample(60, 144))
+                assertTrue(Color.blue(sample(228, 144)) > 230)
+                assertEquals(0, Color.red(sample(228, 144)))
+                // The lower shade darkens the bottom margin on the rotated icon.
+                assertEquals(Color.alpha(background), Color.alpha(sample(248, 144)))
+                assertEquals(0, Color.blue(sample(248, 144)))
                 assertEquals(Color.BLACK, sample(144, 144))
-                assertEquals(if (art === bare) Color.TRANSPARENT else Color.YELLOW, sample(144, 40))
+                assertEquals(background, sample(144, 40))
             }
         }
     }
@@ -142,49 +158,51 @@ class LauncherIconFillTest {
         assertEquals(0, Color.alpha(tile.getPixel(144, 240)))
     }
 
-    @Test fun `enlarged blue strokes and the white between them darken gradually toward the bottom`() {
+    @Test fun `blue strokes and the white between them darken gradually toward the bottom`() {
         val icon = AdaptiveIconDrawable(ColorDrawable(Color.WHITE), layer {
             val blue = Paint().apply { color = Color.BLUE }
             drawRect(72f, 72f, 216f, 104f, blue)
-            for (left in listOf(72f, 128f, 184f)) drawRect(left, 72f, left + 32f, 216f, blue)
+            for (left in listOf(72f, 128f, 184f)) drawRect(left, 72f, left + 32f, 256f, blue)
             drawRect(72f, 72f, 86f, 86f, Paint().apply { color = Color.RED })
         })
         val tile = launcherIcon(icon)
-        // Fitting only the axes would lose the red tip behind the rounded corner.
-        assertEquals(Color.RED, tile.getPixel(36, 36))
-        assertEquals(Color.BLUE, tile.getPixel(32, 120))
-        assertEquals(Color.WHITE, tile.getPixel(90, 120))
+        assertEquals(Color.WHITE, tile.getPixel(36, 36))
+        assertEquals(Color.RED, tile.getPixel(80, 80))
+        assertEquals(Color.BLUE, tile.getPixel(88, 120))
+        assertEquals(Color.WHITE, tile.getPixel(116, 120))
         assertEquals(Color.BLUE, tile.getPixel(144, 120))
         for ((y, range) in listOf(192 to 248..251, 240 to 240..244)) {
-            val level = Color.red(tile.getPixel(90, y))
+            val level = Color.red(tile.getPixel(116, y))
             assertTrue("white level at y=$y was $level", level in range)
-            assertEquals(Color.rgb(level, level, level), tile.getPixel(90, y))
-            assertEquals(Color.rgb(0, 0, level), tile.getPixel(32, y))
+            assertEquals(Color.rgb(level, level, level), tile.getPixel(116, y))
+            assertEquals(Color.rgb(0, 0, level), tile.getPixel(88, y))
             assertEquals(Color.rgb(0, 0, level), tile.getPixel(144, y))
         }
     }
 
-    @Test fun `a flattened solid frame and a transparent frame give the same centred fit`() {
-        for (frame in listOf(Color.WHITE, Color.TRANSPARENT)) {
-            val tile = launcherIcon(layer {
-                drawColor(frame)
-                drawRect(84f, 84f, 204f, 204f, Paint().apply { color = Color.RED })
-            })
-            assertEquals(Color.RED, tile.getPixel(16, 144))
-            assertEquals(Color.RED, tile.getPixel(270, 144))
+    @Test fun `only transparent outer margins trigger automatic zoom on flattened icons`() {
+        fun tile(frame: Int) = launcherIcon(layer {
+            drawColor(frame)
+            drawRect(84f, 84f, 204f, 204f, Paint().apply { color = Color.RED })
+        })
+        val opaque = tile(Color.WHITE)
+        val inset = tile(Color.TRANSPARENT)
+        for (x in listOf(16, 80, 208, 270)) {
+            assertEquals(Color.WHITE, opaque.getPixel(x, 144))
+            assertEquals(Color.RED, inset.getPixel(x, 144))
         }
+        for (x in listOf(88, 200)) assertEquals(Color.RED, opaque.getPixel(x, 144))
     }
 
-    @Test fun `an empty foreground falls back to the artwork and zoom adjusts its automatic fill`() {
+    @Test fun `manual zoom scales the complete adaptive icon once even with an empty foreground`() {
         val icon = AdaptiveIconDrawable(layer {
             drawColor(Color.WHITE)
             drawRect(72f, 72f, 216f, 216f, Paint().apply { color = Color.BLUE })
         }, ColorDrawable(Color.TRANSPARENT))
         val tile = launcherIcon(icon, .75f)
-        assertEquals(Color.WHITE, tile.getPixel(16, 144))
-        assertEquals(Color.BLUE, tile.getPixel(48, 144))
-        assertEquals(Color.BLUE, tile.getPixel(240, 144))
-        assertEquals(Color.WHITE, tile.getPixel(272, 144))
+        for (x in listOf(24, 264)) assertEquals(0, Color.alpha(tile.getPixel(x, 144)))
+        for (x in listOf(48, 84, 204, 240)) assertEquals(Color.WHITE, tile.getPixel(x, 144))
+        for (x in listOf(96, 192)) assertEquals(Color.BLUE, tile.getPixel(x, 144))
     }
 
     @Test fun `edge to edge art keeps its scale and the light stays on the tile`() {

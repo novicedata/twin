@@ -28,16 +28,30 @@ class LauncherIconFillTest {
         assertEquals("camera", IconSubstitution.assetFor(camera))
         val tile = requireNotNull(IconSubstitution.icon(app, camera))
         assertEquals(288, tile.width)
-        assertEquals(255, Color.alpha(tile.getPixel(144, 144)))
+        // The large lens has a bright blue reflection above its dark centre.
+        val centre = tile.getPixel(144, 144)
+        assertEquals(255, Color.alpha(centre))
+        assertTrue(Color.blue(centre) < 100)
+        assertTrue(Color.blue(tile.getPixel(144, 106)) > 200)
         for (pkg in listOf("com.google.android.GoogleCamera", "com.android.camera", "com.android.camera2")) {
             assertSame(tile, IconSubstitution.icon(app, pkg))
         }
     }
 
-    @Test fun `light tiles preserve existing artwork and leave live faces and unknown apps alone`() {
-        assertEquals("finder", IconSubstitution.assetFor("com.sec.android.app.myfiles"))
+    @Test fun `official light tiles cover the previous substitutions`() {
+        assertEquals("files", IconSubstitution.assetFor("com.sec.android.app.myfiles"))
         assertEquals("files", IconSubstitution.assetFor("com.google.android.apps.nbu.files"))
         assertEquals("wallet", IconSubstitution.assetFor("com.samsung.android.spay"))
+        assertEquals("number", IconSubstitution.assetFor("com.google.android.apps.docs.editors.sheets"))
+        assertEquals("siri", IconSubstitution.assetFor("com.google.android.apps.bard"))
+        assertEquals("preview", IconSubstitution.assetFor("com.google.android.apps.accessibility.magnifier"))
+        assertEquals("health", IconSubstitution.assetFor("com.samsung.android.forest"))
+        assertEquals("health", IconSubstitution.assetFor("com.google.android.apps.wellbeing"))
+        assertEquals("music", IconSubstitution.assetFor("com.apple.android.music.classical"))
+        assertEquals("music", IconSubstitution.assetFor("com.shazam.android"))
+    }
+
+    @Test fun `light tiles leave live faces and unknown apps alone`() {
         for (pkg in listOf("com.sec.android.app.clockpackage", "com.google.android.deskclock",
             "com.samsung.android.calendar", "com.google.android.calendar", "example.camera")) {
             assertNull(IconSubstitution.assetFor(pkg))

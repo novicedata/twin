@@ -184,12 +184,14 @@ private fun libraryCategoryFor(pkg: String, androidCategory: Int): LibraryCatego
     when (IconSubstitution.assetFor(pkg)) {
         "calculator", "settings", "findmy" -> return LibraryCategory.UTILITIES
         "phone", "messages" -> return LibraryCategory.SOCIAL
-        "music", "games", "tv" -> return LibraryCategory.ENTERTAINMENT
+        "games", "tv" -> return LibraryCategory.ENTERTAINMENT
         "photos", "voicememos" -> return LibraryCategory.CREATIVITY
-        "finder", "contacts", "notes", "reminders", "mail" -> return LibraryCategory.PRODUCTIVITY_FINANCE
+        "contacts", "notes", "reminders", "mail" -> return LibraryCategory.PRODUCTIVITY_FINANCE
         "news", "books", "weather" -> return LibraryCategory.INFO_BOOKS
     }
     return when (pkg) {
+        "com.sec.android.app.music" -> LibraryCategory.ENTERTAINMENT
+        "com.sec.android.app.myfiles" -> LibraryCategory.PRODUCTIVITY_FINANCE
         "com.android.calculator2", "com.sec.android.app.clockpackage", "com.google.android.deskclock",
         "com.samsung.android.app.watchmanager" -> LibraryCategory.UTILITIES
         "com.sec.android.app.camera", "com.google.android.GoogleCamera" -> LibraryCategory.CREATIVITY

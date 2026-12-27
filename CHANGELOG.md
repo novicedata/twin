@@ -9,6 +9,11 @@ from 27.b.1.4.3 this fork numbered its builds IOS.b.MAJOR.MINOR.BUILD. This file
 release sorts correctly and installs over the one before it.
 Twin shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [1.0.10] - Unreleased
+
+### Added
+- **Apple icons · Apple 아이콘 · Apple 图标** Supported apps now use Apple’s iOS 27 light icons, including the new Camera lens. 지원 앱에 새 카메라 렌즈를 포함한 Apple의 iOS 27 라이트 아이콘을 적용했습니다. 受支持的应用现已采用 Apple 的 iOS 27 浅色图标，包括全新的相机镜头图标。 <!-- beta 0 -->
+
 ## [1.0.9] - Unreleased
 
 ### Added

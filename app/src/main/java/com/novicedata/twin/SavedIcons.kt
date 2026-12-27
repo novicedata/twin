@@ -88,7 +88,7 @@ internal class SavedIcons(private val dir: File) {
 
     companion object {
         /** Bump when [launcherIcon] or [IconSubstitution] changes the saved artwork. */
-        const val FORMAT = 21
+        const val FORMAT = 22
         private const val FINGERPRINT = "fingerprint"
         private const val SUFFIX = ".icon"
         /** A saved icon is a few kilobytes; anything near this is a damaged file, not an icon. */

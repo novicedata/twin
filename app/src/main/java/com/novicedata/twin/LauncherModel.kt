@@ -1968,7 +1968,7 @@ private fun fillTile(bitmap: Bitmap, alphaThreshold: Int = 8): Bitmap {
 }
 
 /**
- * Built-in light tiles from macOS 27 and the iOS 27 App Icons Figma resource. The artwork already carries
+ * Light tiles from Apple's iOS 27 UI Kit. The artwork already carries
  * the glass light. Only mapped packages load a base64 PNG from assets/icons27. Clock and Calendar stay
  * unmapped so Twin can draw their live faces.
  */
@@ -1993,7 +1993,6 @@ internal object IconSubstitution {
         "com.sec.android.daemonapp" to "weather",
         "com.samsung.android.app.notes" to "notes",
         "com.sec.android.app.music" to "music",
-        "com.sec.android.app.myfiles" to "finder",
         "com.samsung.android.app.reminder" to "reminders",
         "com.sec.android.app.voicenote" to "voicememos",
         "com.google.android.apps.adm" to "findmy",
@@ -2002,12 +2001,12 @@ internal object IconSubstitution {
         "com.google.android.videos" to "tv",
         "com.google.android.play.games" to "games",
 
-        // iOS 27 Light. Keep Samsung My Files on its existing Finder tile.
         "com.sec.android.app.camera" to "camera",
         "com.google.android.GoogleCamera" to "camera",
         "com.android.camera" to "camera",
         "com.android.camera2" to "camera",
         "com.google.android.apps.tachyon" to "facetime",
+        "com.sec.android.app.myfiles" to "files",
         "com.google.android.apps.nbu.files" to "files",
         "com.google.android.documentsui" to "files",
         "com.android.documentsui" to "files",
@@ -2020,19 +2019,19 @@ internal object IconSubstitution {
         "com.samsung.android.app.watchmanager" to "watch",
         "com.google.android.apps.wear.companion" to "watch",
         "com.google.android.wearable.app" to "watch",
-        "com.samsung.android.forest" to "screentime",
-        "com.google.android.apps.wellbeing" to "screentime",
+        "com.samsung.android.forest" to "health",
+        "com.google.android.apps.wellbeing" to "health",
         "com.samsung.android.samsungpass" to "passwords",
         "com.samsung.android.app.tips" to "tips",
         "com.samsung.android.ruler" to "measure",
-        "com.google.android.apps.accessibility.magnifier" to "magnifier",
+        "com.google.android.apps.accessibility.magnifier" to "preview",
         "com.google.android.apps.translate" to "translate",
         "com.google.android.apps.docs.editors.docs" to "pages",
-        "com.google.android.apps.docs.editors.sheets" to "numbers",
+        "com.google.android.apps.docs.editors.sheets" to "number",
         "com.google.android.apps.docs.editors.slides" to "keynote",
-        "com.google.android.apps.bard" to "appleintelligence",
-        "com.apple.android.music.classical" to "classical",
-        "com.shazam.android" to "shazam",
+        "com.google.android.apps.bard" to "siri",
+        "com.apple.android.music.classical" to "music",
+        "com.shazam.android" to "music",
     )
 
     fun assetFor(packageName: String): String? = ASSETS[packageName]

@@ -1025,6 +1025,18 @@
           "status": "done"
         }
       ]
+    },
+    {
+      "release": "1.0.6",
+      "items": [
+        {
+          "icon": "apps",
+          "color": "#64D2FF",
+          "title": "Icon fit · 아이콘 크기 · 图标缩放",
+          "detail": "Twin fits app logos inside the rounded tile so their edges stay visible. 앱 로고의 끝이 잘리지 않도록 둥근 모서리에 맞춰 크기를 조절합니다. Twin 会根据圆角边界调整应用图标大小，保留标志的完整边缘。",
+          "status": "done"
+        }
+      ]
     }
   ]
 }

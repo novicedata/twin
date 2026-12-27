@@ -41,7 +41,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.text.BreakIterator
 import java.text.Collator
-import kotlin.math.pow
 
 data class AppEntry(
     val id: String,
@@ -1880,9 +1879,20 @@ internal fun launcherIcon(drawable: Drawable, zoom: Float = DEFAULT_ICON_ZOOM): 
     return bakeGlassLight(tileClip(scaleArtwork(artwork, fill * zoom)))
 }
 
-// Maximum x + y on the centred unit tile. At the diagonal of a superellipse corner,
-// both coordinates relative to the corner centre are tangent * (1/2)^(1/exponent).
-private val tileDiagonal = 1f - 2f * TILE_ICON_TANGENT_FRACTION * (1f - .5f.pow(1f / TILE_ICON_EXPONENT))
+// Fold the four corners onto one quadrant of a tile with half-width 1. Each segment of
+// tileClip's arc gives a limit nx * x + ny * y <= 1. Compute the normals once for all icons.
+private val tileCornerLimits = run {
+    val steps = 28
+    val tangent = 2f * TILE_ICON_TANGENT_FRACTION
+    val arc = superellipseCornerOffsets(TILE_ICON_EXPONENT, tangent, steps)
+    Array(steps) { i ->
+        val j = 2 * i
+        val nx = arc[j + 3] - arc[j + 1]
+        val ny = arc[j] - arc[j + 2]
+        val limit = nx * (1f - tangent + arc[j]) + ny * (1f - tangent + arc[j + 1])
+        nx / limit to ny / limit
+    }
+}
 
 /** Uniform zoom about the centre of a square layer. An empty foreground defers to the background. */
 private fun artworkFill(bitmap: Bitmap): Float? {
@@ -1900,26 +1910,34 @@ private fun artworkFill(bitmap: Bitmap): Float? {
     }
     var reachX = 0
     var reachY = 0
-    var diagonal = 0
+    var cornerReach = 0f
+    var covered = 0
     for (y in 0 until size) {
         val dy = mid - minOf(y, size - 1 - y)
+        var rowReach = 0
         for (x in 0 until size) {
             val pixel = pixels[y * size + x]
             if (pixel ushr 24 <= 128 || (flat && pixel == edge)) continue
-            val dx = mid - minOf(x, size - 1 - x)
-            reachX = maxOf(reachX, dx)
-            reachY = maxOf(reachY, dy)
-            diagonal = maxOf(diagonal, dx + dy)
+            covered++
+            rowReach = maxOf(rowReach, mid - minOf(x, size - 1 - x))
+        }
+        if (rowReach == 0) continue
+        if (rowReach == mid || dy == mid) return 1f
+        reachX = maxOf(reachX, rowReach)
+        reachY = maxOf(reachY, dy)
+        // Only the outermost pixel of each row can limit the centred fit.
+        for ((nx, ny) in tileCornerLimits) {
+            cornerReach = maxOf(cornerReach, nx * rowReach + ny * dy)
         }
     }
-    if (diagonal == 0) return if (flat) 1f else null
+    if (covered == 0) return if (flat) 1f else null
     // A single line or speck has no usable area to enlarge.
     if (minOf(reachX, reachY) <= 1) return 1f
-    // A circle fitted just to the axes leaves crescents in the squircle's corners.
-    // Include its diagonal reach, allowing a pixel for filtering along the curved edge.
-    val sideScale = mid.toFloat() / minOf(reachX, reachY)
-    val cornerScale = size * tileDiagonal / (diagonal - 1)
-    return maxOf(1f, sideScale, cornerScale)
+    // A complete centred square is itself a tile. Trim its frame and let tileClip round it.
+    // Otherwise fit the entire mark, leaving the backing visible wherever the mark ends.
+    val reach = maxOf(reachX, reachY)
+    if (covered == 4 * reach * reach) return mid.toFloat() / reach
+    return maxOf(1f, mid / maxOf(reach.toFloat(), cornerReach))
 }
 
 /**

@@ -1,3 +1,9 @@
+---
+id: twin-icon-overfill
+status: done
+created: 2026-12-27
+branch: liquid-floating-rail
+---
 # Twin non-substituted icons over-enlarged; Camera not substituted
 
 ## Problem (owner's words, 2026-12-27)
@@ -25,3 +31,9 @@ Non-substituted icons fill the tile with no empty space but are not enlarged pas
 - Local build/test: skip the full suite; related tests only if cheap. CI verifies. Push directly to liquid-floating-rail, no PR.
 - Read ~/workspace/shared-memory/MEMORY.md before work and update it directly before finishing.
 - After pushing, fetch and reset --hard FETCH_HEAD so the tree is clean, and include `git status --porcelain` being empty in the report. Report the Camera cause explicitly.
+
+## Findings in 1.0.6
+
+The shorter axis and the diagonal each demanded enough zoom to cover the tile. Taking the larger zoom cropped the ends of wide and tall logos. The load-time fit now stops when the first edge of the logo reaches the tile outline, including the curved corners.
+
+Galaxy Camera (`com.sec.android.app.camera`) is a starter app but has no entry in `IconSubstitution.ASSETS`. The bundled `icons27` assets and the source `macOS-27-Icons-main.zip` both lack Camera artwork. The lookup returns null and Twin loads Samsung's installed icon. Substitution requires the iOS 27 Camera image and its package mapping.

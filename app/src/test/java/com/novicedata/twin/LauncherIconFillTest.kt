@@ -51,18 +51,39 @@ class LauncherIconFillTest {
         assertSame(badged, installedIcon(app.packageManager, activity, personal = true) { badged })
     }
 
-    @Test fun `a circle on an opaque backing covers both the sides and the squircle corners`() {
+    @Test fun `a circle reaches the sides and its backing fills the squircle corners`() {
         val icon = AdaptiveIconDrawable(ColorDrawable(Color.BLACK), layer {
             drawCircle(144f, 144f, 68f, Paint().apply { color = Color.GREEN })
         })
         val tile = launcherIcon(icon)
-        for ((x, y) in listOf(12 to 144, 275 to 144, 32 to 32)) {
+        for ((x, y) in listOf(12 to 144, 275 to 144)) {
             assertTrue("green at ($x, $y)", Color.green(tile.getPixel(x, y)) > 245)
         }
-        // The lower corner should be as green as the shaded centre of its row.
+        assertEquals(Color.BLACK, tile.getPixel(36, 36))
         assertTrue(Color.green(tile.getPixel(144, 255)) in 237..241)
-        assertEquals(tile.getPixel(144, 255), tile.getPixel(255, 255))
+        assertEquals(Color.BLACK, tile.getPixel(251, 251))
         assertEquals(0, Color.alpha(tile.getPixel(0, 0)))
+    }
+
+    @Test fun `wide and tall logos keep both ends on adaptive and flattened icons`() {
+        for (tall in listOf(false, true)) {
+            fun Canvas.logo() {
+                if (tall) rotate(90f, 144f, 144f)
+                drawRect(48f, 114f, 240f, 174f, Paint().apply { color = Color.BLACK })
+                drawRect(48f, 114f, 72f, 174f, Paint().apply { color = Color.RED })
+                drawRect(216f, 114f, 240f, 174f, Paint().apply { color = Color.BLUE })
+            }
+            val adaptive = AdaptiveIconDrawable(ColorDrawable(Color.YELLOW), layer { logo() })
+            val flat = layer { drawColor(Color.YELLOW); logo() }
+            for (tile in listOf(launcherIcon(adaptive), launcherIcon(flat))) {
+                fun sample(x: Int, y: Int) = if (tall) tile.getPixel(287 - y, x) else tile.getPixel(x, y)
+                assertEquals(Color.RED, sample(24, 144))
+                assertTrue(Color.blue(sample(264, 144)) > 230)
+                assertEquals(0, Color.red(sample(264, 144)))
+                assertEquals(Color.BLACK, sample(144, 144))
+                assertEquals(Color.YELLOW, sample(144, 40))
+            }
+        }
     }
 
     @Test fun `the upper body keeps its original colour and the shade preserves gaps`() {
@@ -81,9 +102,11 @@ class LauncherIconFillTest {
             val blue = Paint().apply { color = Color.BLUE }
             drawRect(72f, 72f, 216f, 104f, blue)
             for (left in listOf(72f, 128f, 184f)) drawRect(left, 72f, left + 32f, 216f, blue)
+            drawRect(72f, 72f, 86f, 86f, Paint().apply { color = Color.RED })
         })
         val tile = launcherIcon(icon)
-        // At 2x the left stroke spans x = 0..63. Sample its centre clear of the curved glass rim.
+        // Fitting only the axes would lose the red tip behind the rounded corner.
+        assertEquals(Color.RED, tile.getPixel(36, 36))
         assertEquals(Color.BLUE, tile.getPixel(32, 120))
         assertEquals(Color.WHITE, tile.getPixel(90, 120))
         assertEquals(Color.BLUE, tile.getPixel(144, 120))

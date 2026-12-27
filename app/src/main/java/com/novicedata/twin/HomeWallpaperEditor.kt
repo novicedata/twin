@@ -71,23 +71,25 @@ internal fun HomeWallpaperEditor(state: LauncherState, page: Int, close: () -> U
     var source by remember { mutableStateOf(Source.CURRENT) }
     var hue by remember { mutableFloatStateOf(215f) }
     var photo by remember { mutableStateOf<Uri?>(null) }
-    var blur by remember { mutableStateOf(false) }
+    var blur by remember { mutableStateOf(SystemWallpaperCache.blurred) }
     var saving by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
         if (uri != null) { photo = uri; source = Source.PHOTO }
     }
     // Do not re-decode a photo or repeatedly allocate gradients for transient slider positions.
     var angle by remember { mutableFloatStateOf(hue) }
-    val preview by key(screen, source, angle, photo, blur) {
+    val original by key(screen, source, angle, photo) {
         produceState<Bitmap?>(null) {
             val choice = source
             val colorHue = angle
             val uri = photo
-            val soften = blur
             value = withContext(Dispatchers.IO) {
                 runCatching {
-                    val raw = when (choice) {
-                        Source.CURRENT -> SystemWallpaperCache.bitmapFor(screen) ?: loadSystemWallpaperCopy(context, screen)
+                    when (choice) {
+                        Source.CURRENT -> {
+                            loadSystemWallpaperCopy(context, screen)
+                            SystemWallpaperCache.originalFor(screen)
+                        }
                         Source.SYSTEM -> loadPhoneWallpaper(context, screen != WallpaperCopyKey.COVER)?.asAndroidBitmap()
                         Source.COLOR, Source.GRADIENT -> wallpaperFill(colorHue, choice == Source.GRADIENT)
                         Source.PHOTO -> ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, requireNotNull(uri))) { decoder, info, _ ->
@@ -98,11 +100,31 @@ internal fun HomeWallpaperEditor(state: LauncherState, page: Int, close: () -> U
                                 (size.height * 2048 / longest).coerceAtLeast(1))
                         }
                     }
-                    if (soften && raw != null) FrostBlur.blurred(raw, maxSide = 512, radius = 10) else raw
                 }.getOrNull()
             }
             if (value == null && choice != Source.CURRENT)
                 Toast.makeText(context, R.string.wallpaper_copy_status_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+    // A preview is disposable. Done always saves the unfiltered source or
+    // changes the preference alone, so editing Current repeatedly is reversible.
+    val preview by key(screen, original, blur, aspect, source) {
+        val raw = original
+        val choice = source
+        val soften = blur
+        produceState<Bitmap?>(null) {
+            value = when {
+                raw == null || !soften -> raw
+                choice == Source.CURRENT && raw === SystemWallpaperCache.originalFor(screen) ->
+                    SystemWallpaperCache.frostFor(screen)
+                else -> withContext(Dispatchers.Default) {
+                    if (choice == Source.SYSTEM || choice == Source.CURRENT) WallpaperFrost.bake(raw, aspect)
+                    else {
+                        val crop = twinCoverCrop(raw.width, raw.height, aspect)
+                        WallpaperFrost.bake(Bitmap.createBitmap(raw, crop[0], crop[1], crop[2], crop[3]), aspect)
+                    }
+                }
+            }
         }
     }
     TwinDialog(onDismissRequest = { if (!saving) close() },
@@ -113,11 +135,14 @@ internal fun HomeWallpaperEditor(state: LauncherState, page: Int, close: () -> U
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 FilledTonalButton(close, enabled = !saving) { Text(stringResource(R.string.cancel)) }
                 Button(enabled = !saving && (preview != null || source == Source.CURRENT && !blur), onClick = {
-                    val image = preview
-                    if (source == Source.CURRENT && !blur) close()
-                    else if (image != null) {
+                    val image = original
+                    val selectedBlur = blur
+                    if (source == Source.CURRENT) {
+                        WallpaperFrost.select(context, selectedBlur)
+                        close()
+                    } else if (image != null) {
                         saving = true
-                        val reset = source == Source.SYSTEM && !blur
+                        val reset = source == Source.SYSTEM
                         scope.launch {
                             val ok = withContext(Dispatchers.IO) {
                                 runCatching {
@@ -126,7 +151,10 @@ internal fun HomeWallpaperEditor(state: LauncherState, page: Int, close: () -> U
                                 }.getOrDefault(false)
                             }
                             saving = false
-                            if (ok) close() else Toast.makeText(context, R.string.that_photo_could_not_be_saved, Toast.LENGTH_SHORT).show()
+                            if (ok) {
+                                WallpaperFrost.select(context, selectedBlur)
+                                close()
+                            } else Toast.makeText(context, R.string.that_photo_could_not_be_saved, Toast.LENGTH_SHORT).show()
                         }
                     }
                 }) { Text(stringResource(R.string.done)) }
@@ -134,7 +162,8 @@ internal fun HomeWallpaperEditor(state: LauncherState, page: Int, close: () -> U
             Box(Modifier.weight(1f).padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.widthIn(max = 480.dp).heightIn(max = 468.dp).aspectRatio(aspect)
                     .clip(RoundedCornerShape(TwinRadius.PANEL.dp)).background(Color.DarkGray)) {
-                    preview?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), alignment = Alignment.BottomCenter,
+                    preview?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), alignment =
+                        if (source == Source.SYSTEM || source == Source.CURRENT) Alignment.Center else Alignment.BottomCenter,
                         contentScale = ContentScale.Crop) }
                     WallpaperHomeSample(state, page)
                 }

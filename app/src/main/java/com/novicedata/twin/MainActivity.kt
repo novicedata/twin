@@ -263,19 +263,27 @@ class MainActivity : ComponentActivity() {
             // A back swipe that closed Spotlight or a panel keeps its preview until the close ends; the next one starts clean (MO7).
             val overlayShowing = topPanel.value != null || spotlightVisible.value
             androidx.compose.runtime.LaunchedEffect(overlayShowing) { if (overlayShowing) OverlayBack.swipe.snapTo(0f) }
-            val backdropBlurPx = with(androidx.compose.ui.platform.LocalDensity.current) { (state.panelBlur * 32).dp.toPx() }
+            // Only a window without a wallpaper copy needs the old Home recording,
+            // render effects or panel snapshot. All other windows share the cached bitmap.
+            val wallpaperField = rememberWallpaperField(state.dimWallpaperDark && appearance.state.dark)
+            val backdropBlurPx = with(androidx.compose.ui.platform.LocalDensity.current) {
+                WallpaperFrost.liveRadius(wallpaperField != null, (state.panelBlur * 32).dp.toPx())
+            }
             val backdropBlur = androidx.compose.runtime.remember(backdropBlurPx) {
+                if (backdropBlurPx < 2f) return@remember null
                 androidx.compose.ui.graphics.BlurEffect(backdropBlurPx, backdropBlurPx, androidx.compose.ui.graphics.TileMode.Clamp)
             }
             // A folder standing alone blurs its field softer than the overlays do (27.b.8.7.76): the Duo's folder
             // field is the lighter blur, struck at six tenths of the shared radius. The panels keep
             // the whole radius — the choice is made where the effect is read below, on which share is standing.
             val folderBackdropBlur = androidx.compose.runtime.remember(backdropBlurPx) {
+                if (backdropBlurPx < 2f) return@remember null
                 val px = FolderBackdrop.fieldBlurPx(backdropBlurPx)
                 androidx.compose.ui.graphics.BlurEffect(px, px, androidx.compose.ui.graphics.TileMode.Clamp)
             }
             // Match the fixed blur to the reduced resolution of HomeFolderFieldCopy.
             val homeFolderBackdropBlur = androidx.compose.runtime.remember(backdropBlurPx) {
+                if (backdropBlurPx < 2f) return@remember null
                 val px = FolderBackdrop.homeFieldBlurPx(backdropBlurPx) / FOLDER_FIELD_SCALE
                 androidx.compose.ui.graphics.BlurEffect(px, px, androidx.compose.ui.graphics.TileMode.Clamp)
             }
@@ -293,15 +301,15 @@ class MainActivity : ComponentActivity() {
             val pictureDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
             var panelSession by androidx.compose.runtime.remember { mutableStateOf(false) }
             val panelBackdropHolder = androidx.compose.runtime.remember { PanelBackdropHolder() }
-            val panelBackdrop = panelBackdropHolder.image
+            val panelBackdrop = if (wallpaperField == null) panelBackdropHolder.image else null
             var panelSnapshotFailed by androidx.compose.runtime.remember { mutableStateOf(false) }
             val panelOpen = topPanel.value != null
             // A picture is on its way (the same early exits as the capture below), so the panel shows frosted glass until it arrives.
             val panelStandIn = (panelOpen || panelSession) && panelBackdrop == null && !panelSnapshotFailed && !SafeMode.active &&
                 !(!copyInHand && this@MainActivity.showsWallpaper) &&
                 panelBackdropSnapshotWanted(backdropBlurPx, LauncherPages.isOpen(this@MainActivity), SettingsPeek.value != null, SafeMode.active)
-            androidx.compose.runtime.LaunchedEffect(panelOpen) {
-                if (!panelOpen) return@LaunchedEffect
+            androidx.compose.runtime.LaunchedEffect(panelOpen, wallpaperField != null) {
+                if (!panelOpen || wallpaperField != null) return@LaunchedEffect
                 panelSession = true; panelSnapshotFailed = false
                 // With Android's own wallpaper showing through, Home's layer is transparent around its icons and text: a picture of it would
                 // let the sharp Home show through, so that case keeps the live blur. A kept copy is drawn into the
@@ -424,6 +432,7 @@ class MainActivity : ComponentActivity() {
             androidx.compose.runtime.CompositionLocalProvider(
                 LocalLibrarySearch provides librarySearch,
                 LocalWallpaperTone provides wallpaperTone,
+                LocalWallpaperField provides wallpaperField,
                 LocalGlassLook provides GlassLook(state.widgetGlass, state.glassOutline),
                 LocalSolidGlass provides solidGlass,
                 LocalFolderLook provides FolderLook(state.folderColumns, state.folderBackground),
@@ -450,7 +459,11 @@ class MainActivity : ComponentActivity() {
                     screenFor(androidx.compose.ui.platform.LocalConfiguration.current.fitsRegularHomeLayout())), state.foldIntensity, state.stayAwakeOnFold,
                     // Reduce Motion: a plain shade, no frost, tilt, shrink or picture moving (DYN-11: motion becomes a fade).
                     state.foldSnapshot && !reduceMotion, state.haptics,
-                    if (reduceMotion) com.novicedata.twin.duet.DuetStyles.reducedMotion(state.duet.resolved()) else state.duet.resolved(), state.duet.plays,
+                    when {
+                        reduceMotion -> com.novicedata.twin.duet.DuetStyles.reducedMotion(state.duet.resolved())
+                        wallpaperField?.onHome == true -> state.duet.resolved().copy(frost = 0f)
+                        else -> state.duet.resolved()
+                    }, state.duet.plays,
                     reduceMotion = reduceMotion) {
                 // Home's drag, its overlay stands and its edit mode live here, ahead of the blurred
                 // box, since 27.b.8.10.0: the folder panel stands in this stack now, outside the
@@ -469,32 +482,10 @@ class MainActivity : ComponentActivity() {
                 androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()
                     .graphicsLayer {
                     val p = overlayProgress
-                    // Fixed radius while any overlay is showing: a constant blur is cached by the RenderThread,
-                    // whereas animating the radius re-blurred the whole Home every frame (~14ms of GPU per
-                    // frame). The overlay's scrim fades in over it, which hides the switch.
-                    // A folder's share of the blur stands on the folder's own level, not on the spring's
-                    // progress (27.b.8.7.74): the level is the folder's own entrance and exit curve, so the
-                    // field rises and falls with the panel. And while the folder's share is the only one
-                    // standing, the radius is the folder's softer one (27.b.8.7.76); the moment the spring's
-                    // share stands, the full radius is the field's, as it always was.
-                    // As the folder leaves, its share is thinned by the level itself, read here as the layer
-                    // is drawn (27.b.8.7.96): until this build the share stood at its whole radius until the
-                    // level crossed .02 and then went at once, and the level's tail is not swift — the
-                    // owner's recording holds a close frozen in it, the panel, the dim and the whole blur
-                    // standing together for a third of a second before the spring finished in a single
-                    // frame — so Home stood fully blurred long after its panel had gone, and then cleared
-                    // in one step. The thinned share falls with the panel, is nothing in the frame the
-                    // panel is, and a level that stalls stalls at its own small share of the blur. The
-                    // rise reads the same share since 27.b.8.7.97: until then the level's first tick
-                    // stood the whole radius in a single frame, ahead of the panel still growing and
-                    // of the dim that fades by the level, so the entrance snapped its blur on; the
-                    // radius climbs with the level now and stands whole only as the folder does.
-                    // Home folders fade one fixed-radius copy over sharp Home below.
-                    // Keep this layer stable throughout the grow and shrink.
                     renderEffect = if (backdropBlurPx >= 2f && !LauncherPages.isOpen(this@MainActivity) && SettingsPeek.value == null &&
                         (!panelSession || panelSnapshotFailed))
                         (if (p > .02f) backdropBlur
-                        else if (FolderBlur.isHome(this@MainActivity)) null
+                        else if (folderBackdropBlur == null || FolderBlur.isHome(this@MainActivity)) null
                         else folderFieldBlur.effect(FolderBlur.level(this@MainActivity), backdropBlurPx, folderBackdropBlur))
                     else null
                 }
@@ -519,29 +510,31 @@ class MainActivity : ComponentActivity() {
                     drag = homeDrag, overlays = homeOverlays, homeEdit = homeEditMode)
                 }
                 librarySearch.Render()
-                // An open folder's dim stands here, in Home's window, not in the folder's own (27.b.8.7.73): the folder's
-                // Dialog window is kept out of the strips the system keeps for itself — the camera's at the top of the
-                // cover screen, the swipe bar's at the foot of every screen — however it is flagged (.72 gave it the
-                // flags and the swipe bar's strip still stood raw; no capture even holds that strip), while this
-                // window's layers reach them, as Spotlight's field proves every time it opens. The dim is faded by the
-                // folder's own level, read as it draws, so it arrives and leaves with the panel standing above it —
-                // in this stack since 27.b.8.10.0, in its own window over it before — and it takes no touches: the
-                // panel keeps the finger, above all while an app is carried out onto Home, whose drag runs on the
-                // shared state the folder feeds it.
-                // Only the fixed Home copy leads the panel. Keep the dim on the raw progress.
+                // Replaying the same opaque image covers the icons behind the overlay
+                // without filtering Home again. Only visibility changes recompose this host.
+                if (wallpaperField != null && !solidGlass && !LauncherPages.isOpen(this@MainActivity) && SettingsPeek.value == null) {
+                    val fieldShown by androidx.compose.runtime.remember {
+                        androidx.compose.runtime.derivedStateOf {
+                            overlayProgress > .001f || FolderBlur.isOpen(this@MainActivity)
+                        }
+                    }
+                    if (fieldShown) WallpaperFieldImage(wallpaperField.image, colorFilter = wallpaperField.dim) {
+                        maxOf(overlayProgress, FolderBlur.homeAlpha(this@MainActivity, false))
+                    }
+                }
                 if (!solidGlass && FolderBlur.isHome(this@MainActivity) && backdropBlurPx >= 2f &&
                     !LauncherPages.isOpen(this@MainActivity) && SettingsPeek.value == null && (!panelSession || panelSnapshotFailed))
                     HomeFolderFieldCopy(homeLayer, homeFolderBackdropBlur,
                         alpha = { if (overlayProgress > .02f) 0f
                             else FolderBlur.homeAlpha(this@MainActivity, solidGlass) })
-                if (FolderBlur.isOpen(this@MainActivity)) androidx.compose.foundation.layout.Box(
+                if ((solidGlass || wallpaperField == null) && FolderBlur.isOpen(this@MainActivity)) androidx.compose.foundation.layout.Box(
                     androidx.compose.ui.Modifier.fillMaxSize()
                         .graphicsLayer {
                             // One solid rectangle can fade without a window-sized offscreen buffer.
                             compositingStrategy = CompositingStrategy.ModulateAlpha
                             alpha = FolderBlur.level(this@MainActivity)
                         }
-                        .background(FolderBackdrop.scrim(solidGlass, FolderBlur.isHome(this@MainActivity))))
+                        .background(FolderBackdrop.scrim(solidGlass)))
                 // The open folder's panel stands here (27.b.8.10.0), over the dim: in this window,
                 // in this stack, where it samples the ground Home posts itself and its glass stands
                 // from the first frame of the grow. Until this build the panel stood in its own
@@ -1118,7 +1111,7 @@ internal class RequestLatch {
 internal fun panelBackdropSnapshotWanted(blurPx: Float, pagesOpen: Boolean, settingsPeeking: Boolean, safeMode: Boolean): Boolean =
     !safeMode && blurPx >= 2f && !pagesOpen && !settingsPeeking
 
-// As with Home's wallpaper frost, sample the fixed blur at a quarter of each
+// Without a wallpaper copy, sample the foreground at a quarter of each
 // dimension. Only the single finished image fades, so no full-size alpha buffer
 // or animated render effect is needed. Leave the live Home recording untouched.
 private const val FOLDER_FIELD_SCALE = 4f

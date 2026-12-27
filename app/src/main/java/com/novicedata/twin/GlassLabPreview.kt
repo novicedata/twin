@@ -264,7 +264,10 @@ private fun GlassLabRailScene(state: LauncherState, modifier: Modifier = Modifie
         widgetsFillRows = FeatureGate.WIDGETS_FILL_ROWS.isOpen(context),
         shrinkIconsForRows = state.homeRows > BASE_APP_ROWS,
         duoSpacing = FeatureGate.DUO_SPACING.isOpen(context))
-    val sceneBackdrop = rememberLayerBackdrop()
+    val field = LocalWallpaperField.current
+    val sceneBackdrop = if (field == null) rememberLayerBackdrop() else rememberLayerBackdrop(onDraw = {
+        drawLauncherBackground(field.image, horizontalFraction = WallpaperPlacement.fraction, colorFilter = field.dim)
+    })
     val appsById = remember(state.apps) { state.apps.associateBy { it.id } }
     val dockApps = remember(state.dock, appsById) { state.dock.filterNotNull().mapNotNull(appsById::get) }
     LabProjectedStage(modifier) {
@@ -309,7 +312,10 @@ private fun GlassLabPanelScene(state: LauncherState, modifier: Modifier = Modifi
     // panel's own lens does; the clips and the trim keep the plain shape, whose
     // outline is the same curve point for point.
     val panelGlassShape = SuperellipsePanelGlassShape(TILE_ICON_EXPONENT, 38.dp)
-    val sceneBackdrop = rememberLayerBackdrop()
+    val field = LocalWallpaperField.current
+    val sceneBackdrop = if (field == null) rememberLayerBackdrop() else rememberLayerBackdrop(onDraw = {
+        drawLauncherBackground(field.image, horizontalFraction = WallpaperPlacement.fraction, colorFilter = field.dim)
+    })
     LabProjectedStage(modifier) {
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.matchParentSize().layerBackdrop(sceneBackdrop)) { DuneWallpaper(Modifier.fillMaxSize()) }
@@ -317,7 +323,7 @@ private fun GlassLabPanelScene(state: LauncherState, modifier: Modifier = Modifi
                 Box(Modifier.fillMaxSize()
                     .then(if (isRenderEffectSupported()) Modifier.drawBackdrop(sceneBackdrop, shape = { panelGlassShape },
                         effects = { twinGlassEffects(
-                            FOLDER_PANEL_BLUR_DP,
+                            if (field == null) FOLDER_PANEL_BLUR_DP else 0f,
                             recipe.bandDp, recipe.strengthDp * PANEL_GLASS_REFRACTION_BOOST,
                             exponent = TILE_ICON_EXPONENT) },
                         highlight = null, shadow = null,
@@ -342,12 +348,13 @@ private fun GlassLabRail(state: LauncherState, preset: LayoutPreset, geometry: H
     val dockGlassTint = DockGlassTint
     // The rail form's fixed tint, as DockSection reads it since 27.b.8.7.93.
     val dockGlassAlpha = TWIN_RAIL_TINT_ALPHA
+    val railBlur = wallpaperBlurDp(TWIN_RAIL_BLUR_DP)
     val railShape = RoundedCornerShape((preset.dockWidth * DUO_RAIL_RADIUS_FRACTION).dp)
     // The places the Side Bar shows whole, as DockSection shows them.
     val shownApps = dockApps.take(geometry.dockShownSlots)
     Box(Modifier.width(preset.dockWidth.dp).height(geometry.dockHeight.dp)
         .then(if (isRenderEffectSupported()) Modifier.drawBackdrop(backdrop, shape = { railShape },
-            effects = { twinGlassEffects(TWIN_RAIL_BLUR_DP, recipe.bandDp, recipe.strengthDp) },
+            effects = { twinGlassEffects(railBlur, recipe.bandDp, recipe.strengthDp) },
             highlight = { rimHighlight },
             shadow = null,
             onDrawSurface = { drawRect(dockGlassTint.copy(alpha = dockGlassAlpha), blendMode = BlendMode.Luminosity) })

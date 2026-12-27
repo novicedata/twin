@@ -360,10 +360,10 @@ private fun settledScrollDp(scroll: ScrollState): Float {
 /** The 720px cover reference has a ~9px inner band on both the pill and
  * the much taller boxes. Keep its reach in dp and follow the corner tangent
  * separately for the hairline. The wallpaper already supplies the frost. */
-internal fun Modifier.libraryGlass(shape: Shape, light: LibraryLight, passing: Backdrop? = null): Modifier {
+internal fun Modifier.libraryGlass(shape: Shape, light: LibraryLight, passing: Backdrop? = null, blurDp: Float = 6f): Modifier {
     val plate = clip(shape)
     val ground = if (passing == null) plate else plate.drawBackdrop(
-        passing, shape = { shape }, effects = { twinGlassBlurOnly(6f) },
+        passing, shape = { shape }, effects = { twinGlassBlurOnly(blurDp) },
         highlight = null, shadow = null,
     )
     return ground.drawWithCache {
@@ -521,7 +521,7 @@ private fun LibrarySearchPill(ground: Modifier, spec: LibrarySpec, screen: Layou
     Box(ground.offset(x = left, y = top).size(spec.pillW.dp, spec.pillH.dp)
         .onGloballyPositioned { coordinates = it }
         .drawWithContent { if (!layer.showing(owner)) drawContent() }
-        .libraryGlass(pillShape, light, backdrop)
+        .libraryGlass(pillShape, light, backdrop, wallpaperBlurDp(6f))
         .clickable(remember { MutableInteractionSource() }, indication = null) {
             val anchor = coordinates?.takeIf { it.isAttached }?.positionInRoot() ?: return@clickable
             layer.show(owner) {
@@ -624,8 +624,15 @@ internal fun LibraryPage(
             val scrollDp = settledScrollDp(scrollState)
             // The fixed glass samples the passing icons only while scrolled.
             val scrolled by remember(scrollState) { derivedStateOf { scrollState.value > 0 } }
-            val passing = if (scrolled && backdrop != null && isRenderEffectSupported()) rememberLayerBackdrop() else null
-            val pillGround = if (passing != null && backdrop != null) rememberCombinedBackdrop(backdrop, passing) else null
+            val frost = LocalWallpaperField.current
+            val sample = scrolled && backdrop != null && isRenderEffectSupported()
+            val passing = if (sample && frost == null) rememberLayerBackdrop() else null
+            val pillGround = when {
+                !sample -> null
+                frost != null -> frost.layer
+                passing != null && backdrop != null -> rememberCombinedBackdrop(backdrop, passing)
+                else -> null
+            }
             val zoom = if (progress == null) Modifier else Modifier.graphicsLayer {
                 scaleX = 1f + .12f * progress.value
                 scaleY = scaleX

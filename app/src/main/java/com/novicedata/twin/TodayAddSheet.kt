@@ -90,7 +90,7 @@ internal fun TodayAddSheet(entries: List<WidgetCatalogEntry>?, profiles: List<Ap
         }
         Box(Modifier.fillMaxSize().testTag("visual-widget-picker")) {
             val glass = rememberLayerBackdrop()
-            val blur = !LocalSolidGlass.current && isRenderEffectSupported()
+            val blur = !LocalSolidGlass.current && LocalWallpaperField.current?.onHome != true && isRenderEffectSupported()
             val list = if (blur) Modifier.layerBackdrop(glass) else Modifier
             key(profile.userSerial, words, searching) {
                 WidgetCatalog(groups, catalog != null, searching, query, footprint, open, list,

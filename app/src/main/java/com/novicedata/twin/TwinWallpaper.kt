@@ -153,8 +153,8 @@ internal fun bakeTwinWallpaperCopy(context: Context, key: WallpaperCopyKey, aspe
     }
     if (!storeSystemWallpaperCopy(context, baked, key)) return null
     lastWallpaperReadStage = "twin ${baked.width}x${baked.height}"
-    SystemWallpaperCache.changed(baked, systemWallpaperCopyToken(systemWallpaperCopyFile(context, key)), key)
-    return baked
+    SystemWallpaperCache.changed(baked, systemWallpaperCopyToken(systemWallpaperCopyFile(context, key)), key, aspect)
+    return SystemWallpaperCache.bitmapFor(key)
 }
 
 /** Keeps the picture at [uri] whole as [key]'s own, beside its final name and moved over, so a bake never meets a half-kept original. */

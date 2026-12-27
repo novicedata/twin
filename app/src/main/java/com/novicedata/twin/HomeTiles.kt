@@ -446,8 +446,9 @@ internal fun FolderTile(folder: FolderEntry, apps: Map<String, AppEntry>, size: 
             val rimHighlight = rememberTwinRimHighlight()
             val railTint = DockGlassTint
             val tileGlassShape = RoundedCornerShape((size * TILE_ICON_TANGENT_FRACTION).dp)
+            val tileBlur = wallpaperBlurDp(TWIN_RAIL_BLUR_DP)
             val plate = if (backdrop != null && isRenderEffectSupported()) Modifier.drawBackdrop(backdrop, shape = { tileGlassShape },
-                effects = { twinGlassEffects(TWIN_RAIL_BLUR_DP, glassRecipe.bandDp, glassRecipe.strengthDp) },
+                effects = { twinGlassEffects(tileBlur, glassRecipe.bandDp, glassRecipe.strengthDp) },
                 highlight = { rimHighlight },
                 shadow = null,
                 onDrawSurface = { if (tint != null) drawRect(tint.copy(alpha = .78f))

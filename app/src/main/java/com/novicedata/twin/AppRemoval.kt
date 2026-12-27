@@ -239,13 +239,14 @@ internal fun Modifier.dialogGlass(origin: Offset, corner: Int, tint: Float, colo
     val cardBg = color.copy(alpha = if (solid) 1f else tint)
     val cardGround = if (!solid) PanelGlass.backdrop(LocalContext.current.asActivity(), PanelGlass.Kind.HOME) else null
     val rimHighlight = rememberTwinRimHighlight()
+    val blurDp = wallpaperBlurDp(vibrantBlurDp ?: 10f)
     val cardGlass = if (cardGround != null && isRenderEffectSupported()) {
         Modifier.drawBackdrop(cardGround, shape = { cardShape },
             effects = {
-                if (vibrantBlurDp == null) twinGlassBlurOnly(10f)
-                else {
+                if (vibrantBlurDp == null) twinGlassBlurOnly(blurDp)
+                else if (blurDp > 0f) {
                     vibrancy()
-                    blur(vibrantBlurDp.dp.toPx())
+                    blur(blurDp.dp.toPx())
                 }
             },
             highlight = { rimHighlight }, shadow = null,

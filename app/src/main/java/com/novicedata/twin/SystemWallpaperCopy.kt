@@ -162,7 +162,7 @@ internal fun wallpaperCopyKeyForAspect(aspect: Float): WallpaperCopyKey? {
 }
 
 /**
- * The copies as currently kept: one decoded bitmap per copy key, what each is a picture of, and a revision
+ * The copies as currently kept: a sharp and a small frosted bitmap per key, what each is a picture of, and a revision
  * everything drawing them keys on. Both screens' copies stay decoded, so folding or unfolding draws the
  * other screen's picture at once instead of fading through a decode (found on device, 2026-12-01). Never
  * recycled here: a canvas may still be drawing one when it is replaced, so letting go of the reference is
@@ -170,31 +170,32 @@ internal fun wallpaperCopyKeyForAspect(aspect: Float): WallpaperCopyKey? {
  * which has no recomposition to key on the revision.
  */
 internal object SystemWallpaperCache {
-    private val bitmaps = java.util.EnumMap<WallpaperCopyKey, Bitmap>(WallpaperCopyKey::class.java)
-    private val identities = java.util.EnumMap<WallpaperCopyKey, String>(WallpaperCopyKey::class.java)
+    private class Picture(val bitmap: Bitmap) {
+        val grid = lumaGrid(bitmap)
+        val tone = grid.average().toFloat()
+    }
+    private class Copies(val sharp: Bitmap, val frost: Picture, val token: String?)
+    private val copies = mutableStateMapOf<WallpaperCopyKey, Copies>()
+    var blurred by mutableStateOf(false)
+        private set
 
-    /**
-     * Each screen's copy measured once, when it lands: the mean luma of a 32 × 32 shrink of it, 0 to 1,
-     * in the weights the Duo's rim light was fitted in. The shared glass reads it (see
-     * [rememberTwinRimHighlight]) to set its rim's strength, so the light follows the ground it stands
-     * over instead of holding one brightness over every wallpaper. Measured here, where a new picture
-     * is a rare event — never per frame, and the full-resolution copy is never read back for it.
-     */
-    private val tones = mutableStateMapOf<WallpaperCopyKey, Float>()
+    fun selectBlur(enabled: Boolean) {
+        if (blurred == enabled) return
+        blurred = enabled
+        notifyChanged()
+    }
 
-    /**
-     * Each screen's copy as a grid of lumas, measured with its tone when it lands: the luma of each
-     * cell of the same 32 × 32 shrink the tone is read off, row by row, 0 to 1 in the same weights.
-     * The tone is the whole picture in one number; the grid is what a single element's own ground
-     * reads (see [wallpaperLumaBehind]), so a box standing on the dark ridge is not lit like one
-     * standing under the sky. Plain storage like the bitmaps': readers key on [revision].
-     */
-    private val grids = java.util.EnumMap<WallpaperCopyKey, FloatArray>(WallpaperCopyKey::class.java)
+    private fun selected(key: WallpaperCopyKey): Bitmap? =
+        copies[key]?.let { if (blurred) it.frost.bitmap else it.sharp }
+
+    fun originalFor(key: WallpaperCopyKey): Bitmap? = copies[key]?.sharp
+    fun frostFor(key: WallpaperCopyKey): Bitmap? = copies[key]?.frost?.bitmap
+
     val revision = mutableIntStateOf(0)
     private val listeners = java.util.concurrent.CopyOnWriteArraySet<() -> Unit>()
 
     /** The copy kept for [key], or null when that screen-and-posture's copy is not in hand. */
-    fun bitmapFor(key: WallpaperCopyKey): Bitmap? = bitmaps[key]?.takeUnless { it.isRecycled }
+    fun bitmapFor(key: WallpaperCopyKey): Bitmap? = selected(key)?.takeUnless { it.isRecycled }
 
     /** Any copy in hand, for the callers that only ask whether one is. */
     fun anyBitmap(): Bitmap? = WallpaperCopyKey.values().firstNotNullOfOrNull { bitmapFor(it) }
@@ -203,38 +204,16 @@ internal object SystemWallpaperCache {
     fun bitmapForAspect(aspect: Float): Bitmap? =
         wallpaperCopyKeyForAspect(aspect)?.let { bitmapFor(it) } ?: anyBitmap()
 
-    /** The measured tone of the copy for the screen and posture a window of this aspect sits in, if one is in hand. */
-    fun toneFor(aspect: Float): Float? =
-        wallpaperCopyKeyForAspect(aspect)?.let { tones[it] } ?: tones.values.firstOrNull()
+    // Rims and library highlights sample the frosted ground in either Home mode.
+    private fun glassPicture(aspect: Float): Picture? =
+        wallpaperCopyKeyForAspect(aspect)?.let { copies[it]?.frost } ?: copies.values.firstOrNull()?.frost
 
-    /** The mean luma of a picture, read off a 32 × 32 shrink of it — the downsample the rim fit calls for. */
-    private fun meanLuma(bitmap: Bitmap): Float {
-        val shrunk = Bitmap.createScaledBitmap(bitmap, 32, 32, true)
-        val pixels = IntArray(32 * 32)
-        shrunk.getPixels(pixels, 0, 32, 0, 0, 32, 32)
-        if (shrunk !== bitmap) shrunk.recycle()
-        var sum = 0.0
-        for (pixel in pixels) {
-            sum += .299 * ((pixel shr 16) and 0xFF) + .587 * ((pixel shr 8) and 0xFF) + .114 * (pixel and 0xFF)
-        }
-        return (sum / pixels.size / 255.0).toFloat()
-    }
+    fun toneFor(aspect: Float): Float? = glassPicture(aspect)?.tone
 
-    /**
-     * The copy kept for a window of this aspect with its luma grid, as one pair, so a reader never
-     * pairs one screen's picture with the other's measures. Null when either is not in hand.
-     */
-    fun copyAndGridFor(aspect: Float): Pair<Bitmap, FloatArray>? {
-        wallpaperCopyKeyForAspect(aspect)?.let { key ->
-            bitmapFor(key)?.let { bitmap -> grids[key]?.let { grid -> return bitmap to grid } }
-        }
-        for (key in WallpaperCopyKey.values()) {
-            bitmapFor(key)?.let { bitmap -> grids[key]?.let { grid -> return bitmap to grid } }
-        }
-        return null
-    }
+    fun copyAndGridFor(aspect: Float): Pair<Bitmap, FloatArray>? =
+        glassPicture(aspect)?.let { it.bitmap to it.grid }
 
-    /** A picture as a grid of lumas: each cell of a 32 × 32 shrink, row by row, 0 to 1 in [meanLuma]'s weights. */
+    /** A picture as a grid of lumas: each cell of a 32 × 32 shrink, row by row, 0 to 1 with perceptual RGB weights. */
     private fun lumaGrid(bitmap: Bitmap): FloatArray {
         val shrunk = Bitmap.createScaledBitmap(bitmap, LUMA_GRID_CELLS, LUMA_GRID_CELLS, true)
         val pixels = IntArray(LUMA_GRID_CELLS * LUMA_GRID_CELLS)
@@ -247,25 +226,21 @@ internal object SystemWallpaperCache {
     }
 
     /** The token [key]'s in-memory copy was decoded or read from, for the loader's freshness check. */
-    fun identityFor(key: WallpaperCopyKey): String? = identities[key]
+    fun identityFor(key: WallpaperCopyKey): String? = copies[key]?.token
 
     fun listen(listener: () -> Unit) { listeners += listener }
     fun forget(listener: () -> Unit) { listeners -= listener }
 
-    fun changed(bitmap: Bitmap?, identity: String? = null, key: WallpaperCopyKey? = null) {
+    fun changed(bitmap: Bitmap?, identity: String? = null, key: WallpaperCopyKey? = null, aspect: Float = 0f) {
         if (key != null && bitmap != null) {
-            bitmaps[key] = bitmap
-            if (identity != null) identities[key] = identity else identities.remove(key)
-            tones[key] = meanLuma(bitmap)
-            grids[key] = lumaGrid(bitmap)
-        } else if (bitmap == null) {
-            // A clear (memory pressure) drops every screen's decoded copy, as the single shared copy
-            // was dropped before the split.
-            bitmaps.clear()
-            identities.clear()
-            tones.clear()
-            grids.clear()
-        }
+            // Publish both variants and the glass luma together. Nothing reads a previously blurred
+            // picture as the input to a refresh, even if the preference changes during the bake.
+            copies[key] = Copies(bitmap, Picture(WallpaperFrost.bake(bitmap, aspect)), identity)
+        } else if (bitmap == null) copies.clear()
+        notifyChanged()
+    }
+
+    private fun notifyChanged() {
         revision.intValue++
         listeners.forEach { it() }
     }
@@ -300,8 +275,8 @@ internal object SystemWallpaperCopyStatus {
             state = WallpaperCopyState.NO_ACCESS
             return
         }
-        val bitmap = (if (key != null) SystemWallpaperCache.bitmapFor(key) else SystemWallpaperCache.anyBitmap())
-            ?: loadSystemWallpaperCopy(context, key)
+        if (key != null && SystemWallpaperCache.originalFor(key) == null) loadSystemWallpaperCopy(context, key)
+        val bitmap = if (key != null) SystemWallpaperCache.originalFor(key) else SystemWallpaperCache.anyBitmap()
         if (bitmap != null && !bitmap.isRecycled) {
             state = WallpaperCopyState.ACTIVE
             width = bitmap.width
@@ -363,25 +338,29 @@ private fun systemWallpaperCopySource(context: Context, key: WallpaperCopyKey): 
 
 /**
  * The copy, without asking Android for anything: the one in memory when it is the file's, otherwise the file
- * decoded. A decode that finishes after the file was replaced underneath it is handed back to its caller but not
- * installed as the shared copy. Null when no copy has been kept yet.
+ * decoded. Serialize with refresh so a late disk decode cannot replace a newer pair of copies.
  */
-internal fun loadSystemWallpaperCopy(context: Context, key: WallpaperCopyKey? = null): Bitmap? {
+internal fun loadSystemWallpaperCopy(context: Context, key: WallpaperCopyKey? = null): Bitmap? = synchronized(copyWriteLock) {
     // No key named: whichever copy is in memory is the answer, as before the split.
-    val wanted = key ?: return SystemWallpaperCache.anyBitmap()
+    val wanted = key ?: return@synchronized SystemWallpaperCache.anyBitmap()
     val source = systemWallpaperCopySource(context, wanted)
     val token = source?.let { systemWallpaperCopyToken(it) }
     SystemWallpaperCache.bitmapFor(wanted)?.let {
-        if (token == null || SystemWallpaperCache.identityFor(wanted) == token) return it
+        if (token == null || SystemWallpaperCache.identityFor(wanted) == token) return@synchronized it
     }
-    if (source == null || token == null) return null
-    val startingRevision = SystemWallpaperCache.revision.intValue
+    if (source == null || token == null) return@synchronized null
     val decoded = runCatching { BitmapFactory.decodeFile(source.absolutePath) }.getOrNull()
-        ?: return null
-    if (SystemWallpaperCache.revision.intValue == startingRevision &&
-        systemWallpaperCopyToken(source) == token
-    ) SystemWallpaperCache.changed(decoded, token, wanted)
-    return decoded
+        ?: return@synchronized null
+    if (systemWallpaperCopyToken(source) == token) {
+        SystemWallpaperCache.changed(decoded, token, wanted, wallpaperWindowAspect(context, wanted))
+    }
+    SystemWallpaperCache.bitmapFor(wanted)
+}
+
+private fun wallpaperWindowAspect(context: Context, key: WallpaperCopyKey): Float {
+    val config = context.resources.configuration
+    return if (key == wallpaperCopyKeyFor(config) && config.screenHeightDp > 0)
+        config.screenWidthDp.toFloat() / config.screenHeightDp else 0f
 }
 
 private val copyWriteLock = Any()
@@ -413,11 +392,11 @@ internal fun refreshSystemWallpaperCopy(context: Context, key: WallpaperCopyKey)
     // posture, and the framed read already frames it truly.
     val bitmap = loadPhoneWallpaper(context, originalFile = key != WallpaperCopyKey.COVER)?.asAndroidBitmap()
         ?: return@synchronized SystemWallpaperCache.bitmapFor(key).also { SystemWallpaperCopyStatus.update(context, key) }
-    if (bitmap !== SystemWallpaperCache.bitmapFor(key)) {
+    if (bitmap !== SystemWallpaperCache.originalFor(key)) {
         storeSystemWallpaperCopy(context, bitmap, key)
-        SystemWallpaperCache.changed(bitmap, systemWallpaperCopyToken(systemWallpaperCopyFile(context, key)), key)
+        SystemWallpaperCache.changed(bitmap, systemWallpaperCopyToken(systemWallpaperCopyFile(context, key)), key, wallpaperWindowAspect(context, key))
     }
-    bitmap.also { SystemWallpaperCopyStatus.update(context, key) }
+    SystemWallpaperCache.bitmapFor(key).also { SystemWallpaperCopyStatus.update(context, key) }
 }
 
 /** Writes the copy beside its final name and moves it over, so a reader never meets a half-written file. */

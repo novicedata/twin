@@ -36,21 +36,16 @@ class FolderBackdropTest {
         assertEquals(0f, FolderBlur.homeAlpha(owner, false), 0f)
     }
 
-    @Test fun dimIsALightVeilOverTheBlurredField() {
-        // Struck by hand against the Duo (27.b.8.7.74): a tenth over the blur, where a .55 dim
-        // used to stand — lighter now than the generic overlay scrim it once out-dimmed.
-        assertEquals(.10f, FolderBackdrop.scrimAlpha(solid = false), 0f)
+    @Test fun fallbackDimMatchesTheBrightnessBakedIntoTheCopy() {
+        assertEquals(.8f, 1f - FolderBackdrop.scrimAlpha(solid = false), .001f)
+        assertEquals(.2f, FolderBackdrop.scrim(solid = false).alpha, 1f / 255f)
         assertTrue(FolderBackdrop.scrimAlpha(solid = false) < TwinGlass.scrim.alpha)
     }
 
-    @Test fun homeFolderLetsMoreContrastThroughThePanelAndDimsOnlyItsOwnBackground() {
+    @Test fun panelTintAndLiveForegroundFallbackRemainAvailableWithoutACopy() {
         val recipe = GlassRecipe(GlassLab.BAKED_BLUR_DP, GlassLab.BAKED_BAND_DP, GlassLab.BAKED_STRENGTH_DP, null)
         assertEquals(.40f, recipe.folderPanelTintAlpha, 0f)
-        assertEquals(.16f, FolderBackdrop.scrim(solid = false, homeFolder = true).alpha, 1f / 255f)
-        assertEquals(.10f, FolderBackdrop.scrimAlpha(solid = false, homeFolder = false), 0f)
-        assertEquals(FolderBackdrop.scrim(solid = true), FolderBackdrop.scrim(solid = true, homeFolder = true))
-        assertEquals(17f, FOLDER_PANEL_BLUR_DP, 0f)
-        assertEquals(17f, FolderBackdrop.homeFieldBlurPx(32f), .001f)
+        assertEquals(FOLDER_PANEL_BLUR_DP, FolderBackdrop.homeFieldBlurPx(32f), .001f)
     }
 
     @Test fun withoutBlurTheDimIsStronger() {
@@ -198,9 +193,6 @@ class FolderBackdropTest {
     @Test fun scrimIsBlack() {
         val c = FolderBackdrop.scrim(solid = false)
         assertEquals(0f, c.red, 0f); assertEquals(0f, c.green, 0f); assertEquals(0f, c.blue, 0f)
-        // A packed colour reads its alpha back in whole 255ths, so the struck tenth stands a
-        // half-step off on read-back (26/255, some .002 out) — the old .55 fell inside 1e-3 by
-        // luck (140/255), the tenth does not, so the read-back is allowed its one step.
         assertEquals(FolderBackdrop.SCRIM, c.alpha, 1f / 255f)
     }
 

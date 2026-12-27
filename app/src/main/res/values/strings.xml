@@ -1645,6 +1645,8 @@
     <string name="wallpaper_copy_status_no_access">Not in use. All files access is needed: tap the row to open Settings.</string>
     <string name="wallpaper_copy_status_live">Not in use. A live wallpaper has no picture to copy.</string>
     <string name="wallpaper_copy_status_failed">Not in use. The wallpaper could not be read.</string>
+    <string name="blur_wallpaper_copy">Blur Home wallpaper</string>
+    <string name="blur_wallpaper_copy_note">Use a softly blurred, slightly darker copy on all screens. Turn this off to show the original. Folders, widgets, App Library and search use the same blur once.</string>
     <string name="twin_wallpaper_note">A picture chosen here is Twin\'s own for that screen: it is cropped to fill the screen and kept as the screen\'s copy, so Home and its glass draw it whatever the system wallpaper is. The system\'s own screens keep the system wallpaper.</string>
     <string name="twin_wallpaper_cover">Cover screen</string>
     <string name="twin_wallpaper_portrait">Inner screen (upright)</string>
@@ -2653,8 +2655,6 @@
     <string name="glass_folder_panel_tint">Folder panel tint</string>
     <string name="glass_folder_speed">Folder opening speed</string>
     <string name="glass_today_flow_speed">Widget page flow speed</string>
-    <string name="glass_today_frost_divisor">Library frost divisor</string>
-    <string name="glass_today_frost_brightness">Library frost brightness</string>
     <string name="glass_folder_lens_interval">Folder glass strike interval</string>
     <string name="glass_folder_lens_interval_value">every %1$d frames</string>
     <string name="glass_lab_duo_home">Duo — Home</string>

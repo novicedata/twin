@@ -10,7 +10,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -50,12 +49,12 @@ internal fun DuneWallpaper(modifier: Modifier = Modifier) {
     val revision = SystemWallpaperCache.revision.intValue
     // Each of the fold's screens draws its own copy of the wallpaper, the inner screen one per posture (see WallpaperCopyKey).
     val key = wallpaperCopyKeyFor(LocalConfiguration.current)
-    val initial = remember(revision, key) {
-        SystemWallpaperCache.bitmapFor(key)
+    // Read the chosen variant synchronously so a switch or fold cannot leave a
+    // frame of the previous bitmap underneath a new set of glass surfaces.
+    val photo = SystemWallpaperCache.bitmapFor(key)
+    LaunchedEffect(context, revision, key) {
+        withContext(Dispatchers.IO) { loadSystemWallpaperCopy(context, key) }
     }
-    val photo = produceState(initialValue = initial, key1 = context, key2 = revision, key3 = key) {
-        value = withContext(Dispatchers.IO) { loadSystemWallpaperCopy(context, key) }
-    }.value
     // A new picture arriving after this one was first drawn fades in over the old one (iOS does the same when the wallpaper is set).
     // The first picture of a cold start, found while the screen is already up, just appears: nothing was there to fade from.
     // A fold is neither of those: it hands over to the other screen's standing picture, which must simply be
@@ -129,7 +128,8 @@ internal class BackgroundLayers<T : Any> {
 internal val FLAT_BACKGROUND_DARK = Color(0xFF0B0B0C)
 internal val FLAT_BACKGROUND_LIGHT = Color(0xFFE9E9EC)
 
-internal fun DrawScope.drawLauncherBackground(photo: ImageBitmap?, dark: Boolean = false, alpha: Float = 1f, horizontalFraction: Float = .5f) {
+internal fun DrawScope.drawLauncherBackground(photo: ImageBitmap?, dark: Boolean = false, alpha: Float = 1f, horizontalFraction: Float = .5f,
+    colorFilter: androidx.compose.ui.graphics.ColorFilter? = null) {
     if (photo == null || photo.width <= 0 || photo.height <= 0) {
         // No picture. A flat surface rather than a scene: DES-2a says Twin does not draw backgrounds, and
         // this is the absence of one. It still has to be opaque, because a see-through window with nothing
@@ -158,6 +158,7 @@ internal fun DrawScope.drawLauncherBackground(photo: ImageBitmap?, dark: Boolean
         srcSize = IntSize(sourceWidth, sourceHeight),
         dstSize = IntSize(destinationWidth, destinationHeight),
         alpha = alpha,
+        colorFilter = colorFilter,
     )
 }
 

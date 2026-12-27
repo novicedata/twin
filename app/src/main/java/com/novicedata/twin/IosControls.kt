@@ -135,13 +135,19 @@ internal fun IosSearchField(query: String, onQuery: (String) -> Unit, placeholde
     // The palette glass, as every non-rail surface takes; read here, the draw lambda cannot.
     val glassTint = Glass
     val rimHighlight = rememberTwinRimHighlight()
+    val frost = LocalWallpaperField.current
     val centered = backdrop != null && query.isEmpty()
     val fieldShape = if (backdrop != null) RoundedCornerShape(percent = 50) else RoundedCornerShape(TwinRadius.ROW.dp)
     Box(modifier) {
     Row(Modifier.fillMaxWidth()
-        .then(if (backdrop != null && isRenderEffectSupported()) Modifier.drawBackdrop(backdrop, shape = { fieldShape },
-            effects = { backdropBlurRadius?.let { fieldBlur -> val radius = fieldBlur(); if (radius > .5f) blur(radius) }
-                twinGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
+        .then(if (backdrop != null && isRenderEffectSupported()) Modifier.drawBackdrop(frost?.layer ?: backdrop, shape = { fieldShape },
+            effects = {
+                if (frost != null) twinGlassLens(glassRecipe.bandDp, glassRecipe.strengthDp)
+                else {
+                    backdropBlurRadius?.let { fieldBlur -> val radius = fieldBlur(); if (radius > .5f) blur(radius) }
+                    twinGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp)
+                }
+            },
             highlight = { rimHighlight },
             shadow = null,
             onDrawSurface = { drawRect(glassTint.copy(alpha = glassRecipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA), blendMode = BlendMode.Luminosity) })

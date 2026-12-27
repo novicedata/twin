@@ -127,10 +127,11 @@ internal fun BoxScope.DockSection(
         derivedStateOf { !geometry.horizontalDock && libraryBlurStep(nativePager.libraryTravel()) >= 0 }
     }
     val iconsOnly = defocused && isRenderEffectSupported() && !SafeMode.active
+    val dockBlur = wallpaperBlurDp(if (geometry.horizontalDock) glassRecipe.blurDp else TWIN_RAIL_BLUR_DP)
     val dockSurface = if (iconsOnly) Modifier.libraryDefocus(nativePager, padEdges = true)
     else Modifier
         .then(if (isRenderEffectSupported()) Modifier.drawBackdrop(homeBackdrop, shape = { RoundedCornerShape(dockCorner) },
-            effects = { twinGlassEffects(if (geometry.horizontalDock) glassRecipe.blurDp else TWIN_RAIL_BLUR_DP, glassRecipe.bandDp, glassRecipe.strengthDp) },
+            effects = { twinGlassEffects(dockBlur, glassRecipe.bandDp, glassRecipe.strengthDp) },
             highlight = { rimHighlight },
             shadow = null,
             // The flat frost stays as the surface colour, at the user's own strength, blended by

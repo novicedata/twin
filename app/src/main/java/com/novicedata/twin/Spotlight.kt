@@ -108,14 +108,6 @@ private val SPOTLIGHT_TIGHT_ABOVE_KEYBOARD = 320.dp
 private val SPOTLIGHT_INLINE_HIT_ABOVE_KEYBOARD = 170.dp
 
 /**
- * The results panel's own blur (27.b.8.9.5), where every other Spotlight surface keeps the
- * recipe's: the panel alone takes a Duo-depth frost, struck panel-only at the owner's word.
- * A radius this size costs less than it reads — the platform's blur lowers its own resolution
- * as the radius grows, so the deep frost is a downsampled one in all but name.
- */
-private const val SPOTLIGHT_PANEL_BLUR_DP = 20f
-
-/**
  * Below this the field plus one row of suggestion icons no longer fits above the keyboard (the 48 dp field, the gaps around it
  * and a 48 dp row), so the empty Spotlight shows the field alone rather than a card the keyboard cuts in half.
  */
@@ -362,6 +354,7 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
     val glassRecipe = rememberGlassRecipe()
     val rimHighlight = rememberTwinRimHighlight()
     val glassGround = if (solidGlass) null else PanelGlass.backdrop(context.asActivity(), PanelGlass.Kind.HOME)
+    val fieldBlur = wallpaperBlurDp(FOLDER_PANEL_BLUR_DP)
     val glassOk = glassGround != null && isRenderEffectSupported()
     // The capsule's head room. On the cover screen alone the capsule's struck 24 put its top under
     // the camera's punch hole and the hole ate it (the owner's device, 27.b.8.9.1), so there the
@@ -402,7 +395,7 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
             // middle, over the fall's dark half. Where the glass cannot stand, the flat black
             // and its hairline stand as they did.
             val pillSurface = if (glassOk) Modifier.drawBackdrop(glassGround!!, shape = { pillShape },
-                    effects = { twinGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
+                    effects = { twinGlassEffects(fieldBlur, glassRecipe.bandDp, glassRecipe.strengthDp) },
                     highlight = { rimHighlight }, shadow = null,
                     onDrawSurface = { drawRect(spotlightPillTint()) })
                 .twinGlassTrim(pillShape)
@@ -481,14 +474,10 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
                 // it stretched the first build's panel to the keyboard whatever the content — the
                 // tall empty sheet the empty search stood on, with Home's grid showing through it.
                 val panelMaxHeight = (aboveKeyboard - pillTop - pillHeight - panelGap - 12.dp).coerceAtLeast(0.dp)
-                // The panel's glass (27.b.8.9.2): the capsule's own road — the shared chain over
-                // the ground, with one even murky grey laid flat over it (see spotlightPanelTint;
-                // the fall it wore at first is gone since 27.b.8.9.4) — in place of the folder
-                // frost and sheen that stood in for it. The flat fill stands, sheen and all,
-                // where the glass cannot. The chain's blur is the panel's own since 27.b.8.9.5
-                // (SPOTLIGHT_PANEL_BLUR_DP); its band and strength stay the recipe's.
+                // The grey results panel uses the same recorded image as the pill.
+                // With a copy available fieldBlur is zero, leaving the lens and tint.
                 val panelSurface = if (glassOk) Modifier.drawBackdrop(glassGround!!, shape = { panelShape },
-                        effects = { twinGlassEffects(SPOTLIGHT_PANEL_BLUR_DP, glassRecipe.bandDp, glassRecipe.strengthDp) },
+                        effects = { twinGlassEffects(fieldBlur, glassRecipe.bandDp, glassRecipe.strengthDp) },
                         highlight = { rimHighlight }, shadow = null,
                         onDrawSurface = { drawRect(spotlightPanelTint()) })
                     .twinGlassTrim(panelShape)
@@ -604,20 +593,7 @@ private fun spotlightPillTint(): Brush = Brush.verticalGradient(
     colorStops = arrayOf(0f to Color.Black.copy(alpha = .96f), .55f to Color.Black.copy(alpha = .88f),
         1f to Color.Black.copy(alpha = .32f)))
 
-/**
- * The results panel's tint over its glass: one even murky grey, no fall at all (27.b.8.9.4). The
- * gradient of 27.b.8.9.2, deepened at 27.b.8.9.3, read wrong against the Duo, whose panel the
- * owner reads as a flat clouded grey from head to foot — so the fall goes and a single tone
- * stands in its place: [TwinColors.SpotlightPanel] over the glass, deeper than the old
- * fall's average, so Home stands through it less than it did. The tint itself never moved
- * since; the blur under it took the panel's own depth at 27.b.8.9.5 (SPOTLIGHT_PANEL_BLUR_DP).
- * At 27.b.8.9.6 the tone lightens to .48: with the blur now carrying the panel's murk, the .74
- * tone over it sealed the panel into a flat card and Home stood through it not at all, where
- * the Duo's panel keeps its ground a smudge behind the grey — so the grey now only clothes
- * the frost and the blurring does the hiding. At 27.b.8.9.7 the tone lightens again to .35 on
- * the owner's word: the panel may stand more transparent yet, the ground showing through the
- * frost a touch plainer while the grey still clothes it.
- */
+/** Keep the grey tint over the same finished wallpaper as the folder panel. */
 private fun spotlightPanelTint(): Brush = SolidColor(TwinColors.SpotlightPanel.copy(alpha = .35f))
 
 /**

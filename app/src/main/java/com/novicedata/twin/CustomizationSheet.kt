@@ -398,6 +398,9 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                             SettingsSwitch(stringResource(R.string.wallpaper_copy), copyState == WallpaperCopyState.ACTIVE, {}, "wallpaper-copy-status", enabled = false)
                         }
                         CardNote(copyNote)
+                        SettingsSwitch(stringResource(R.string.blur_wallpaper_copy), SystemWallpaperCache.blurred,
+                            { WallpaperFrost.select(wallpaperContext, it) }, "blur-wallpaper-copy")
+                        CardNote(stringResource(R.string.blur_wallpaper_copy_note))
                         // A picture of Twin's own, per screen (TwinWallpaper.kt): chosen here, kept whole in
                         // Twin's files, and baked into that screen's copy cropped to fill it, so the copy —
                         // and every backdrop sampled from it — stands on the chosen picture until it is stood
@@ -689,7 +692,7 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                         GlassLab.load(androidx.compose.ui.platform.LocalContext.current)
                         SettingsSwitch(stringResource(R.string.glass_lab_apply), GlassLab.enabled, { GlassLab.applyEnabled(it) }, "glass-lab-switch")
                         if (GlassLab.enabled) {
-                            CustomizationSlider(stringResource(R.string.glass_blur), "%.1f dp".format(GlassLab.blurDp), GlassLab.blurDp, 0f..8f, GlassLab.BAKED_BLUR_DP, peek = true) { GlassLab.setBlur(it) }
+                            if (LocalWallpaperField.current == null) CustomizationSlider(stringResource(R.string.glass_blur), "%.1f dp".format(GlassLab.blurDp), GlassLab.blurDp, 0f..8f, GlassLab.BAKED_BLUR_DP, peek = true) { GlassLab.setBlur(it) }
                             CustomizationSlider(stringResource(R.string.glass_band), "%.1f dp".format(GlassLab.bandDp), GlassLab.bandDp, 2f..32f, GlassLab.BAKED_BAND_DP, peek = true) { GlassLab.setBand(it) }
                             CustomizationSlider(stringResource(R.string.glass_strength), stringResource(R.string.dp_value, GlassLab.strengthDp.roundToInt()), GlassLab.strengthDp, 0f..120f, GlassLab.BAKED_STRENGTH_DP, peek = true) { GlassLab.setStrength(it) }
                             CustomizationSlider(stringResource(R.string.glass_tint), "${(GlassLab.tintAlpha * 100).toInt()}%", GlassLab.tintAlpha, 0f..0.6f, GlassLab.BAKED_TINT_ALPHA, peek = true) { GlassLab.setTint(it) }
@@ -712,19 +715,6 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                             // re-sizing widgets on the page itself, as the folder's words
                             // above are settled on Home.
                             CustomizationSlider(stringResource(R.string.glass_today_flow_speed), "×%.1f".format(GlassLab.todayFlowSpeed), GlassLab.todayFlowSpeed, 0.5f..2f, GlassLab.BAKED_TODAY_FLOW_SPEED, peek = true) { GlassLab.applyTodayFlowSpeed(it) }
-                            // The widget page frost's low-res divisor (27.b.8.11.73): the
-                            // window laid out at 1/N and scaled back up, settled by
-                            // opening the Library on the device — a whole number, so
-                            // the slider's fractions are rounded off on the way in.
-                            // The span's foot drops to 4 in 27.b.8.11.74: the owner
-                            // still saw blocks at 8 on device.
-                            CustomizationSlider(stringResource(R.string.glass_today_frost_divisor), "×${GlassLab.todayFrostDivisor.roundToInt()}", GlassLab.todayFrostDivisor, 4f..64f, GlassLab.BAKED_TODAY_FROST_DIVISOR, peek = true) { GlassLab.applyTodayFrostDivisor(it.roundToInt()) }
-                            // The widget page frost's brightness (27.b.8.11.74): a flat
-                            // white veil over the low-res frost, settled by opening
-                            // the Library on the device — the folder panel's tint
-                            // read through white, so the frost stands as bright
-                            // as the panel's ground.
-                            CustomizationSlider(stringResource(R.string.glass_today_frost_brightness), "${(GlassLab.todayFrostBrightness * 100).toInt()}%", GlassLab.todayFrostBrightness, 0f..0.5f, GlassLab.BAKED_TODAY_FROST_BRIGHTNESS, peek = true) { GlassLab.applyTodayFrostBrightness(it) }
                             // The folder panel glass's strike interval (27.b.8.10.20): how
                             // many frames pass between the lens's strikes while a spring
                             // rolls the travel — a whole number of frames, settled by
@@ -1433,8 +1423,6 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.glass_folder_panel_tint to CustomizationPage.STATUS,
     R.string.glass_folder_speed to CustomizationPage.STATUS,
     R.string.glass_today_flow_speed to CustomizationPage.STATUS,
-    R.string.glass_today_frost_divisor to CustomizationPage.STATUS,
-    R.string.glass_today_frost_brightness to CustomizationPage.STATUS,
     R.string.glass_folder_lens_interval to CustomizationPage.STATUS,
     R.string.glass_fan to CustomizationPage.STATUS,
     R.string.glass_glow_strength to CustomizationPage.STATUS,
@@ -1462,6 +1450,7 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.stay_awake_on_the_cover_screen to CustomizationPage.FOLD,
     R.string.text_color to CustomizationPage.WALLPAPER,
     R.string.wallpaper_copy to CustomizationPage.WALLPAPER,
+    R.string.blur_wallpaper_copy to CustomizationPage.WALLPAPER,
     R.string.twin_wallpaper_pick_cover to CustomizationPage.WALLPAPER,
     R.string.twin_wallpaper_pick_portrait to CustomizationPage.WALLPAPER,
     R.string.twin_wallpaper_pick_landscape to CustomizationPage.WALLPAPER,

@@ -9,6 +9,11 @@ from 27.b.1.4.3 this fork numbered its builds IOS.b.MAJOR.MINOR.BUILD. This file
 release sorts correctly and installs over the one before it.
 Twin shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [1.0.11] - Unreleased
+
+### Added
+- **Wallpaper blur · 배경화면 흐림 · 壁纸模糊** Choose the original or blurred Home wallpaper in Wallpaper Copy. Folders, widgets, App Library and search share one blur. 배경화면 복제본에서 홈 배경을 원본 또는 흐림으로 선택하세요. 폴더, 위젯, 앱 보관함, 검색에 같은 흐림 효과를 한 번만 적용합니다. 在壁纸副本中选择原图或模糊的主屏幕壁纸。文件夹、小组件、App 资源库和搜索共用同一模糊效果，不会重复模糊。 <!-- beta 0 -->
+
 ## [1.0.10] - Unreleased
 
 ### Added

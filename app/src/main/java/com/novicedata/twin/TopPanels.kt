@@ -144,7 +144,7 @@ internal fun TopPanels(panel: ShadePanel?, progress: () -> Float, status: Device
 
     // Scrim: tap or swipe up anywhere to close.
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = progress() * PanelPull.fade(pull.offset, size.height) }
-        .then(if (LocalShadeBackdropImage.current != null || LocalShadeBackdropPending.current || (LocalShadeOverApps.current && !LocalShadeBackdropBlur.current)) Modifier else Modifier.background(TwinGlass.scrim))
+        .then(if ((LocalWallpaperField.current != null && !LocalSolidGlass.current) || LocalShadeBackdropImage.current != null || LocalShadeBackdropPending.current || (LocalShadeOverApps.current && !LocalShadeBackdropBlur.current)) Modifier else Modifier.background(TwinGlass.scrim))
         .then(if (open) Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = { closeBy(PanelClose.TAP_OUTSIDE) })
             .then(pullGesture) else Modifier)
         .testTag("top-panel-scrim")) {

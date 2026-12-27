@@ -157,7 +157,7 @@ internal fun ModalBottomSheet(
             onDismissRequest = onDismissRequest, modifier = modifier, sheetState = sheetState,
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             containerColor = TwinColors.SecondaryBackground.copy(alpha = .97f), contentColor = Color.White,
-            scrimColor = Color.Black.copy(alpha = if (keepHomeSharp) .08f else .35f),
+            scrimColor = Color.Black.copy(alpha = if (keepHomeSharp) .08f else if (LocalWallpaperField.current != null && !LocalSolidGlass.current) 0f else .35f),
             dragHandle = { Box(Modifier.padding(top = TwinSpace.COMPACT.dp, bottom = TwinSpace.SNUG.dp).size(width = 36.dp, height = 5.dp)
                 .background(Color.White.copy(alpha = .3f), RoundedCornerShape(3.dp))) },
             properties = properties, content = {
@@ -302,7 +302,7 @@ private fun FormSheet(onDismissRequest: () -> Unit, dismissOnBack: Boolean, widt
         androidx.compose.runtime.CompositionLocalProvider(LocalOverlayExit provides exit) {
         MaterialTheme(colorScheme = TwinSheetColors, typography = MaterialTheme.typography) {
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = appear.value * fade.value * OverlayExits.alpha(exit.progress.value, fades = true, reduce = exit.reduce) }
-                .background(Color.Black.copy(alpha = if (lightScrim) .08f else .35f))
+                .background(Color.Black.copy(alpha = if (lightScrim) .08f else if (LocalWallpaperField.current != null && !LocalSolidGlass.current) 0f else .35f))
                 .then(dismissScrim(dismiss)))
             FoldAvoidingBox(Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(TwinSpace.XXL.dp)) {
                 androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
@@ -407,11 +407,12 @@ internal fun AlertDialog(onDismissRequest: () -> Unit, confirmButton: @Composabl
 internal fun TwinDialogWindow(dim: Float, blurRadiusDp: Int = 0) {
     val view = androidx.compose.ui.platform.LocalView.current
     val density = androidx.compose.ui.platform.LocalDensity.current
-    androidx.compose.runtime.LaunchedEffect(view) {
+    val blurWindow = blurRadiusDp > 0 && LocalWallpaperField.current == null
+    androidx.compose.runtime.LaunchedEffect(view, blurWindow, blurRadiusDp, dim) {
         (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let { w ->
             w.setDimAmount(dim)
             w.setWindowAnimations(0)
-            if (blurRadiusDp > 0) {
+            if (blurWindow) {
                 w.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
                 w.attributes = w.attributes.apply { blurBehindRadius = with(density) { blurRadiusDp.dp.roundToPx() } }
             } else {

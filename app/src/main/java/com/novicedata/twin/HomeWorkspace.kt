@@ -668,8 +668,9 @@ internal fun CircleControl(icon: ImageVector, label: String, tag: String, visual
     val tint = Glass.copy(alpha = if (frosted && solid) .68f else .22f)
     val surface = if (ground != null && isRenderEffectSupported()) {
         val recipe = rememberGlassRecipe()
+        val blur = wallpaperBlurDp(recipe.blurDp)
         Modifier.drawBackdrop(ground, shape = { CircleShape },
-            effects = { twinGlassEffects(recipe.blurDp, recipe.bandDp, recipe.strengthDp) },
+            effects = { twinGlassEffects(blur, recipe.bandDp, recipe.strengthDp) },
             highlight = null, shadow = null, onDrawSurface = { drawRect(tint) })
     } else Modifier.background(tint, CircleShape)
     IconButton(onClick = action, modifier = Modifier.size(visualSize.coerceAtLeast(48.dp)).testTag(tag)) {

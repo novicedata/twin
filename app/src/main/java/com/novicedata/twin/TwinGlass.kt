@@ -68,9 +68,8 @@ internal object TwinGlass {
  * stronger dim and a solid card.
  */
 internal object FolderBackdrop {
-    /** Dim behind an open folder: a light veil over the blurred field. */
-    const val SCRIM = .10f
-    private const val HOME_SCRIM = .16f
+    /** Used only when there is no cached field. Its pixels already include the dim. */
+    const val SCRIM = 1f - WallpaperFrost.BRIGHTNESS
     /** Dim when there is no blur to help: Reduce Transparency, or the system has window blur off. */
     const val SCRIM_SOLID = .78f
     /** Opacity of the folder card's white frost: .27 of white over the field, the Duo's struck measure. */
@@ -169,11 +168,8 @@ internal object FolderBackdrop {
     /** The folder's field is fully in once the folder has opened this far, so it leads the card instead of arriving after it. */
     const val BLUR_FULL_AT = .6f
 
-    fun scrimAlpha(solid: Boolean, homeFolder: Boolean = false): Float = when {
-        solid -> SCRIM_SOLID
-        homeFolder -> HOME_SCRIM
-        else -> SCRIM
-    }
+    fun scrimAlpha(solid: Boolean): Float = if (solid) SCRIM_SOLID else SCRIM
+
     /** The radius the folder's field blurs at, in pixels, out of the shared overlay radius it is given. */
     fun fieldBlurPx(sharedPx: Float): Float = sharedPx * FIELD_BLUR_FRACTION
     /**
@@ -200,8 +196,7 @@ internal object FolderBackdrop {
         return t * (1f + t * (1f - t))
     }
     fun cardAlpha(solid: Boolean): Float = if (solid) 1f else CARD
-    fun scrim(solid: Boolean, homeFolder: Boolean = false): Color =
-        Color.Black.copy(alpha = scrimAlpha(solid, homeFolder))
+    fun scrim(solid: Boolean): Color = Color.Black.copy(alpha = scrimAlpha(solid))
     /** Home's folder card: the white frost over the field, or the solid card colour when there is no blur to frost. */
     fun card(solid: Boolean): Color =
         if (solid) TwinColors.SurfaceCard.copy(alpha = cardAlpha(solid)) else Color.White.copy(alpha = CARD)
@@ -351,18 +346,7 @@ internal class FolderFieldBlur {
  */
 internal const val PANEL_GLASS_REFRACTION_BOOST = 1.5f
 
-/**
- * The folder panel's own glass blur, in dp (27.b.8.10.3, the owner's word: the folder's
- * backgrounds at the search's own low resolution). Until this build the panel's chain took
- * the field's share of the shared radius with the recipe's blur over it, so its frost stood
- * or fell with the panel blur setting and the recipe both. The panel's blur is its own now,
- * struck at the search panel's own depth — the measure Spotlight's panel took as its own
- * constant in 27.b.8.9.5 — and read at the panel's calls alone: the panel itself and the
- * lab's panel bench. The recipe, the band, the strength and every other surface keep theirs.
- * The depth eases a touch in 27.b.8.10.7, at the owner's device read of the standing folder:
- * 17 in place of the search's 20, the field behind the panel thinning by the same share
- * (see [FolderBackdrop.HOME_FIELD_SHARE]).
- */
+/** Fallback for the foreground behind a glass panel when Twin has no wallpaper copy. */
 internal const val FOLDER_PANEL_BLUR_DP = 17f
 
 /**
@@ -413,8 +397,11 @@ internal object PanelGlass {
     }
     fun clearBackdrop(owner: Any) { backdrops.remove(owner) }
     /** The ground a panel of [kind] over [owner] samples, when the screen that strikes it stands. */
-    fun backdrop(owner: Any?, kind: Kind): Backdrop? =
-        owner?.let { backdrops[it] }?.takeIf { it.first == kind }?.second
+    @androidx.compose.runtime.Composable
+    fun backdrop(owner: Any?, kind: Kind): Backdrop? {
+        if (kind == Kind.HOME) LocalWallpaperField.current?.let { return it.layer }
+        return owner?.let { backdrops[it] }?.takeIf { it.first == kind }?.second
+    }
 }
 
 /** Open while any launcher sheet is up, so Home blurs behind it like the other overlays. */

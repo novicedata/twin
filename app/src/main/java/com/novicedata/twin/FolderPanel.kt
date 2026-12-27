@@ -510,7 +510,7 @@ internal fun FolderPanel(
                     // same way off the recipe the panel already holds.
                     val glassTint = FOLDER_PANEL_TINT
                     val glassTintAlpha = panelRecipe.folderPanelTintAlpha
-                    val glassBlurDp = FOLDER_PANEL_BLUR_DP
+                    val glassBlurDp = wallpaperBlurDp(FOLDER_PANEL_BLUR_DP)
                     // The tile's place in the geometry words the panel and the card already
                     // speak (27.b.8.10.19): IconBounds hands the tile as the framework's
                     // integer rect, and the grow's inverse reads it as a plain rect of

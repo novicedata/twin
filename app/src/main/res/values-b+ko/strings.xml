@@ -1554,6 +1554,8 @@
     <string name="wallpaper_copy_status_no_access">사용 안 됨. 모든 파일 접근 허용이 필요합니다. 행을 누르면 설정이 열립니다.</string>
     <string name="wallpaper_copy_status_live">사용 안 됨. 라이브 배경화면은 복사할 그림이 없습니다.</string>
     <string name="wallpaper_copy_status_failed">사용 안 됨. 배경화면을 읽지 못했습니다.</string>
+    <string name="blur_wallpaper_copy">홈 배경화면 흐리게</string>
+    <string name="blur_wallpaper_copy_note">모든 화면에서 배경화면 복제본을 부드럽게 흐리고 조금 어둡게 표시합니다. 끄면 원본으로 돌아갑니다. 폴더, 위젯, 앱 보관함, 검색에도 같은 흐림 효과를 한 번만 적용합니다.</string>
     <string name="twin_wallpaper_note">여기서 고른 사진은 그 화면의 Twin 전용 배경입니다. 화면을 빈틈없이 채우도록 잘려 그 화면의 복제본으로 보관되므로, 시스템 배경화면이 무엇이든 홈과 글래스가 그 사진을 그립니다. 시스템 자체 화면은 시스템 배경화면을 그대로 씁니다.</string>
     <string name="twin_wallpaper_cover">커버 화면</string>
     <string name="twin_wallpaper_portrait">내부 화면 (세로)</string>
@@ -2606,8 +2608,6 @@
     <string name="glass_folder_panel_tint">폴더 판 틴트</string>
     <string name="glass_folder_speed">폴더 열기 속도</string>
     <string name="glass_today_flow_speed">위젯 페이지 흐름 속도</string>
-    <string name="glass_today_frost_divisor">보관함 프로스트 배율</string>
-    <string name="glass_today_frost_brightness">보관함 프로스트 밝기</string>
     <string name="glass_folder_lens_interval">폴더 유리 찍기 간격</string>
     <string name="glass_folder_lens_interval_value">%1$d프레임마다</string>
     <string name="glass_lab_duo_home">듀오 — 홈</string>

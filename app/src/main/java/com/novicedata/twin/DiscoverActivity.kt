@@ -84,6 +84,7 @@ class DuoApplication : Application() {
         DiscoverEmbedding.initialize(this)
         DiscoverBounds.initialize(this)
         TwinMotion.initialize(this)
+        WallpaperFrost.load(this)
     }
 
     /**

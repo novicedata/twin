@@ -37,6 +37,7 @@ internal fun libraryBlurStep(travel: Float): Int =
  */
 @Composable
 internal fun Modifier.libraryDefocus(pager: PagerState, padEdges: Boolean = false): Modifier {
+    if (LocalWallpaperField.current?.onHome == true) return this
     val step by remember(pager) { derivedStateOf { libraryBlurStep(pager.libraryTravel()) } }
     val entering by remember(pager) { derivedStateOf { step >= 0 } }
     if (!entering || !isRenderEffectSupported() || SafeMode.active) return this

@@ -256,6 +256,7 @@ internal const val DUO_SEAT_HALO_DP = 5.28f
 internal fun BackdropEffectScope.twinGlassEffects(blurDp: Float = GlassLab.BAKED_BLUR_DP,
     bandDp: Float = GlassLab.BAKED_BAND_DP, strengthDp: Float = GlassLab.BAKED_STRENGTH_DP,
     exponent: Float = 2f) {
+    if (blurDp <= 0f) return twinGlassLens(bandDp, strengthDp, exponent)
     if (isRuntimeShaderSupported()) {
         val blurPx = blurDp.dp.toPx()
         blur(blurPx)
@@ -279,6 +280,7 @@ internal fun BackdropEffectScope.twinGlassEffects(blurDp: Float = GlassLab.BAKED
  * backdrop itself rather than the lens's bright rim.
  */
 internal fun BackdropEffectScope.twinGlassBlurOnly(blurDp: Float = GlassLab.BAKED_BLUR_DP) {
+    if (blurDp <= 0f) return
     if (isRuntimeShaderSupported()) {
         val blurPx = blurDp.dp.toPx()
         blur(blurPx)

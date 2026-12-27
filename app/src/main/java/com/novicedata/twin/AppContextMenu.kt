@@ -257,9 +257,7 @@ internal fun AppContextMenu(
             // follows the environment (warm where the home is warm) instead of reading as milky grey.
             val menuBg = TwinColors.LightGlassCard.copy(alpha = if (solid) 1f else .6f)
             val menuGround = if (!solid) PanelGlass.backdrop(LocalContext.current.asActivity(), PanelGlass.Kind.HOME) else null
-            // The menu's own blur: Duo's backdrop is far softer than the shared 1.2dp frost, so the
-            // menu carries a stronger blur of its own (like the folder panel's 17dp, per-surface).
-            val menuBlurDp = 10f
+            val menuBlurDp = wallpaperBlurDp(10f)
             val rimHighlight = rememberTwinRimHighlight()
             val menuGlass = if (menuGround != null && isRenderEffectSupported()) {
                 Modifier.drawBackdrop(menuGround, shape = { menuShape },

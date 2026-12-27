@@ -120,6 +120,7 @@ internal fun IconStackFan(anchor: AppEntry, apps: List<AppEntry>, onDismiss: () 
         BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionOnScreen() }
             .background(Color.Black.copy(alpha = .55f))
             .clickable(remember { MutableInteractionSource() }, null, onClick = onDismiss).testTag("icon-stack-fan")) {
+            LocalWallpaperField.current?.let { WallpaperFieldImage(it.image, colorFilter = it.dim) }
             val icon = IconBounds.of(anchor.id)
             val size = icon?.width()?.toFloat() ?: with(density) { 60.dp.toPx() }
             val left = (icon?.left?.toFloat() ?: with(density) { maxWidth.toPx() / 2 }) - origin.x

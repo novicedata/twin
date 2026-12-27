@@ -14,7 +14,10 @@ internal object FrostBlur {
     const val PASSES = 3
 
     /** [source] shrunk by halves (which averages, so the picture stays clean) until its longest side is at most [maxSide], then blurred. [source] must be a software bitmap. */
-    fun blurred(source: Bitmap, maxSide: Int = MAX_SIDE, radius: Int = RADIUS, passes: Int = PASSES): Bitmap {
+    fun blurred(source: Bitmap, maxSide: Int = MAX_SIDE, radius: Int = RADIUS, passes: Int = PASSES): Bitmap =
+        filtered(source, maxSide) { pixels, w, h -> boxBlur(pixels, w, h, radius, passes) }
+
+    internal inline fun filtered(source: Bitmap, maxSide: Int, filter: (IntArray, Int, Int) -> Unit): Bitmap {
         var current = source
         while (maxOf(current.width, current.height) > maxSide * 2) {
             val next = Bitmap.createScaledBitmap(current, maxOf(1, current.width / 2), maxOf(1, current.height / 2), true)
@@ -31,7 +34,7 @@ internal object FrostBlur {
         val pixels = IntArray(w * h)
         current.getPixels(pixels, 0, w, 0, 0, w, h)
         if (current !== source) current.recycle()
-        boxBlur(pixels, w, h, radius, passes)
+        filter(pixels, w, h)
         return Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888)
     }
 

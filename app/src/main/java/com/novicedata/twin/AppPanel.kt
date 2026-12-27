@@ -112,7 +112,7 @@ internal fun AppPanel(app: AppEntry, onDismiss: () -> Unit, onOpen: () -> Unit) 
         }
         var origin by remember { mutableStateOf(Offset.Zero) }
         BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionOnScreen() }
-            .graphicsLayer { alpha = appear.value.coerceIn(0f, 1f) }.background(Color.Black.copy(alpha = .3f))
+            .graphicsLayer { alpha = appear.value.coerceIn(0f, 1f) }.background(Color.Black.copy(alpha = if (LocalWallpaperField.current == null || LocalSolidGlass.current) .3f else 0f))
             .then(dismissScrim(onDismiss))) {
             val screenW = with(density) { maxWidth.toPx() }
             val icon = IconBounds.of(app.id)

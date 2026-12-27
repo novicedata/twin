@@ -9,6 +9,11 @@ from 27.b.1.4.3 this fork numbered its builds IOS.b.MAJOR.MINOR.BUILD. This file
 release sorts correctly and installs over the one before it.
 Twin shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [1.0.9] - Unreleased
+
+### Added
+- **iOS 27 light icons · iOS 27 라이트 아이콘 · iOS 27 浅色图标** Samsung Camera, Google Camera, Wallet and other supported apps now use iOS 27 light icons. 삼성 카메라, Google 카메라, 월렛 등 지원 앱에 iOS 27 라이트 아이콘을 적용했습니다. 三星相机、Google 相机、钱包等受支持的应用现已使用 iOS 27 浅色图标。 <!-- beta 0 -->
+
 ## [1.0.8] - Unreleased
 
 ### Added

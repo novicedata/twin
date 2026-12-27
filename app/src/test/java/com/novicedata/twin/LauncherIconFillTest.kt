@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.ColorDrawable
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -21,6 +22,28 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class LauncherIconFillTest {
+    @Test fun `Samsung and other starter cameras share the bundled camera tile`() {
+        val app = RuntimeEnvironment.getApplication()
+        val camera = "com.sec.android.app.camera"
+        assertEquals("camera", IconSubstitution.assetFor(camera))
+        val tile = requireNotNull(IconSubstitution.icon(app, camera))
+        assertEquals(288, tile.width)
+        assertEquals(255, Color.alpha(tile.getPixel(144, 144)))
+        for (pkg in listOf("com.google.android.GoogleCamera", "com.android.camera", "com.android.camera2")) {
+            assertSame(tile, IconSubstitution.icon(app, pkg))
+        }
+    }
+
+    @Test fun `light tiles preserve existing artwork and leave live faces and unknown apps alone`() {
+        assertEquals("finder", IconSubstitution.assetFor("com.sec.android.app.myfiles"))
+        assertEquals("files", IconSubstitution.assetFor("com.google.android.apps.nbu.files"))
+        assertEquals("wallet", IconSubstitution.assetFor("com.samsung.android.spay"))
+        for (pkg in listOf("com.sec.android.app.clockpackage", "com.google.android.deskclock",
+            "com.samsung.android.calendar", "com.google.android.calendar", "example.camera")) {
+            assertNull(IconSubstitution.assetFor(pkg))
+        }
+    }
+
     private fun layer(drawLayer: Canvas.() -> Unit) = object : ColorDrawable() {
         override fun draw(canvas: Canvas) = canvas.drawLayer()
     }

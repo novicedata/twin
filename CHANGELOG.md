@@ -14,6 +14,9 @@ Twin shows the newest section on the phone after an update, and every version un
 ### Added
 - **Folder fade · 폴더 효과 · 文件夹渐显** The glass behind folder icons fades in halfway through opening and fades out as you close the folder. 폴더가 절반쯤 열리면 아이콘 뒤의 유리가 서서히 나타나고, 닫을 때는 서서히 사라집니다. 文件夹打开到一半时，图标后的玻璃背景逐渐显现，关闭时则逐渐淡出。 <!-- beta 0 -->
 
+### Fixed
+- **Roadmap · 로드맵 · 路线图** The roadmap now shows the missing 1.0.16 entry. 로드맵에 누락되었던 1.0.16 항목이 이제 표시됩니다. 路线图现在会显示之前缺失的 1.0.16 条目。 <!-- beta 0 -->
+
 ## [1.0.15] - Unreleased
 
 ### Added

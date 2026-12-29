@@ -9,6 +9,11 @@ from 27.b.1.4.3 this fork numbered its builds IOS.b.MAJOR.MINOR.BUILD. This file
 release sorts correctly and installs over the one before it.
 Twin shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [1.0.16] - Unreleased
+
+### Added
+- **Folder fade · 폴더 효과 · 文件夹渐显** The glass behind folder icons fades in halfway through opening and fades out as you close the folder. 폴더가 절반쯤 열리면 아이콘 뒤의 유리가 서서히 나타나고, 닫을 때는 서서히 사라집니다. 文件夹打开到一半时，图标后的玻璃背景逐渐显现，关闭时则逐渐淡出。 <!-- beta 0 -->
+
 ## [1.0.15] - Unreleased
 
 ### Added

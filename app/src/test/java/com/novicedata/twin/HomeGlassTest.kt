@@ -152,7 +152,7 @@ class HomeGlassTest {
         val snapshot = ImageBitmap(24, 32)
         compose.setContent {
             Box(Modifier.size(160.dp).testTag("folder")) {
-                val plate = bakedGlassImage(bounds = Modifier.size(90.dp, 120.dp), capture = { layer ->
+                val plate = bakedFolderPlate(bounds = Modifier.size(90.dp, 120.dp), capture = { layer ->
                     assertEquals(.75f, layer.size.width.toFloat() / layer.size.height, .01f)
                     captures++
                     snapshot
@@ -169,6 +169,44 @@ class HomeGlassTest {
             compose.waitForIdle()
         }
         compose.runOnIdle { assertEquals(1, captures) }
+    }
+
+    @Test fun folderFadesOnlyTheActiveWallpaperPlateAndReplacesItOnModeChange() {
+        SystemWallpaperCache.selectBlur(false)
+        SystemWallpaperCache.changed(Bitmap.createBitmap(80, 120, Bitmap.Config.ARGB_8888), key = WallpaperCopyKey.COVER)
+        val progress = mutableStateOf(.5f)
+        val captures = mutableListOf<Boolean>()
+        compose.setContent {
+            val field = rememberWallpaperField(false) ?: return@setContent
+            CompositionLocalProvider(LocalWallpaperField provides field) {
+                Box(Modifier.size(64.dp).testTag("plate").background(Color.Black)) {
+                    val plate = bakedFolderPlate(Modifier.size(64.dp), capture = { layer ->
+                        val blurred = field.folderUnderlay != null
+                        captures.add(blurred)
+                        ImageBitmap(layer.size.width, layer.size.height).apply {
+                            asAndroidBitmap().eraseColor(if (blurred) android.graphics.Color.BLUE else android.graphics.Color.RED)
+                        }
+                    }) { Modifier.background(Color.Gray) }
+                    if (plate != null) Box(Modifier.size(64.dp).folderPlate(plate) { progress.value })
+                    Box(Modifier.size(16.dp).background(Color.Green))
+                }
+            }
+        }
+        val card = compose.onNodeWithTag("plate")
+        for (blurred in listOf(false, true, false)) {
+            compose.runOnIdle { SystemWallpaperCache.selectBlur(blurred) }
+            card.captureToImage()
+            compose.waitForIdle()
+            for (p in listOf(.5f, .7f, .9f, 1f, .65f, 1f, .5f)) {
+                compose.runOnIdle { progress.value = p }
+                val pixels = card.captureToImage().toPixelMap()
+                assertEquals(Color.Green, pixels[2, 2])
+                val glass = pixels[pixels.width / 2, pixels.height / 2]
+                assertEquals(FolderOpening.plateAlpha(p), if (blurred) glass.blue else glass.red, .02f)
+                assertEquals(0f, if (blurred) glass.red else glass.blue, .02f)
+            }
+        }
+        compose.runOnIdle { assertEquals(listOf(false, true, false), captures) }
     }
 
     @Test fun sideDockCapturesGlassOnceAndLeavesTheAppLayerOpaqueOnReversal() {

@@ -42,7 +42,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
@@ -257,13 +256,9 @@ internal fun FolderPanel(
             folderGround ?: PanelGlass.visibleHome(glassOwner) else null
         val panelShape = FolderGlass.panelShape
         val plate = if (ground != null && isRenderEffectSupported() && !SafeMode.active) {
-            key(folder.id, folderW, folderH, config.screenWidthDp, config.screenHeightDp, density, targetX) {
-                bakedGlassImage(
-                    bounds = Modifier.offset(x = targetX, y = (seatCompDp - centreLiftDp).dp).size(folderW.dp, folderH.dp),
-                    capture = { layer ->
-                        PerfCounters.noteLensStrike()
-                        layer.toImageBitmap()
-                    }
+            key(folder.id, folderW, folderH, config.screenWidthDp, config.screenHeightDp, density, targetX, ground) {
+                bakedFolderPlate(
+                    bounds = Modifier.offset(x = targetX, y = (seatCompDp - centreLiftDp).dp).size(folderW.dp, folderH.dp)
                 ) { folderPanelGlass(ground, folderGround != null, panelRecipe.folderPanelTintAlpha) }
             }
         } else null
@@ -307,7 +302,7 @@ internal fun FolderPanel(
                     if (tile != null && panelBounds.width > 0f) {
                         translationX = (tile.exactCenterX() - panelBounds.center.x) * (1f - q)
                         translationY = (tile.exactCenterY() - panelBounds.center.y) * (1f - q)
-                        // With the pass the tile cross-fades into the panel over the first fifth, then only the contents fade.
+                        // Hand off the tile to the grid first. The plate and title have independent fades.
                         alpha = if (pass) carryFade * FolderOpening.panelAlpha(p)
                             else opacity * (p * 1.8f).coerceIn(0f, 1f)
                     }
@@ -457,7 +452,7 @@ internal fun FolderPanel(
             val folderRowHeight = (folderIconDp + TwinSpace.SNUG + folderLabelLine).dp
             val folderRowGap = ((folderH - 56.8f - 3f * (folderIconDp + TwinSpace.SNUG + folderLabelLine)) / 2f).dp
             if (plate != null) {
-                Box(Modifier.fillMaxSize().drawBehind { drawImage(plate) })
+                Box(Modifier.fillMaxSize().folderPlate(plate) { appear.value })
             } else if (glass) {
                 // No retries. Keep a painted card while capturing, on failure
                 // and on devices without render effects.
@@ -897,6 +892,12 @@ internal object FolderOpening {
     fun panelAlpha(progress: Float): Float {
         val t = (progress / HANDOVER).coerceIn(0f, 1f)
         return t * (.25f + .75f * t * (3f - 2f * t))
+    }
+
+    /** Fade the baked glass and rim together on the same path in either direction. */
+    fun plateAlpha(progress: Float): Float {
+        val t = ((progress - .5f) / .4f).coerceIn(0f, 1f)
+        return t * t * (3f - 2f * t)
     }
 
     /** The title settles late and disappears early on the reverse path. Keep the still fade in place. */

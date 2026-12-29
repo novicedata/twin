@@ -1152,6 +1152,18 @@
           "status": "done"
         }
       ]
+    },
+    {
+      "release": "1.0.16",
+      "items": [
+        {
+          "icon": "palette",
+          "color": "#64D2FF",
+          "title": "Folder fade · 폴더 효과 · 文件夹渐显",
+          "detail": "The glass behind folder icons fades in halfway through opening and fades out as you close the folder. 폴더가 절반쯤 열리면 아이콘 뒤의 유리가 서서히 나타나고, 닫을 때는 서서히 사라집니다. 文件夹打开到一半时，图标后的玻璃背景逐渐显现，关闭时则逐渐淡出。",
+          "status": "done"
+        }
+      ]
     }
   ]
 }

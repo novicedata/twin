@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -68,6 +69,28 @@ internal fun BoxScope.bakedGlassImage(
     snapshot.recorder?.let { Box(bounds.then(it).then(surface())) }
     return snapshot.image
 }
+
+/** The same folder backdrop can be filled from either wallpaper. Replace the
+ * single capture when Home switches between the original and blurred layers. */
+@Composable
+internal fun BoxScope.bakedFolderPlate(
+    bounds: Modifier,
+    capture: suspend (GraphicsLayer) -> ImageBitmap = { layer ->
+        PerfCounters.noteLensStrike()
+        layer.toImageBitmap()
+    },
+    surface: @Composable () -> Modifier
+): ImageBitmap? = key(LocalWallpaperField.current?.selectedLayer) {
+    bakedGlassImage(bounds, capture, surface)
+}
+
+// Only one draw in this layer. Modulate its alpha without an offscreen buffer
+// or re-recording the card and grid as the folder moves.
+internal fun Modifier.folderPlate(plate: ImageBitmap, progress: () -> Float): Modifier =
+    graphicsLayer {
+        compositingStrategy = CompositingStrategy.ModulateAlpha
+        alpha = FolderOpening.plateAlpha(progress())
+    }.drawBehind { drawImage(plate) }
 
 /** Capture just the glass and its trim. A single bitmap can fade directly
  * without an offscreen buffer or another sample of the moving pager. */

@@ -128,7 +128,20 @@ class FolderOpeningTest {
         assertEquals(1f, FolderOpening.tileAlpha("f2", openId = null, progress = 0f), 0f)
     }
 
-    @Test fun `only the moving title fades later and returns along the same curve`() {
+    @Test fun `the plate fades after handover and retraces the curve on back and cancellation`() {
+        for (p in listOf(-.01f, 0f, FolderOpening.HANDOVER, .5f)) {
+            assertEquals(0f, FolderOpening.plateAlpha(p), 0f)
+        }
+        assertEquals(.15625f, FolderOpening.plateAlpha(.6f), .00001f)
+        assertEquals(.5f, FolderOpening.plateAlpha(.7f), .00001f)
+        assertEquals(.84375f, FolderOpening.plateAlpha(.8f), .00001f)
+        for (p in listOf(.9f, 1f, 1.04f)) assertEquals(1f, FolderOpening.plateAlpha(p), 0f)
+        val swipe = listOf(1f, .8f, .65f, .8f, 1f).map(FolderOpening::plateAlpha)
+        assertEquals(swipe, swipe.reversed())
+        assertTrue(swipe[2] < swipe[1] && swipe[1] < swipe[0])
+    }
+
+    @Test fun `the moving title keeps its own fade`() {
         assertEquals(0f, FolderOpening.contentAlpha(.6f), 0f)
         assertEquals(.5f, FolderOpening.contentAlpha(.775f), .001f)
         assertEquals(1f, FolderOpening.contentAlpha(1f), 0f)

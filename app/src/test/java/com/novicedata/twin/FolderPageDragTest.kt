@@ -8,7 +8,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class FolderDragTest {
+class FolderPageDragTest {
     private val card = Rect(50f, 75f, 350f, 435f)
 
     @Test fun customColumnsUseOnlyTheSpaceAvailableToTheGrid() {

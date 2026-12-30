@@ -2480,13 +2480,7 @@ private class DuetHome(val layer: androidx.compose.ui.graphics.layer.GraphicsLay
     val tint = LocalFolderColors.current[folder.id]?.let { androidx.compose.ui.graphics.Color(it) }
     Box(Modifier.size(size.dp).clip(shape).background(tint?.copy(alpha = .78f) ?: Glass.copy(alpha = .72f))
         .border(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = .55f), shape)) {
-        folder.appIds.take(4).forEachIndexed { index, id ->
-            apps[id]?.let { app ->
-                AppIcon(app, null, Modifier.align(when (index) {
-                    0 -> Alignment.TopStart; 1 -> Alignment.TopEnd; 2 -> Alignment.BottomStart; else -> Alignment.BottomEnd
-                }).padding(5.dp).size((size * .38f).dp).clip(TileIconShape))
-            }
-        }
+        FolderMiniGrid(rememberFolderApps(folder, apps), size.dp, folderPreviewColumns(folder.id), limit = 4)
     }
 }
 

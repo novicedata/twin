@@ -90,6 +90,15 @@ class LayoutBackupTest {
         assertTrue(docked.id in preview.layout.slots)
     }
 
+    @Test fun `restoring a legacy folder packs remaining apps around a missing member`() {
+        val saved = state.copy(folders = listOf(folder.copy(appIds = listOf(inFolderA.id, unplaced.id, inFolderB.id))))
+        val backup = JSONObject(encodeLayoutBackup(saved, emptyList(), "this-phone"))
+        backup.getJSONArray("folders").getJSONObject(0).put("emptySlots", org.json.JSONArray(listOf(1)))
+        val preview = decodeLayoutBackup(backup.toString(), state.apps - unplaced, emptyList(), "this-phone")
+        assertEquals(listOf(folder), preview.layout.folders)
+        assertEquals(1, preview.missingApps.size)
+    }
+
     @Test fun `a folder in the dock round-trips with its place and metadata`() {
         val dockedFolder = state.copy(
             homeSlots = MutableList<String?>(HOME_CELLS) { null }.apply { this[0] = home.id },

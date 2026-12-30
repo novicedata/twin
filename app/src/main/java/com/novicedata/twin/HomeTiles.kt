@@ -290,11 +290,12 @@ internal fun DockAppColumn(
                     val bounds = remember { android.graphics.Rect() }
                     val removedIcons = LocalRemovedIcons.current
                     val tint = LocalFolderColors.current[folder.id]?.let { Color(it) }
+                    val columns = folderPreviewColumns(folder.id)
                     val remove = stringResource(R.string.remove_from_dock, folder.title)
                     Box(Modifier.size(iconSize.dp)
                         .semantics {
                             if (edit.active && savedIndex >= 0) customActions = listOf(CustomAccessibilityAction(remove) {
-                                removedIcons?.launchFolder(RemovedFolder(folder.title, tint, folder.appIds.take(9).mapNotNull { appsById[it] }), bounds, iconSize.dp, false)
+                                removedIcons?.launchFolder(RemovedFolder(folder.title, tint, folder.appIds.mapNotNull { appsById[it] }.take(FOLDER_PAGE_SIZE), columns), bounds, iconSize.dp, false)
                                 edit.onRemove(DropTarget.Dock(savedIndex))
                                 true
                             })
@@ -313,6 +314,29 @@ internal fun DockAppColumn(
 
 internal fun <T> List<T>.slicePage(range: IntRange): List<T> =
     if (isEmpty() || range.first >= size) emptyList() else subList(range.first, minOf(range.last + 1, size))
+
+// Keep unresolved IDs in storage for temporarily missing profiles. Neither view
+// should reserve an empty cell while Android has no entry to show for an ID.
+@Composable
+internal fun rememberFolderApps(folder: FolderEntry, apps: Map<String, AppEntry>): List<AppEntry> =
+    remember(folder.appIds, apps) { folder.appIds.mapNotNull { apps[it] } }
+
+/** Same row order as the open card. Keep the original tile proportions for 3 × 3
+ * and scale the minis to fit wider grids without drawing any more icons. */
+@Composable
+internal fun FolderMiniGrid(members: List<AppEntry>, size: Dp, columns: Int, limit: Int = FOLDER_PAGE_SIZE) {
+    val count = minOf(members.size, limit)
+    val span = maxOf(columns, (limit + columns - 1) / columns)
+    val unit = size * (3f / span)
+    val mini = unit * .21f
+    val pitch = unit * .25f
+    val start = (size - mini - pitch * (columns - 1)) / 2f
+    val top = (size - mini - pitch * (span - 1)) / 2f
+    for (index in 0 until count) {
+        AppIcon(members[index], null, Modifier.offset(x = start + pitch * (index % columns),
+            y = top + pitch * (index / columns)).size(mini).clip(TileIconShape))
+    }
+}
 
 @Composable
 internal fun FolderTile(folder: FolderEntry, apps: Map<String, AppEntry>, size: Float, labels: Boolean,
@@ -337,8 +361,11 @@ internal fun FolderTile(folder: FolderEntry, apps: Map<String, AppEntry>, size: 
     // before it lent the total its raw notification size, so a folder of one uncountable app
     // announced one unread over an inside with no numbered badge at all. The spoken label here
     // and the tile's drawn badge below count this same sum, so the two never disagree.
-    val unread = folder.appIds.mapNotNull { apps[it]?.let(BadgeKey::of) }.distinct().sumOf { if (it in dots0) 0 else counts0[it] ?: 0 }
-    val folderApps = pluralStringResource(R.plurals.folder_apps, folder.appIds.size, folder.title, folder.appIds.size)
+    val members = rememberFolderApps(folder, apps)
+    val columns = folderPreviewColumns(folder.id)
+    val keys = remember(members) { members.map(BadgeKey::of).distinct() }
+    val unread = keys.sumOf { if (it in dots0) 0 else counts0[it] ?: 0 }
+    val folderApps = pluralStringResource(R.plurals.folder_apps, members.size, folder.title, members.size)
     val folderLabel = if (unread > 0) pluralStringResource(R.plurals.folder_unread, unread, folderApps, unread) else folderApps
     // The whole cell takes the drop, not just the icon, so an app held near a folder's label still goes in.
     val interaction = remember { MutableInteractionSource() }
@@ -352,12 +379,12 @@ internal fun FolderTile(folder: FolderEntry, apps: Map<String, AppEntry>, size: 
     val editActive = LocalHomeEdit.current.active
     var swipeDistY by remember { mutableFloatStateOf(0f) }
     val swipeModifier = if (onLaunchApp != null && !editActive && !drag.active) {
-        Modifier.pointerInput(folder.id) {
+        Modifier.pointerInput(folder.id, members) {
             detectVerticalDragGestures(
                 onDragStart = { swipeDistY = 0f },
                 onDragEnd = {
                     if (swipeDistY < -32f) {
-                        val first = folder.appIds.firstOrNull()?.let { apps[it] }
+                        val first = members.firstOrNull()
                         if (first != null) {
                             haptic.perform(TwinHaptic.Open)
                             onLaunchApp(first)
@@ -381,7 +408,7 @@ internal fun FolderTile(folder: FolderEntry, apps: Map<String, AppEntry>, size: 
         .semantics(mergeDescendants = true) {
             contentDescription = folderLabel
             if (onRemove != null) customActions = listOf(CustomAccessibilityAction(remove) {
-                removedIcons?.launchFolder(RemovedFolder(folder.title, tint, folder.appIds.take(9).mapNotNull { apps[it] }), bounds, size.dp, labels)
+                removedIcons?.launchFolder(RemovedFolder(folder.title, tint, members.take(FOLDER_PAGE_SIZE), columns), bounds, size.dp, labels)
                 onRemove()
                 true
             })
@@ -410,7 +437,6 @@ internal fun FolderTile(folder: FolderEntry, apps: Map<String, AppEntry>, size: 
             val look = LocalIconLook.current
             val counts = LocalBadgeCounts.current
             val dots = LocalBadgeDots.current
-            val keys = folder.appIds.mapNotNull { apps[it]?.let(BadgeKey::of) }.distinct()
             val total = if (look.badges == BadgeStyle.OFF) 0 else keys.sumOf { if (it in dots) 0 else counts[it] ?: 0 }
             // The total stands as its number (27.b.8.7.80, the owner's word): an app inside whose
             // count cannot be trusted no longer turns the folder's badge into the numberless dot —
@@ -425,23 +451,7 @@ internal fun FolderTile(folder: FolderEntry, apps: Map<String, AppEntry>, size: 
             val plate = folderIconGlass(backdrop, size, tint)
             Box(Modifier.fillMaxSize().clip(TileIconShape).then(plate)
                 .testTag("folder-drop-${folder.id}")) {
-            // The minis (27.b.8.7.90, drawn together 27.b.8.7.91): the folder's first nine
-            // apps in a three-by-three — a mini .21 of the tile, the gaps between the minis
-            // narrowed to .04 at the owner's word (the nine stood too far apart), and the
-            // inset taking what is left (.145), so the nine cluster toward the tile's middle
-            // — where four large minis stood in a two-by-two before.
-            val mini = size * .21f
-            val gap = size * .04f
-            val inset = (size - mini * 3f - gap * 2f) / 2f
-            Column(Modifier.fillMaxSize().padding(inset.dp), verticalArrangement = Arrangement.spacedBy(gap.dp)) {
-                for (row in 0 until 3) Row(horizontalArrangement = Arrangement.spacedBy(gap.dp)) {
-                    for (column in 0 until 3) {
-                        val app = folder.appIds.getOrNull(row * 3 + column)?.let { apps[it] }
-                        if (app != null) AppIcon(app, null, Modifier.size(mini.dp).clip(TileIconShape))
-                        else Spacer(Modifier.size(mini.dp))
-                    }
-                }
-            }
+                FolderMiniGrid(members, size.dp, columns)
             }
             val pop = rememberBadgeAppeared(total)
             // The badge is hidden while the tile hands over to the panel, but the handover progress is

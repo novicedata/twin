@@ -5,12 +5,7 @@ import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
@@ -66,7 +61,7 @@ internal class RemovedIcons {
         icons += RemovedIcon(next++, app, bounds.left.toFloat(), bounds.top.toFloat(), size, labelled)
     }
 
-    /** Leaves a copy of a folder's tile at [bounds]: its plate and up to four of its apps, as the tile draws them. */
+    /** Leaves a copy of a folder's tile at [bounds]: its plate and up to nine of its apps, as the tile draws them. */
     fun launchFolder(folder: RemovedFolder, bounds: android.graphics.Rect, size: Dp, labelled: Boolean) {
         if (bounds.isEmpty) return
         icons += RemovedIcon(next++, null, bounds.left.toFloat(), bounds.top.toFloat(), size, labelled, folder)
@@ -76,7 +71,7 @@ internal class RemovedIcons {
 }
 
 /** What a removed folder's copy draws: its name, its colour (null for the glass plate) and the apps its tile shows. */
-internal class RemovedFolder(val title: String, val tint: androidx.compose.ui.graphics.Color?, val apps: List<AppEntry>)
+internal class RemovedFolder(val title: String, val tint: androidx.compose.ui.graphics.Color?, val apps: List<AppEntry>, val columns: Int = 3)
 
 internal class RemovedIcon(val id: Long, val app: AppEntry?, val left: Float, val top: Float, val size: Dp, val labelled: Boolean,
     val folder: RemovedFolder? = null) {
@@ -122,20 +117,7 @@ private fun RemovedIconView(icon: RemovedIcon, origin: Offset, onDone: () -> Uni
             Box(Modifier.fillMaxSize().clip(TileIconShape)
                 .background(folder.tint?.copy(alpha = .78f) ?: Glass.copy(alpha = .72f))
                 .border(1.dp, Color.White.copy(alpha = .55f), TileIconShape)) {
-                // The tile's minis as they stand since 27.b.8.7.91: three by three at the same
-                // shares of the tile, so the copy is the tile that was there.
-                val mini = icon.size * .21f
-                val gap = icon.size * .04f
-                val inset = (icon.size - mini * 3f - gap * 2f) / 2f
-                Column(Modifier.fillMaxSize().padding(inset), verticalArrangement = Arrangement.spacedBy(gap)) {
-                    for (row in 0 until 3) Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                        for (column in 0 until 3) {
-                            val app = folder.apps.getOrNull(row * 3 + column)
-                            if (app != null) AppIcon(app, null, Modifier.size(mini).clip(TileIconShape))
-                            else Spacer(Modifier.size(mini))
-                        }
-                    }
-                }
+                FolderMiniGrid(folder.apps, icon.size, folder.columns)
             }
         } else icon.app?.let { AppIcon(it, null, Modifier.fillMaxSize(), shape = TileIconShape) }
         if (icon.labelled) {

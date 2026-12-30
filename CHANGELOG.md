@@ -9,6 +9,11 @@ from 27.b.1.4.3 this fork numbered its builds IOS.b.MAJOR.MINOR.BUILD. This file
 release sorts correctly and installs over the one before it.
 Twin shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [1.0.17] - Unreleased
+
+### Added
+- **Folder pages · 폴더 페이지 · 文件夹翻页** Apps fill gaps in preview order. Hold an app at either side to turn pages. Drag farther out to move it to Home. 미리보기 순서대로 빈칸을 채웁니다. 앱을 양옆 가장자리에 대고 있으면 페이지가 넘어갑니다. 더 멀리 끌면 홈으로 이동합니다. 应用按预览顺序填满空位。将应用拖到左右边缘并停留即可翻页，继续向外拖可移到主屏幕。 <!-- beta 0 -->
+
 ## [1.0.16] - Unreleased
 
 ### Added

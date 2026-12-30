@@ -213,7 +213,7 @@ fun decodeLayoutBackup(raw: String, currentApps: List<AppEntry>, currentProfiles
     require(dockApps.none { it in folderApps }) { "An app shortcut appears more than once" }
     val leadingApps = rawLeadingSlots.filterNotNull().filterNot(::isReservedFolderId).toSet()
     require(dockApps.none { it in leadingApps }) { "An app shortcut appears more than once" }
-    val folderResults = importedFolders.associate { folder -> folder.id to folder.withSlots(folder.slots().map { it?.let(::importedApp) }) }
+    val folderResults = importedFolders.associate { folder -> folder.id to folder.copy(appIds = folder.appIds.mapNotNull(::importedApp)) }
     val folders = folderResults.values.filter { it.appIds.size >= 2 }
     val slots = rawSlots.map { value -> when {
         value == null -> null

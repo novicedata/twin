@@ -12,17 +12,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.SortByAlpha
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowOutward
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.unit.sp
@@ -39,27 +34,25 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.TransformOrigin
 import kotlin.math.E
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.zIndex
 import com.kyant.backdrop.isRenderEffectSupported
 import kotlinx.coroutines.launch
 
@@ -74,7 +67,7 @@ internal fun FolderPanel(
     onReorder: (String, Int) -> Unit = { _, _ -> }, onSortAlphabetically: (() -> Unit)? = null,
     /** Resize, reorder by drag, drag out past the edge and Sort A to Z: [FeatureGate.FOLDER_EDITING]. */
     editing: Boolean = true,
-    /** Home receives the drop once the finger leaves this panel. */
+    /** Home receives the drop once the finger clears the page-turn band. */
     onCarryStart: (() -> Unit)? = null, onCarryFinish: (cancelled: Boolean) -> Unit = {},
     /** The same fixed, reduced-resolution blur that fades in behind the card. */
     folderGround: com.kyant.backdrop.Backdrop? = null,
@@ -140,14 +133,13 @@ internal fun FolderPanel(
     // never past the inner screen's own ceiling, and never past the cover screen's narrower one.
     val config = LocalConfiguration.current
     val regular = remember(config) { config.fitsRegularHomeLayout() }
-    val minFolderW = 280f; val minFolderH = 220f
-    val maxFolderW = if (regular) 640f else 520f
+    val folderW = folderWidth(size, regular)
+    val minFolderH = 220f
     val maxFolderH = if (regular) 620f else 560f
     // -1 means "not sized yet": the real auto height depends on the title/swatches/Add Apps header's own measured
     // height (it can wrap, grow with text scale, etc.) plus the real inset-adjusted window below, not a flat
     // fraction of the screen - a flat fraction is what used to leave the card with almost no bottom margin, its
     // rounded corners reading as hard edges because there was no visible gap left to round into.
-    var folderW by remember(folder.id) { mutableFloatStateOf(size?.width?.coerceIn(minFolderW, maxFolderW) ?: -1f) }
     var folderH by remember(folder.id) { mutableFloatStateOf(size?.height?.coerceIn(minFolderH, maxFolderH) ?: -1f) }
     val density = LocalDensity.current.density
     // Predictive back: the folder shrinks toward its icon as you swipe, and closes (or springs
@@ -201,12 +193,11 @@ internal fun FolderPanel(
         // at two scales (its edges at 2.63 px/pt, its icons at 2.56), and the card
         // takes the mean scale, 2.595: about 296.9 × 353.5 pt. A size set by dragging
         // keeps its own values, as before.
-        if (folderW < 0f) folderW = if (regular) 293f else 296.9f
         if (folderH < 0f) folderH = (if (regular) 348f else 353.5f).coerceIn(minFolderH, effectiveMaxFolderH)
         // A fold/unfold while open moves the ceiling live, and so does the header's own height (e.g. Reduce
         // Motion toggling text scale); follow both instead of leaving the card sitting where it no longer fits.
-        LaunchedEffect(minFolderW, maxFolderW, minFolderH, effectiveMaxFolderH) {
-            folderW = folderW.coerceIn(minFolderW, maxFolderW); folderH = folderH.coerceIn(minFolderH, effectiveMaxFolderH)
+        LaunchedEffect(minFolderH, effectiveMaxFolderH) {
+            folderH = folderH.coerceIn(minFolderH, effectiveMaxFolderH)
         }
         val hinge = LocalHinge.current?.takeIf { it.active && it.vertical }
         val targetDisplacementPx = remember(hinge, regular, tile, config.screenWidthDp, density) {
@@ -394,19 +385,22 @@ internal fun FolderPanel(
         } }
         // The folder's icons wiggle in its own edit mode, on Home's clock.
         ProvideFolderJiggle(folderEdit) { Box {
-        val slots = remember(folder) { folder.slots() }
-        var draggingAppId by remember(folder.id) { mutableStateOf<String?>(null) }
-        var dragOffset by remember(folder.id) { mutableStateOf(Offset.Zero) }
-        var previewCell by remember(folder.id) { mutableStateOf<Int?>(null) }
-        var grabPoint by remember(folder.id) { mutableStateOf(Offset.Zero) }
-        var cardBounds by remember(folder.id) { mutableStateOf(Rect.Zero) }
+        val members = rememberFolderApps(folder, apps)
+        val duoCells = pagedFolder(folderLook.columns, folderW)
+        val pageCount = (members.size + FOLDER_PAGE_SIZE - 1) / FOLDER_PAGE_SIZE
+        val pager = if (duoCells) rememberPagerState(pageCount = { pageCount }) else null
+        var held by remember(folder.id) { mutableStateOf<FolderDrag?>(null) }
+        var cardCoordinates by remember(folder.id) { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
         val cells = remember(folder.id) { mutableMapOf<Int, FolderReorderCell>() }
-        val latestOnReorder by rememberUpdatedState(onReorder)
-        val latestCarryStart by rememberUpdatedState(onCarryStart)
-        val latestCarryFinish by rememberUpdatedState(onCarryFinish)
-        fun toHome(point: Offset) = point - drag.landing.rootInWindow + drag.rootOrigin
+        val gesture = if (!folderEdit || !editing) Modifier else Modifier.folderDragInput(
+            folder, members, cells, { cardCoordinates?.takeIf { it.isAttached }?.boundsInWindow() ?: Rect.Zero },
+            pager, drag, page,
+            onPickup = { held = it }, onReorder = onReorder,
+            onCarryStart = onCarryStart?.let { start -> { carrying = true; start() } },
+            onCarryFinish = { cancelled -> carrying = false; onCarryFinish(cancelled) })
         Surface(Modifier.width(folderW.dp).height(folderH.dp)
-            .onGloballyPositioned { cardBounds = it.boundsInWindow() }
+            .onGloballyPositioned { cardCoordinates = it }
+            .then(gesture)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -439,18 +433,17 @@ internal fun FolderPanel(
             // 28.4 plus whatever the zone left under the label — visibly deeper than the top.
             // A card dragged wider than the Duo's, or a chosen column count, keeps the adaptive
             // grid it always had.
-            val duoCells = folderLook.columns <= 0 && folderW <= 400f
             // 27.b.8.11.33: the unfolded window wears the cover's icon, as Home's grid does — a regular
             // window wider than tall takes the phone figure, the upright one keeping the inner.
             val folderIconDp = if (regular && config.screenWidthDp > config.screenHeightDp) DUO_PHONE_ICON_DP
                 else if (regular) DUO_INNER_ICON_DP else DUO_PHONE_ICON_DP
-            val gridPadH = (28f - (folderW - 56f - 3f * folderIconDp) / 4f).dp
+            val gridPadH = (28f - (folderW - 56f - 3f * folderIconDp) / 4f).coerceAtLeast(0f).dp
             // The label's line is Home's own label line (27.b.8.7.79): the folder's names take the
             // same LabelSize measure as Home's tiles, so the row counts the line the way
             // HomeGeometry counts it — the struck line height, turned to dp.
             val folderLabelLine = with(LocalDensity.current) { (LocalLabelSize.current.lineSp * glanceFontFactor(fontScale)).sp.toDp().value }
             val folderRowHeight = (folderIconDp + TwinSpace.SNUG + folderLabelLine).dp
-            val folderRowGap = ((folderH - 56.8f - 3f * (folderIconDp + TwinSpace.SNUG + folderLabelLine)) / 2f).dp
+            val folderRowGap = ((folderH - 56.8f - 3f * (folderIconDp + TwinSpace.SNUG + folderLabelLine)) / 2f).coerceAtLeast(0f).dp
             if (plate != null) {
                 Box(Modifier.fillMaxSize().folderPlate(plate) { appear.value })
             } else if (glass) {
@@ -461,153 +454,67 @@ internal fun FolderPanel(
                     renderEffect = panelBrightnessEffect(panelRecipe.panelBrightness)
                 }.background(FolderBackdrop.cardBrush(solid = false, tintK = panelRecipe.panelTint)))
             }
-            // The one cell, struck once for both arrangements below: a page of the pager and a
-            // row of the scrolling grid draw the same child, the same drag struck on it. The
-            // apps ride the panel's own grow since 27.b.8.10.11, at the owner's word: they
-            // stood in the transformed column all along, but their own late fade — the
-            // panel's content measure, struck in 27.b.8.7.71 — held them at nothing until
-            // the panel had mostly grown, so they arrived at their full size where they
-            // stood instead of growing out of the tile's own direction with it. The fade is
-            // gone from the cells: an app is small where the panel is small and large
-            // where it is large, on the one measure, and leaves the same way — no layer,
-            // spring or backdrop record added for it, the cells drawn live under the
-            // column's transform as they already were. The title above the card keeps its
-            // own fade, as it stood.
+            // Keep the hit grid stationary. On one page, slide siblings into their
+            // destination cells. Across pages the source may already be disposed,
+            // so read the inverse insertion directly from the packed list.
             @Composable
-            fun FolderCell(index: Int, appId: String?) {
-                DisposableEffect(index) { onDispose { cells.remove(index) } }
-                Box(Modifier.fillMaxWidth().then(if (duoCells || appId == null) Modifier.height(folderRowHeight) else Modifier)
-                    .onGloballyPositioned { cells[index] = FolderReorderCell(it.boundsInWindow(), it) }) {
-                    val app = apps[appId] ?: return@Box
-                    var iconBounds by remember(app.id) { mutableStateOf(Rect.Zero) }
-                    val isDragging = app.id == draggingAppId
+            fun FolderCell(index: Int) {
+                val cell = remember(index) { FolderReorderCell() }
+                DisposableEffect(index) {
+                    cells[index] = cell
+                    onDispose { cells.remove(index) }
+                }
+                val pickup = held
+                val target = pickup?.target
+                val incoming = if (pager != null && pickup != null && target != null &&
+                    pickup.index / FOLDER_PAGE_SIZE != target / FOLDER_PAGE_SIZE)
+                    folderInsertionIndex(index, target, pickup.index) else null
+                val member = incoming ?: index
+                Box(Modifier.fillMaxWidth().then(if (duoCells) Modifier.height(folderRowHeight) else Modifier)
+                    .onGloballyPositioned {
+                        cell.bounds = it.boundsInWindow()
+                        cell.coordinates = it
+                    }) {
+                    if (pickup != null && member == pickup.index) {
+                        if (!duoCells) Spacer(Modifier.height(with(LocalDensity.current) { pickup.cell.height.toDp() }))
+                        return@Box
+                    }
+                    val app = members.getOrNull(member) ?: return@Box
                     val reduceMotion = LocalReduceMotion.current
-                    val sourceIndex = slots.indexOf(draggingAppId)
-                    val destinationIndex = previewCell?.takeIf { sourceIndex >= 0 && !isDragging }
-                        ?.let { folderInsertionIndex(index, sourceIndex, it) } ?: index
-                    // The grid stays at its saved positions. Use its unshifted cells as the
-                    // hit targets and translate only the icons when the insertion cell changes.
+                    val destinationIndex = if (incoming == null && pickup != null && target != null)
+                        folderInsertionIndex(index, pickup.index, target) else index
                     val shift = if (destinationIndex == index) Offset.Zero else {
-                        val sourceCell = cells[index]?.coordinates
+                        val sourceCell = cell.coordinates
                         val destinationCell = cells[destinationIndex]?.coordinates
                         if (sourceCell?.isAttached == true && destinationCell?.isAttached == true)
                             sourceCell.localPositionOf(destinationCell, Offset.Zero)
                         else Offset.Zero
                     }
                     val previewOffset by key(app.id) {
-                        animateOffsetAsState(shift, if (reduceMotion) snap() else TwinMotion.spring(TwinMotion.Snap),
+                        animateOffsetAsState(shift, if (reduceMotion || incoming != null) snap() else TwinMotion.spring(TwinMotion.Snap),
                             label = "folder reorder")
                     }
-                    var cellCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-                    val gesture = if (!folderEdit || !editing) Modifier else Modifier
-                        .onGloballyPositioned { cellCoordinates = it }
-                        .pointerInput(app.id, folder.id) {
-                            awaitEachGesture {
-                                val down = awaitFirstDown(requireUnconsumed = false)
-                                if (draggingAppId != null || drag.active) return@awaitEachGesture
-                                val coordinates = cellCoordinates?.takeIf { it.isAttached } ?: return@awaitEachGesture
-                                val icon = iconBounds.takeUnless { it.isEmpty } ?: return@awaitEachGesture
-                                val held = awaitTouchSlopOrCancellation(down.id) { change, _ -> change.consume() } ?: return@awaitEachGesture
-                                val initial = coordinates.localToWindow(down.position)
-                                draggingAppId = app.id
-                                grabPoint = down.position
-                                haptic.perform(TwinHaptic.PickedUp)
-                                var cancelled = true
-                                try {
-                                    var change = held
-                                    while (true) {
-                                        val windowPoint = coordinates.localToWindow(change.position)
-                                        if (!carrying) {
-                                            val carry = latestCarryStart
-                                            if (carry != null && !cardBounds.isEmpty && !cardBounds.contains(windowPoint)) {
-                                                val iconAtPickup = Rect(toHome(icon.topLeft), icon.size)
-                                                drag.source = DragRegion(DropTarget.Library(app.id), iconAtPickup, app.id, page, folderId = folder.id)
-                                                drag.origin = toHome(initial)
-                                                drag.originPage = page
-                                                drag.moved = true
-                                                drag.landing.begin(scope, iconAtPickup.translate(-drag.rootOrigin),
-                                                    drag.origin - drag.rootOrigin, reduceMotion)
-                                                previewCell = null
-                                                carrying = true
-                                                carry()
-                                            } else {
-                                                dragOffset = change.position - down.position
-                                                previewCell = cells.entries.firstOrNull { (target, cell) ->
-                                                    target != index && cell.bounds.contains(windowPoint)
-                                                }?.key
-                                            }
-                                        }
-                                        if (carrying) {
-                                            drag.pointer = toHome(windowPoint)
-                                            drag.track(change.uptimeMillis, drag.pointer)
-                                        }
-                                        change.consume()
-                                        if (!change.pressed) {
-                                            cancelled = false
-                                            if (!carrying) previewCell?.let { target ->
-                                                latestOnReorder(app.id, target)
-                                                haptic.perform(TwinHaptic.Commit)
-                                            }
-                                            break
-                                        }
-                                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                                        val next = event.changes.firstOrNull { it.id == down.id }
-                                        if (dragEnding(next, event.changes.any { it.id != down.id && it.pressed }) == true) break
-                                        change = next ?: break
-                                    }
-                                } finally {
-                                    draggingAppId = null
-                                    dragOffset = Offset.Zero
-                                    previewCell = null
-                                    if (carrying) {
-                                        carrying = false
-                                        latestCarryFinish(cancelled)
-                                    }
-                                }
-                            }
-                        }
                     FolderChild(app, onLaunch, folderIconDp,
-                        launchBounds = { iconBounds.takeUnless { it.isEmpty }?.toAndroidBounds() },
-                        onIconBounds = { if (draggingAppId != app.id) iconBounds = it },
-                        onMenu = if (isDragging) null else {
-                            {
-                                val windowOffset = cellCoordinates?.takeIf { it.isAttached }?.let { it.positionOnScreen() - it.localToWindow(Offset.Zero) }
-                                    ?: Offset.Zero
-                                menuAnchor = iconBounds.translate(windowOffset).toAndroidBounds()
-                                menuApp = app.id
-                            }
+                        launchBounds = { cell.icon.takeUnless { it.isEmpty }?.toAndroidBounds() },
+                        onIconBounds = { cell.icon = it },
+                        onMenu = {
+                            val windowOffset = cell.coordinates?.takeIf { it.isAttached }
+                                ?.let { it.positionOnScreen() - it.localToWindow(Offset.Zero) } ?: Offset.Zero
+                            menuAnchor = cell.icon.translate(windowOffset).toAndroidBounds()
+                            menuApp = app.id
                         },
                         editing = folderEdit, onRemove = { onMoveOut(app.id, DropTarget.Remove) },
                         lifted = menuApp == app.id,
-                        reorderModifier = gesture.onGloballyPositioned { if (!folderEdit || !editing) cellCoordinates = it }
-                            .graphicsLayer {
-                                if (isDragging) {
-                                    translationX = dragOffset.x; translationY = dragOffset.y
-                                    val scale = if (reduceMotion) 1f else PressFeedback.LIFT
-                                    scaleX = scale; scaleY = scale
-                                    transformOrigin = TransformOrigin(grabPoint.x / this.size.width.coerceAtLeast(1f),
-                                        grabPoint.y / this.size.height.coerceAtLeast(1f))
-                                    alpha = if (carrying) 0f else 1f
-                                } else {
-                                    translationX = previewOffset.x
-                                    translationY = previewOffset.y
-                                }
-                            }.zIndex(if (isDragging) 1f else 0f))
+                        reorderModifier = Modifier.graphicsLayer {
+                            translationX = previewOffset.x
+                            translationY = previewOffset.y
+                        })
                 }
             }
-            if (duoCells) {
-                // Pages, the iPhone's way (27.b.8.7.80, the owner's word): past nine the folder
-                // turns sideways — pages of the same derived 3 × 3, the margins and the rows
-                // struck above and none of them moved, sliding inside the card where the grid
-                // scrolled down. The dots standing in the foot margin's own zone, centred in
-                // it, tell the page when there is more than one. A picked-up app stills the
-                // turning, so a reorder or a carry is never raced by a page sliding away
-                // under the finger.
-                val pages = remember(slots) { slots.chunked(9) }
-                val pagerState = rememberPagerState(pageCount = { pages.size })
+            if (pager != null) {
+                // The card owns edit drags. Ordinary swipes still belong to the pager.
                 Box(Modifier.fillMaxSize()) {
-                    HorizontalPager(pagerState, Modifier.fillMaxSize(),
-                        userScrollEnabled = draggingAppId == null) { pageIndex ->
+                    HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = held == null) { pageIndex ->
                         Column(Modifier.fillMaxSize().padding(start = gridPadH, end = gridPadH, top = 28.4.dp, bottom = 28.4.dp)) {
                             for (row in 0 until 3) {
                                 if (row > 0) Spacer(Modifier.height(folderRowGap))
@@ -615,19 +522,19 @@ internal fun FolderPanel(
                                     for (col in 0 until 3) {
                                         Box(Modifier.weight(1f).fillMaxHeight()) {
                                             val local = row * 3 + col
-                                            FolderCell(pageIndex * 9 + local, pages[pageIndex].getOrNull(local))
+                                            FolderCell(pageIndex * FOLDER_PAGE_SIZE + local)
                                         }
                                     }
                                 }
                             }
                         }
                     }
-                    if (pages.size > 1 || folderEdit) {
+                    if (pageCount > 1 || folderEdit) {
                         Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 11.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            repeat(pages.size) { index ->
+                            repeat(pageCount) { index ->
                                 Box(Modifier.size(6.dp).clip(CircleShape)
-                                    .background(Color.White.copy(alpha = if (index == pagerState.currentPage) .9f else .35f)))
+                                    .background(Color.White.copy(alpha = if (index == pager.currentPage) .9f else .35f)))
                             }
                         }
                     }
@@ -638,14 +545,33 @@ internal fun FolderPanel(
                 // measure alone.
                 Column(Modifier.padding(start = 15.dp, end = 15.dp, top = 23.dp, bottom = 15.dp)) {
                     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
-                    LazyVerticalGrid(if (folderLook.columns > 0) FolderColumns(folderLook.columns) else GridCells.Adaptive(84.dp), Modifier.fillMaxWidth().weight(1f).edgeFade(gridState), state = gridState,
+                    LazyVerticalGrid(FolderColumns(folderLook.columns), Modifier.fillMaxWidth().weight(1f).edgeFade(gridState), state = gridState,
                         contentPadding = PaddingValues(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(TwinSpace.SMALL.dp),
                         verticalArrangement = Arrangement.spacedBy(TwinSpace.COMPACT.dp)) {
-                        items(slots.size) { index -> FolderCell(index, slots[index]) }
+                        items(members.size) { index -> FolderCell(index) }
                     }
                 }
                 if (folderEdit) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 11.dp).size(6.dp)
                     .background(Color.White.copy(alpha = .9f), CircleShape))
+            }
+            // The lifted child replaces its grid copy and stays above the pager.
+            // Only this layer reads pointer motion, just like the original in-cell lift.
+            held?.let { pickup ->
+                if (!carrying) Box(Modifier.fillMaxSize(), contentAlignment = AbsoluteAlignment.TopLeft) {
+                    val width = with(LocalDensity.current) { pickup.cell.width.toDp() }
+                    val lift = if (LocalReduceMotion.current) 1f else PressFeedback.LIFT
+                    FolderChild(pickup.app, onLaunch, folderIconDp, launchBounds = { null },
+                        onIconBounds = {}, onMenu = null, editing = true, onRemove = {},
+                        reorderModifier = Modifier.width(width).graphicsLayer {
+                            val offset = pickup.offset
+                            translationX = offset.x
+                            translationY = offset.y
+                            scaleX = lift
+                            scaleY = lift
+                            transformOrigin = TransformOrigin(pickup.grab.x / this.size.width.coerceAtLeast(1f),
+                                pickup.grab.y / this.size.height.coerceAtLeast(1f))
+                        })
+                }
             }
         }
         // No resize handle any more (27.b.8.7.78): the corner arrow and its drag are gone at the
@@ -658,12 +584,38 @@ internal fun FolderPanel(
     }
 }
 
-private data class FolderReorderCell(val bounds: Rect, val coordinates: LayoutCoordinates)
+private fun folderWidth(size: FolderSize?, regular: Boolean): Float =
+    size?.width?.coerceIn(280f, if (regular) 640f else 520f) ?: if (regular) 293f else 296.9f
 
-/** The chosen number of columns, but never cells too narrow for an icon and its name (small cover screens). */
+private fun pagedFolder(columns: Int, width: Float) = columns <= 0 && width <= 400f
+
+/** Both the miniatures and a scrolling panel respect the user's column choice and
+ * the minimum icon width. Automatic wide folders keep their adaptive 84 dp cells. */
+internal fun Density.folderGridColumns(columns: Int, availableSize: Int, spacing: Int): Int {
+    val minimum = if (columns > 0) 76.dp else 84.dp
+    val fit = ((availableSize + spacing) / (minimum.roundToPx() + spacing)).coerceAtLeast(1)
+    return if (columns > 0) minOf(columns, fit) else fit
+}
+
+@Composable
+internal fun folderPreviewColumns(id: String): Int {
+    val look = LocalFolderLook.current
+    val size = look.sizes[id]
+    if (size == null && look.columns == 0) return 3
+    val config = LocalConfiguration.current
+    val density = LocalDensity.current
+    return remember(size, look.columns, config, density) {
+        val width = folderWidth(size, config.fitsRegularHomeLayout())
+        if (pagedFolder(look.columns, width)) 3 else with(density) {
+            val available = minOf(width.dp, config.screenWidthDp.dp).roundToPx() - 2 * 15.dp.roundToPx()
+            folderGridColumns(look.columns, available, TwinSpace.SMALL.dp.roundToPx())
+        }
+    }
+}
+
 private data class FolderColumns(val columns: Int) : GridCells {
-    override fun androidx.compose.ui.unit.Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): List<Int> {
-        val count = columns.coerceAtMost(((availableSize + spacing) / (76.dp.roundToPx() + spacing)).coerceAtLeast(1))
+    override fun Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): List<Int> {
+        val count = folderGridColumns(columns, availableSize, spacing)
         val cells = availableSize - spacing * (count - 1)
         return List(count) { cells / count + if (it < cells % count) 1 else 0 }
     }

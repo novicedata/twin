@@ -68,10 +68,16 @@ class FolderIconEditWindowTest {
         }
     }
 
-    private fun checkReorder(columns: Int) {
-        val folder = FolderEntry(newFolderId(), "Daily", listOf("a", "b", "c"))
+    private fun openForEditing(
+        columns: Int,
+        ids: List<String>,
+        missing: String? = null,
+        onCarryStart: (() -> Unit)? = null,
+        onCarryFinish: (Boolean) -> Unit = {},
+    ): androidx.compose.runtime.State<HomeLayout> {
+        val folder = FolderEntry(newFolderId(), "Daily", ids)
         val layout = mutableStateOf(HomeLayout(listOf(folder.id), emptyList(), folders = listOf(folder)))
-        val apps = folder.appIds.associateWith { id ->
+        val apps = folder.appIds.filterNot { it == missing }.associateWith { id ->
             AppEntry(id, id.uppercase(), Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888))
         }
         val drag = HomeDragState()
@@ -79,14 +85,93 @@ class FolderIconEditWindowTest {
             CompositionLocalProvider(LocalSolidGlass provides true, LocalFolderLook provides FolderLook(columns = columns)) {
                 FolderPanel(layout.value.folders.single(), apps, drag, 0, emptyList(), emptyList(), {},
                     onRename = {}, onLaunch = { _, _ -> }, onMoveOut = { _, _ -> },
-                    onReorder = { id, target -> layout.value = moveFolderApp(layout.value, folder.id, id, target) })
+                    onReorder = { id, target -> layout.value = moveFolderApp(layout.value, folder.id, id, target) },
+                    onCarryStart = onCarryStart, onCarryFinish = { cancelled ->
+                        onCarryFinish(cancelled)
+                        drag.clear()
+                        drag.landing.drop()
+                    })
             }
         }
         compose.onNodeWithTag("folder-child-a").performSemanticsAction(SemanticsActions.OnLongClick) { it() }
         compose.onNodeWithText("Edit Home Screen").performClick()
         // Edit mode carries no Done button any more (27.b.8.12.47): closing the folder leaves it.
         compose.onNodeWithTag("folder-edit-done").assertDoesNotExist()
+        return layout
+    }
 
+    @Test fun holdingJustBeyondEitherSideMovesBetweenPagesInOneGesturePerDrop() {
+        val ids = ('a'..'j').map { it.toString() }
+        var carries = 0
+        val layout = openForEditing(0, ids, onCarryStart = { carries++ })
+        val panel = compose.onNodeWithTag("folder-panel")
+        val origin = panel.fetchSemanticsNode().boundsInRoot.topLeft
+        val card = compose.onNodeWithTag("folder-panel-content").fetchSemanticsNode().boundsInRoot
+        fun source() = compose.onNodeWithTag("folder-child-a").fetchSemanticsNode().boundsInRoot.center - origin
+        val from = source()
+        val overshoot = with(compose.density) { 8.dp.toPx() }
+        val right = Offset(card.right - origin.x + overshoot, from.y)
+        val left = Offset(card.left - origin.x - overshoot, from.y)
+
+        panel.performTouchInput { down(from); moveTo(right) }
+        compose.mainClock.advanceTimeBy(FOLDER_TURN_MS + 100)
+        compose.runOnIdle { assertEquals(ids, layout.value.folders.single().appIds) }
+        // No further move event. The finger lifts over the empty tail of page two.
+        panel.performTouchInput { up() }
+        compose.runOnIdle { assertEquals(ids.drop(1) + "a", layout.value.folders.single().appIds) }
+
+        val back = source()
+        panel.performTouchInput { down(back); moveTo(left) }
+        compose.mainClock.advanceTimeBy(FOLDER_TURN_MS + 100)
+        panel.performTouchInput { moveTo(Offset(card.center.x - origin.x, from.y)); up() }
+        compose.runOnIdle {
+            assertEquals(listOf("b", "a") + ids.drop(2), layout.value.folders.single().appIds)
+            assertEquals(0, carries)
+        }
+    }
+
+    @Test fun continuousHoldCrossesTwoPagesAndPreservesAnUnresolvedId() {
+        val ids = listOf("a", "missing") + ('b'..'s').map { it.toString() }
+        val layout = openForEditing(0, ids, missing = "missing")
+        val panel = compose.onNodeWithTag("folder-panel")
+        val origin = panel.fetchSemanticsNode().boundsInRoot.topLeft
+        val card = compose.onNodeWithTag("folder-panel-content").fetchSemanticsNode().boundsInRoot
+        fun center(id: String) = compose.onNodeWithTag("folder-child-$id").fetchSemanticsNode().boundsInRoot.center - origin
+        val from = center("a")
+        assertEquals(card.center.x - origin.x, center("b").x, 2f)
+        panel.performTouchInput { down(from); moveTo(Offset(card.right - origin.x - 2f, from.y)) }
+        compose.mainClock.advanceTimeBy(2 * FOLDER_TURN_MS + 150)
+        panel.performTouchInput { up() }
+        compose.runOnIdle { assertEquals(ids.drop(1) + "a", layout.value.folders.single().appIds) }
+    }
+
+    @Test fun cancelledEdgeHoldDoesNotTurnOrDropAndMovingFartherOutCarriesOnce() {
+        val ids = ('a'..'j').map { it.toString() }
+        var starts = 0
+        val finishes = mutableListOf<Boolean>()
+        val layout = openForEditing(0, ids, onCarryStart = { starts++ }, onCarryFinish = { finishes.add(it) })
+        val panel = compose.onNodeWithTag("folder-panel")
+        val origin = panel.fetchSemanticsNode().boundsInRoot.topLeft
+        val card = compose.onNodeWithTag("folder-panel-content").fetchSemanticsNode().boundsInRoot
+        val from = compose.onNodeWithTag("folder-child-a").fetchSemanticsNode().boundsInRoot.center - origin
+        val edge = Offset(card.right - origin.x - 2f, from.y)
+        panel.performTouchInput { down(from); moveTo(edge); cancel() }
+        compose.mainClock.advanceTimeBy(FOLDER_TURN_MS + 100)
+        compose.runOnIdle {
+            assertEquals(ids, layout.value.folders.single().appIds)
+            assertEquals(0, starts)
+        }
+        val outside = Offset(from.x, card.bottom - origin.y + 20f)
+        panel.performTouchInput { down(from); moveTo(edge); moveTo(outside); up() }
+        compose.runOnIdle {
+            assertEquals(1, starts)
+            assertEquals(listOf(false), finishes)
+            assertEquals(ids, layout.value.folders.single().appIds)
+        }
+    }
+
+    private fun checkReorder(columns: Int) {
+        val layout = openForEditing(columns, listOf("a", "b", "c"))
         val panel = compose.onNodeWithTag("folder-panel")
         val origin = panel.fetchSemanticsNode().boundsInRoot.topLeft
         val from = compose.onNodeWithTag("folder-child-a").fetchSemanticsNode().boundsInRoot.center - origin - Offset(8f, 8f)

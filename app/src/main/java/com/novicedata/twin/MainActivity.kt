@@ -431,6 +431,7 @@ class MainActivity : ComponentActivity() {
                 if (spotlightVisible.value && !reduceMotion) spotlightOpenSpring()
                 else MotionSpeed.spring(.86f, androidx.compose.animation.core.Spring.StiffnessMediumLow))
             val iconTint = if (state.iconTintFromWallpaper) wallpaperIconTint(wallpaperTone)?.toLong()?.and(0xFFFFFFFFL) ?: state.iconTint else state.iconTint
+            val folderEditing = rememberGateOpen(FeatureGate.FOLDER_EDITING)
             val librarySearch = androidx.compose.runtime.remember(homeRequests.intValue) { LibrarySearchLayer() }
             androidx.compose.runtime.CompositionLocalProvider(
                 LocalLibrarySearch provides librarySearch,
@@ -438,7 +439,8 @@ class MainActivity : ComponentActivity() {
                 LocalWallpaperField provides wallpaperField,
                 LocalGlassLook provides GlassLook(state.widgetGlass, state.glassOutline),
                 LocalSolidGlass provides solidGlass,
-                LocalFolderLook provides FolderLook(state.folderColumns, state.folderBackground),
+                LocalFolderLook provides FolderLook(state.folderColumns, state.folderBackground,
+                    if (folderEditing) state.folderSizes else emptyMap()),
                 LocalLabelSize provides state.labelSize,
                 LocalDeviceStatus provides deviceStatus,
                 LocalReduceMotion provides reduceMotion,
@@ -550,7 +552,7 @@ class MainActivity : ComponentActivity() {
                 HomeFolderOverlay(overlays = homeOverlays,
                     appsById = androidx.compose.runtime.remember(state.apps) { state.apps.associateBy { it.id } },
                     state = state, model = model, homePages = state.homePages, drag = homeDrag,
-                    folderEditing = rememberGateOpen(FeatureGate.FOLDER_EDITING),
+                    folderEditing = folderEditing,
                     focusLock = LocalFocusLock.current, focus = androidx.compose.ui.platform.LocalFocusManager.current,
                     keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current,
                     haptic = androidx.compose.ui.platform.LocalHapticFeedback.current, homeEdit = homeEditMode,

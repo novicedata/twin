@@ -67,22 +67,41 @@ class FolderEditingTest {
         val before = HomeLayout(listOf(folderId), listOf("d0", "d1", "d2", "d3", "d4", "d5"), folders = listOf(folder))
         val after = removeAppFromFolder(before, folderId, "b", DropTarget.Dock(0))
         assertEquals(listOf("b", "d1", "d2", "d3", "d4", "d5"), after.dock)
-        assertEquals(listOf("a", "d0"), after.folder(folderId)?.slots())
+        assertEquals(listOf("a", "d0"), after.folder(folderId)?.appIds)
         assertEquals(before.slots, after.slots)
         assertSame(before, removeAppFromFolder(before, folderId, "b", DropTarget.Dock(6)))
     }
 
-    @Test fun insertingAndMovingToEmptyFolderSlotsSurviveReload() {
+    @Test fun droppingInTheLastPageTailAppendsWithoutSavingGaps() {
         val folder = FolderEntry(folderId, "Group", listOf("a", "b", "c"))
         val layout = HomeLayout(listOf(folderId), emptyList(), folders = listOf(folder))
         val inserted = moveFolderApp(layout, folderId, "a", 2)
-        assertEquals(listOf("b", "c", "a"), inserted.folder(folderId)?.slots())
+        assertEquals(listOf("b", "c", "a"), inserted.folder(folderId)?.appIds)
         assertEquals(layout, moveFolderApp(inserted, folderId, "a", 0))
         val moved = moveFolderApp(inserted, folderId, "b", 5)
         val loaded = LayoutHistory.decodeLayout(LayoutHistory.encodeLayout(moved))
-        assertEquals(listOf("c", "a", null, null, null, "b"), loaded.folder(folderId)?.slots())
         assertEquals(listOf("c", "a", "b"), loaded.folder(folderId)?.appIds)
         assertSame(moved, moveFolderApp(moved, folderId, "b", 9))
+    }
+
+    @Test fun legacyGapsDisappearAcrossPagesWithoutChangingHomeOrTheDock() {
+        val folder = FolderEntry(folderId, "Group", List(10) { "app$it" })
+        val layout = HomeLayout(listOf(null, folderId, null, "outside"), listOf("dock", null, null, null), folders = listOf(folder))
+        val saved = LayoutHistory.encodeLayout(layout)
+        saved.getJSONArray("folders").getJSONObject(0).put("emptySlots", org.json.JSONArray(listOf(1, 8, 10)))
+        val loaded = LayoutHistory.decodeLayout(saved)
+        assertEquals(folder, loaded.folders.single())
+        assertEquals(layout.slots, loaded.slots)
+        assertEquals(layout.dock, loaded.dock)
+        assertTrue(!loaded.folders.single().toFolderJson().has("emptySlots"))
+        val moved = moveFolderApp(loaded, folderId, "app9", 1)
+        assertEquals(listOf("app0", "app9") + folder.appIds.subList(1, 9), moved.folders.single().appIds)
+        assertEquals(loaded, moveFolderApp(moved, folderId, "app9", 17))
+        assertSame(loaded, moveFolderApp(loaded, folderId, "app9", 17))
+        assertSame(loaded, moveFolderApp(loaded, folderId, "app0", 18))
+        val removed = removeAppFromFolder(loaded, folderId, "app1", DropTarget.Remove)
+        assertEquals(folder.appIds - "app1", removed.folders.single().appIds)
+        assertEquals(folder.appIds - "app1" + "new", addAppToFolder(removed, folderId, "new").folders.single().appIds)
     }
 
     @Test fun carryingToAnOccupiedHomeCellOrRemovingCommitsOnlyThatDrop() {
@@ -93,7 +112,7 @@ class FolderEditingTest {
         assertEquals(listOf("a", "outside", "c"), swapped.folder(folderId)?.appIds)
         val removed = removeAppFromFolder(layout, folderId, "b", DropTarget.Remove)
         assertEquals(layout.slots, removed.slots)
-        assertEquals(listOf("a", null, "c"), removed.folder(folderId)?.slots())
+        assertEquals(listOf("a", "c"), removed.folder(folderId)?.appIds)
         assertSame(layout, removeAppFromFolder(layout, folderId, "b", DropTarget.Home(0)))
     }
 

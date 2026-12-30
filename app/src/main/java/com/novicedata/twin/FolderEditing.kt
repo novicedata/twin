@@ -6,28 +6,19 @@ import org.json.JSONObject
 
 private const val FOLDER_PREFIX = "folder:"
 
-data class FolderEntry(val id: String, val title: String, val appIds: List<String>, val emptySlots: List<Int> = emptyList()) {
-    internal fun slots(): List<String?> {
-        if (emptySlots.isEmpty()) return appIds
-        val gaps = emptySlots.toHashSet()
-        val apps = appIds.iterator()
-        return List(appIds.size + gaps.size) { index -> if (index in gaps) null else apps.next() }
-    }
+/** Home may have gaps. A folder always uses the tile's packed, row-major app order. */
+data class FolderEntry(val id: String, val title: String, val appIds: List<String>)
 
-    internal fun withSlots(slots: List<String?>): FolderEntry {
-        val kept = slots.dropLastWhile { it == null }
-        return copy(appIds = kept.filterNotNull(), emptySlots = kept.indices.filter { kept[it] == null })
-    }
-}
+internal const val FOLDER_PAGE_SIZE = 9
 
 internal fun FolderEntry.toFolderJson() = JSONObject().put("id", id).put("title", title)
-    .put("apps", JSONArray(appIds)).apply { if (emptySlots.isNotEmpty()) put("emptySlots", JSONArray(emptySlots)) }
+    .put("apps", JSONArray(appIds))
 
 internal fun readFolderJson(json: JSONObject): FolderEntry {
+    // Older layouts, undo snapshots and backups already store the complete order in
+    // "apps". Ignore their optional "emptySlots" so opening one also closes old gaps.
     val apps = json.getJSONArray("apps")
-    val gaps = json.optJSONArray("emptySlots")?.let { a -> List(a.length()) { a.getInt(it) } }.orEmpty()
-    require(gaps.distinct().size == gaps.size && gaps.all { it in 0 until apps.length() + gaps.size - 1 })
-    return FolderEntry(json.getString("id"), json.getString("title"), List(apps.length()) { apps.getString(it) }, gaps)
+    return FolderEntry(json.getString("id"), json.getString("title"), List(apps.length()) { apps.getString(it) })
 }
 
 fun newFolderId(): String = FOLDER_PREFIX + UUID.randomUUID()
@@ -57,7 +48,7 @@ fun createFolder(
     var next = layout.withoutShortcut(firstAppId).withoutShortcut(secondAppId)
     next = next.withSlot(targetIndex, folder.id)
     return next.copy(
-        folders = next.folders + folder.copy(appIds = listOf(firstAppId, secondAppId), emptySlots = emptyList()))
+        folders = next.folders + folder.copy(appIds = listOf(firstAppId, secondAppId)))
 }
 
 /**
@@ -89,11 +80,9 @@ fun addAppToFolder(layout: HomeLayout, folderId: String, appId: String, index: I
     val cleared = if (sourceFolder != null) removeAppFromFolder(layout, sourceFolder.id, appId, DropTarget.Remove)
         else layout.withoutShortcut(appId)
     val folder = cleared.folder(folderId) ?: return layout
-    val slots = folder.slots().toMutableList()
-    val vacancy = slots.indexOf(null)
-    if (index == null && vacancy >= 0) slots[vacancy] = appId
-    else slots.add((index ?: slots.size).coerceIn(0, slots.size), appId)
-    return cleared.copy(folders = cleared.folders.map { if (it.id == folderId) it.withSlots(slots) else it })
+    val members = folder.appIds.toMutableList()
+    members.add((index ?: members.size).coerceIn(0, members.size), appId)
+    return cleared.copy(folders = cleared.folders.map { if (it.id == folderId) it.copy(appIds = members) else it })
 }
 
 /**
@@ -116,14 +105,14 @@ internal fun folderInsertionIndex(index: Int, from: Int, to: Int): Int = when {
 
 fun moveFolderApp(layout: HomeLayout, folderId: String, appId: String, index: Int): HomeLayout {
     val folder = layout.folder(folderId) ?: return layout
-    val slots = folder.slots()
-    val from = slots.indexOf(appId)
-    // The last page can contain empty cells after its final saved app.
-    val pageEnd = ((slots.size + 8) / 9) * 9
-    if (from < 0 || index !in 0 until pageEnd || from == index) return layout
-    val reordered = MutableList<String?>(maxOf(slots.size, index + 1)) { null }
-    slots.forEachIndexed { oldIndex, member -> reordered[folderInsertionIndex(oldIndex, from, index)] = member }
-    return layout.copy(folders = layout.folders.map { if (it.id == folderId) it.withSlots(reordered) else it })
+    val members = folder.appIds
+    val from = members.indexOf(appId)
+    // A drop in the unused tail of the last page means "last", never a new gap.
+    if (from < 0 || index < 0 || index / FOLDER_PAGE_SIZE > members.lastIndex / FOLDER_PAGE_SIZE) return layout
+    val to = index.coerceAtMost(members.lastIndex)
+    if (from == to) return layout
+    val reordered = members.toMutableList().apply { add(to, removeAt(from)) }
+    return layout.copy(folders = layout.folders.map { if (it.id == folderId) it.copy(appIds = reordered) else it })
 }
 
 /** Replaces a folder's whole member order at once, e.g. for a "Sort A-Z" action - [appIds] must be exactly the
@@ -131,7 +120,7 @@ fun moveFolderApp(layout: HomeLayout, folderId: String, appId: String, index: In
 fun reorderFolder(layout: HomeLayout, folderId: String, appIds: List<String>): HomeLayout {
     val folder = layout.folder(folderId) ?: return layout
     if (appIds.size != folder.appIds.size || appIds.toSet() != folder.appIds.toSet()) return layout
-    return layout.copy(folders = layout.folders.map { if (it.id == folderId) it.copy(appIds = appIds, emptySlots = emptyList()) else it })
+    return layout.copy(folders = layout.folders.map { if (it.id == folderId) it.copy(appIds = appIds) else it })
 }
 
 fun removeAppFromFolder(layout: HomeLayout, folderId: String, appId: String, target: DropTarget, appRows: Int = MAX_APP_ROWS, dockCapacity: Int = STANDARD_DOCK_SLOTS): HomeLayout {
@@ -161,11 +150,10 @@ fun removeAppFromFolder(layout: HomeLayout, folderId: String, appId: String, tar
             else -> return layout
         }
         return swapped.copy(folders = swapped.folders.map {
-            if (it.id == folderId) it.withSlots(it.slots().map { child -> if (child == appId) occupant else child }) else it
+            if (it.id == folderId) it.copy(appIds = it.appIds.map { child -> if (child == appId) occupant else child }) else it
         })
     }
-    val remainingSlots = folder.slots().map { it?.takeUnless(appId::equals) }
-    val remaining = remainingSlots.filterNotNull()
+    val remaining = folder.appIds - appId
     var next = when (remaining.size) {
         0 -> layout.withoutShortcut(folderId).copy(folders = layout.folders.filterNot { it.id == folderId })
         1 -> (folderCell?.let { layout.withSlot(it, remaining.single()) }
@@ -175,7 +163,7 @@ fun removeAppFromFolder(layout: HomeLayout, folderId: String, appId: String, tar
                 layout.copy(dock = layout.dock.mapIndexed { i, id -> if (i == dockIndex) remaining.single() else id })
             } ?: layout)
             .copy(folders = layout.folders.filterNot { it.id == folderId })
-        else -> layout.copy(folders = layout.folders.map { if (it.id == folderId) it.withSlots(remainingSlots) else it })
+        else -> layout.copy(folders = layout.folders.map { if (it.id == folderId) it.copy(appIds = remaining) else it })
     }
     if (target == DropTarget.Remove) return next
     if (target is DropTarget.Home && target.index == folderCell) return layout

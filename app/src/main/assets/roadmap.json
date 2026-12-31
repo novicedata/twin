@@ -1200,6 +1200,18 @@
           "status": "done"
         }
       ]
+    },
+    {
+      "release": "1.0.20",
+      "items": [
+        {
+          "icon": "search",
+          "color": "#32ADE6",
+          "title": "Search capsule · 검색 알약 · 搜索胶囊",
+          "detail": "The search capsule now stays black until it is almost in place, then fades to glass. 검색 알약이 거의 제자리에 닿을 때까지 검정을 유지하다가 유리로 서서히 바뀝니다. 搜索胶囊会保持黑色直到接近到位，然后渐变为玻璃。",
+          "status": "done"
+        }
+      ]
     }
   ]
 }

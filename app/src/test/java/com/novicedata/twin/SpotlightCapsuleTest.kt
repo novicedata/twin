@@ -13,11 +13,12 @@ class SpotlightCapsuleTest {
     private fun progressAt(ms: Long) = spring.getValueFromNanos(ms * 1_000_000L, zero, one, zero).value
 
     @Test
-    fun `only the initial fade is solid black and the glass stays clear on rebound and back preview`() {
+    fun `black holds until ninety percent and the glass stays clear on rebound and back preview`() {
         assertEquals(1f, spotlightBlackAlpha(1f / 12f), 0f)
-        assertTrue(spotlightBlackAlpha(progressAt(50)) in .8f..1f)
-        assertTrue(spotlightBlackAlpha(progressAt(100)) in .2f..0.6f)
-        assertTrue(spotlightBlackAlpha(progressAt(150)) in 0f..0.2f)
+        assertEquals(1f, spotlightBlackAlpha(.65f), 0f)
+        assertEquals(1f, spotlightBlackAlpha(.9f), 0f)
+        assertTrue(spotlightBlackAlpha(.95f) in .2f..0.8f)
+        assertEquals(0f, spotlightBlackAlpha(1f), 0f)
         assertEquals(0f, spotlightBlackAlpha(progressAt(290)), 0f)
         val shown = OverlayBack.shown(1f, 1f)
         assertEquals(0f, spotlightBlackAlpha(OverlayBack.unpreviewed(shown, 1f)), 0f)

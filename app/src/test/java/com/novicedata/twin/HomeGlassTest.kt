@@ -240,21 +240,28 @@ class HomeGlassTest {
         compose.runOnIdle { assertEquals(1, captures) }
     }
 
-    @Test fun descendingBlackCoverRevealsTheGradientAndReverses() {
-        val progress = mutableStateOf(.5f)
+    @Test fun capsuleFadesInBlackThenRevealsTheGradientAndReverses() {
+        val progress = mutableStateOf(0f)
         compose.setContent {
-            Box(Modifier.size(160.dp, 80.dp).testTag("pill").background(Color.White).background(spotlightPillTint)) {
-                SpotlightBlackCover { progress.value }
-            }
+            Box(Modifier.size(160.dp, 80.dp).testTag("pill").background(Color.White)
+                .spotlightCapsuleFade { progress.value }.background(spotlightPillTint))
         }
         val pill = compose.onNodeWithTag("pill")
-        for (p in listOf(.5f, .825f, 1f, .825f, .5f)) {
+        fun check(p: Float, top: Float, bottom: Float) {
             compose.runOnIdle { progress.value = p }
             val pixels = pill.captureToImage().toPixelMap()
             val x = pixels.width / 2
-            assertTrue(pixels[x, 1].red < .1f)
-            assertEquals(1f - spotlightBlackAlpha(p), pixels[x, pixels.height - 1].red, .04f)
+            assertEquals("top at $p", top, pixels[x, 1].red, .05f)
+            assertEquals("bottom at $p", bottom, pixels[x, pixels.height - 1].red, .05f)
         }
+        check(0f, 1f, 1f)
+        check(1f / 24f, .5f, .5f)
+        check(1f / 12f, 0f, 0f)
+        check(.5f, .02f, .43f)
+        check(1f, .04f, 1f)
+        check(1.02f, .04f, 1f)
+        check(.5f, .02f, .43f)
+        check(1f / 12f, 0f, 0f)
     }
 
     @Test fun searchGradientClearsAtTheFootAndResultsTransmitTheScene() {

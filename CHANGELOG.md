@@ -9,6 +9,11 @@ from 27.b.1.4.3 this fork numbered its builds IOS.b.MAJOR.MINOR.BUILD. This file
 release sorts correctly and installs over the one before it.
 Twin shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [1.0.19] - Unreleased
+
+### Added
+- **Search capsule · 검색 알약 · 搜索胶囊** The search bar grows from a dot again. Its lower edge fades from black to glass while the results stay grey. 검색창이 다시 작은 점에서 펼쳐집니다. 검은 검색창 아래쪽이 서서히 투명해지고 검색 결과는 회색을 유지합니다. 搜索栏再次从小圆点展开，底部由黑色渐变为透明玻璃，搜索结果面板保持灰色。 <!-- beta 0 -->
+
 ## [1.0.18] - Unreleased
 
 ### Added

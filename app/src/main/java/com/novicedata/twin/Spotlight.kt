@@ -46,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.focus.FocusRequester
@@ -53,7 +54,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
@@ -98,10 +98,17 @@ internal fun spotlightOpenSpring() = MotionSpeed.spring(.77f, 280f, visibilityTh
 internal fun spotlightOffsetY(p: Float, travel: Float) = -travel * (1f - p) * (1f - .3f * p)
 internal fun spotlightPanelScale(p: Float) = 1f - .33f * (1f - p)
 
-// Stay black until the last part of the descent. Reverse on close and
-// clamp the spring rebound so it cannot darken the glass a second time.
+// At the same frames the pill spans 212 / 363 / 464 px of its final 544.
+// It fills vertically while still attached to the edge, then flattens out.
+internal fun spotlightWidthGrowth(p: Float) = p + .42f * kotlin.math.sqrt(p) * (1f - p) * (1f - p)
+internal fun spotlightHeightGrowth(p: Float) = p * (3f - 2f * p)
+
+// Keep the original short fade-in. Once opaque, ease the black fill away
+// over the remaining distance and retrace the same curve on reversal.
+private const val PILL_FADE_IN_END = 1f / 12f
+
 internal fun spotlightBlackAlpha(progress: Float): Float {
-    val t = ((progress - .65f) / .35f).coerceIn(0f, 1f)
+    val t = ((progress - PILL_FADE_IN_END) / (1f - PILL_FADE_IN_END)).coerceIn(0f, 1f)
     return 1f - t * t * (3f - 2f * t)
 }
 
@@ -395,7 +402,12 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
             val pillHeight = if (cover) 92.dp else 88.dp
             val panelGap = if (cover) 11.dp else 14.dp
             val pillShape = RoundedCornerShape(50)
-            val travel = with(androidx.compose.ui.platform.LocalDensity.current) { (pillTop + pillHeight).toPx() }
+            // The drop starts at screen centre (x ≈ 360) and moves over the
+            // column (x ≈ 308) as it stretches. The inner column is centred.
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            val startOffset = if (cover) with(density) { (rightInset - leftInset).toPx() / 2 } else 0f
+            val dotPx = with(density) { 24.dp.toPx() }
+            val travel = with(density) { (pillTop + pillHeight).toPx() }
             val still = LocalReduceMotion.current
             Box(Modifier.fillMaxWidth().height(pillHeight)) {
                 // Sample at the resting bounds, outside the drop transform. Typing, the
@@ -415,58 +427,58 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
                     baked != null -> Modifier.drawBehind { drawImage(baked) }
                     else -> Modifier.background(spotlightPillTint, pillShape).twinGlassTrim(pillShape)
                 }
-                Box(Modifier.fillMaxSize().graphicsLayer {
-                    // Uniform scaling keeps the ends round and both edges aligned
-                    // with the results, even on the narrow cover screen.
-                    shape = pillShape
-                    clip = true
-                    val p = progress().coerceAtLeast(0f)
-                    if (still) {
-                        alpha = OverlayBack.unpreviewed(p)
-                    } else {
+                Row(Modifier.fillMaxSize()
+                    .graphicsLayer {
+                        val p = progress().coerceAtLeast(0f)
+                        shape = pillShape
+                        clip = true
+                        if (still) {
+                            alpha = OverlayBack.unpreviewed(p)
+                            return@graphicsLayer
+                        }
+                        val growth = spotlightWidthGrowth(p)
+                        val dotScaleX = (dotPx / size.width).coerceAtMost(1f)
+                        val dotScaleY = (dotPx / size.height).coerceAtMost(1f)
                         transformOrigin = TransformOrigin(.5f, 1f)
+                        translationX = startOffset * (1f - growth)
                         translationY = spotlightOffsetY(p, travel)
-                        scaleX = spotlightPanelScale(p)
-                        scaleY = scaleX
+                        scaleX = dotScaleX + (1f - dotScaleX) * growth
+                        scaleY = dotScaleY + (1f - dotScaleY) * spotlightHeightGrowth(p)
+                    }.testTag("spotlight-pill")
+                    .then(if (still) Modifier else Modifier.spotlightCapsuleFade(progress))
+                    .then(pillSurface)
+                    // The whole capsule is the tap target, not just the text line.
+                    .clickable(remember { MutableInteractionSource() }, null) { fieldScope.launch { raiseKeyboard() } }
+                    .padding(start = if (cover) 34.dp else TwinSpace.XXL.dp,
+                        end = if (cover) 22.dp else TwinSpace.SMALL.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) {
+                        if (query.isEmpty()) Text(stringResource(R.string.search), color = Color.White.copy(alpha = .55f), fontSize = 20.sp)
+                        BasicTextField(query, { query = it }, Modifier.fillMaxWidth().focusRequester(focus)
+                            .onFocusChanged { fieldFocused = it.isFocused }.testTag("spotlight-field"),
+                            singleLine = true, textStyle = TextStyle(fontFamily = TwinFonts.Text, color = Color.White, fontSize = 20.sp), cursorBrush = SolidColor(Color.White),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(onSearch = {
+                                when {
+                                    hits.isNotEmpty() -> launch(hits.first())
+                                    // The order the results are drawn in: Twin's own settings, then the phone's.
+                                    twinHits.isNotEmpty() -> twinHits.first().let { hit -> onClose(); onOpenTwinSetting(hit.page, hit.focus) }
+                                    settingHits.isNotEmpty() -> openSetting(settingHits.first())
+                                    q.isNotEmpty() -> { onClose(); openEnterSearch(context, state, q) }
+                                }
+                            }))
                     }
-                }.testTag("spotlight-pill")) {
-                    Row(Modifier.fillMaxSize().then(pillSurface)
-                        // The whole capsule is the tap target, not just the text line.
-                        .clickable(remember { MutableInteractionSource() }, null) { fieldScope.launch { raiseKeyboard() } }
-                        .padding(start = if (cover) 34.dp else TwinSpace.XXL.dp,
-                            end = if (cover) 22.dp else TwinSpace.SMALL.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) {
-                            if (query.isEmpty()) Text(stringResource(R.string.search), color = Color.White.copy(alpha = .55f), fontSize = 20.sp)
-                            BasicTextField(query, { query = it }, Modifier.fillMaxWidth().focusRequester(focus)
-                                .onFocusChanged { fieldFocused = it.isFocused }.testTag("spotlight-field"),
-                                singleLine = true, textStyle = TextStyle(fontFamily = TwinFonts.Text, color = Color.White, fontSize = 20.sp), cursorBrush = SolidColor(Color.White),
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                keyboardActions = KeyboardActions(onSearch = {
-                                    when {
-                                        hits.isNotEmpty() -> launch(hits.first())
-                                        // The order the results are drawn in: Twin's own settings, then the phone's.
-                                        twinHits.isNotEmpty() -> twinHits.first().let { hit -> onClose(); onOpenTwinSetting(hit.page, hit.focus) }
-                                        settingHits.isNotEmpty() -> openSetting(settingHits.first())
-                                        q.isNotEmpty() -> { onClose(); openEnterSearch(context, state, q) }
-                                    }
-                                }))
-                        }
-                        // The capsule holds the words and their clearing alone (27.b.8.9.1, at the owner's
-                        // word): the first build's run chip and top-hit icon at its right end read on the
-                        // device as results floating in the search field itself, over the panel's head.
-                        if (query.isNotEmpty()) Box(Modifier.minimumInteractiveComponentSize().size(44.dp).clip(CircleShape).clickable { query = "" }, contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.Cancel, stringResource(R.string.clear_text), tint = Color.White.copy(alpha = .6f), modifier = Modifier.size(20.dp))
-                        } else {
-                            // The microphone's seat, at the capsule's right end while nothing is typed.
-                            Box(Modifier.size(TwinTouch.MIN.dp), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Rounded.Mic, null, tint = Color.White.copy(alpha = .75f), modifier = Modifier.size(24.dp))
-                            }
+                    // The capsule holds the words and their clearing alone (27.b.8.9.1, at the owner's
+                    // word): the first build's run chip and top-hit icon at its right end read on the
+                    // device as results floating in the search field itself, over the panel's head.
+                    if (query.isNotEmpty()) Box(Modifier.minimumInteractiveComponentSize().size(44.dp).clip(CircleShape).clickable { query = "" }, contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Cancel, stringResource(R.string.clear_text), tint = Color.White.copy(alpha = .6f), modifier = Modifier.size(20.dp))
+                    } else {
+                        // The microphone's seat, at the capsule's right end while nothing is typed.
+                        Box(Modifier.size(TwinTouch.MIN.dp), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.Mic, null, tint = Color.White.copy(alpha = .75f), modifier = Modifier.size(24.dp))
                         }
                     }
-                    // The transform clips the field now. Use the former clip layer
-                    // for a single solid fill, faded without an offscreen buffer.
-                    if (!still) SpotlightBlackCover(progress)
                 }
             }
 
@@ -591,13 +603,18 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
     }
 }
 
-@Composable
-internal fun BoxScope.SpotlightBlackCover(progress: () -> Float) {
-    Spacer(Modifier.matchParentSize().graphicsLayer {
-        compositingStrategy = CompositingStrategy.ModulateAlpha
-        alpha = spotlightBlackAlpha(OverlayBack.unpreviewed(progress()))
-    }.background(Color.Black))
-}
+// Inside the pill clip only. Keep the field and its glass in the second
+// layer so the fade draws at most one solid rect over the recorded content.
+// During the initial fade-in there is only black, so no group alpha is needed.
+internal fun Modifier.spotlightCapsuleFade(progress: () -> Float) = drawWithContent {
+    val p = OverlayBack.unpreviewed(progress())
+    if (p < PILL_FADE_IN_END) {
+        drawRect(Color.Black, alpha = p / PILL_FADE_IN_END)
+    } else {
+        drawContent()
+        if (p < 1f) drawRect(Color.Black, alpha = spotlightBlackAlpha(p))
+    }
+}.graphicsLayer()
 
 /** Leave the lower edge clear while keeping the text on dark ink. */
 internal val spotlightPillTint: Brush = Brush.verticalGradient(

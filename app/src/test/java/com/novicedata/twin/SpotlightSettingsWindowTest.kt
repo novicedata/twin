@@ -4,11 +4,17 @@ import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -18,6 +24,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -83,19 +90,44 @@ class SpotlightSettingsWindowTest {
         fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val pill = bounds("spotlight-pill")
         val panel = bounds("spotlight-panel")
+        val dot = with(compose.density) { 24.dp.toPx() }
+        val startOffset = with(compose.density) { 34.dp.toPx() }
         for (p in listOf(.23f, .58f, .9f, 1.02f)) {
             compose.runOnIdle { progress.value = p }
             val movingPill = bounds("spotlight-pill")
             val movingPanel = bounds("spotlight-panel")
             assertEquals("gap at $p", panel.top - pill.bottom, movingPanel.top - movingPill.bottom, 1f)
-            assertEquals("left at $p", movingPanel.left, movingPill.left, 1f)
-            assertEquals("right at $p", movingPanel.right, movingPill.right, 1f)
-            assertEquals("width at $p", pill.width * spotlightPanelScale(p), movingPill.width, 1f)
-            assertTrue("panel at $p", (movingPanel.width - panel.width) * (p - 1f) > 0f)
+            val growth = spotlightWidthGrowth(p)
+            assertEquals("pill width at $p", dot + (pill.width - dot) * growth, movingPill.width, 1f)
+            assertEquals("pill center at $p", pill.center.x + startOffset * (1f - growth), movingPill.center.x, 1f)
+            assertEquals("panel width at $p", panel.width * spotlightPanelScale(p), movingPanel.width, 1f)
+            assertEquals("panel center at $p", panel.center.x, movingPanel.center.x, 1f)
         }
         compose.runOnIdle { still.value = true; progress.value = .5f }
         assertEquals(pill, bounds("spotlight-pill"))
         assertEquals(panel, bounds("spotlight-panel"))
+    }
+
+    @Test @Config(qualifiers = "w475dp-h800dp")
+    fun blackCapsuleLeavesTheGapAndTheResultsFadeAlone() {
+        val state = withSuggestions()
+        // At .44 the panel is exactly halfway through its original .05 to .83 fade.
+        compose.setContent {
+            CompositionLocalProvider(LocalSolidGlass provides true) {
+                Box(Modifier.fillMaxSize().background(Color.White).testTag("home")) {
+                    SpotlightOverlay(true, { .44f }, state, {}, {}, {})
+                }
+            }
+        }
+        fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val pill = bounds("spotlight-pill")
+        val panel = bounds("spotlight-panel")
+        val pixels = compose.onNodeWithTag("home").captureToImage().toPixelMap()
+        val x = panel.center.x.toInt()
+        assertTrue(pixels[pill.center.x.toInt(), pill.center.y.toInt()].red < .1f)
+        assertEquals(1f, pixels[x, ((pill.bottom + panel.top) / 2).toInt()].red, .02f)
+        val expected = (1f + FolderBackdrop.card(solid = true).red) / 2
+        assertEquals(expected, pixels[x, (panel.top + panel.height * .1f).toInt()].red, .04f)
     }
 
     @Test fun interruptedSpotlightFadeCannotCoverHomeOnReturn() {

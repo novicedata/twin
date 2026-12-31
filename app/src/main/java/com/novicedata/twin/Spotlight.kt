@@ -103,10 +103,10 @@ internal fun spotlightPanelScale(p: Float) = 1f - .33f * (1f - p)
 internal fun spotlightWidthGrowth(p: Float) = p + .42f * kotlin.math.sqrt(p) * (1f - p) * (1f - p)
 internal fun spotlightHeightGrowth(p: Float) = p * (3f - 2f * p)
 
-// Keep the original short fade-in. The black fill then holds until 90% of
+// Keep the original short fade-in. The black fill then holds until 80% of
 // the descent and eases away over the last stretch, retracing on reversal.
 private const val PILL_FADE_IN_END = 1f / 12f
-private const val PILL_BLACK_HOLD_END = .9f
+private const val PILL_BLACK_HOLD_END = .8f
 
 internal fun spotlightBlackAlpha(progress: Float): Float {
     val t = ((progress - PILL_BLACK_HOLD_END) / (1f - PILL_BLACK_HOLD_END)).coerceIn(0f, 1f)

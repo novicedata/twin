@@ -88,7 +88,9 @@ class SpotlightSettingsWindowTest {
             val movingPill = bounds("spotlight-pill")
             val movingPanel = bounds("spotlight-panel")
             assertEquals("gap at $p", panel.top - pill.bottom, movingPanel.top - movingPill.bottom, 1f)
-            assertTrue("pill at $p", (movingPill.width - pill.width) * (p - 1f) > 0f)
+            assertEquals("left at $p", movingPanel.left, movingPill.left, 1f)
+            assertEquals("right at $p", movingPanel.right, movingPill.right, 1f)
+            assertEquals("width at $p", pill.width * spotlightPanelScale(p), movingPill.width, 1f)
             assertTrue("panel at $p", (movingPanel.width - panel.width) * (p - 1f) > 0f)
         }
         compose.runOnIdle { still.value = true; progress.value = .5f }

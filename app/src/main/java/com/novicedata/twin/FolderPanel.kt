@@ -46,6 +46,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.TransformOrigin
@@ -383,19 +384,23 @@ internal fun FolderPanel(
                     }
                 })
         } }
-        // The folder's icons wiggle in its own edit mode, on Home's clock.
-        ProvideFolderJiggle(folderEdit) { Box {
-        val members = rememberFolderApps(folder, apps)
         val duoCells = pagedFolder(folderLook.columns, folderW)
+        var held by remember(folder.id) { mutableStateOf<FolderDrag?>(null) }
+        // During a paged drag spend the motion budget on the pager and lift,
+        // without running the jiggle clock on two grids of icons.
+        ProvideFolderJiggle(folderEdit && (!duoCells || held == null)) { Box {
+        val members = rememberFolderApps(folder, apps)
         val pageCount = (members.size + FOLDER_PAGE_SIZE - 1) / FOLDER_PAGE_SIZE
         val pager = if (duoCells) rememberPagerState(pageCount = { pageCount }) else null
-        var held by remember(folder.id) { mutableStateOf<FolderDrag?>(null) }
-        var cardCoordinates by remember(folder.id) { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
+        var cardCoordinates by remember(folder.id) { mutableStateOf<LayoutCoordinates?>(null) }
         val cells = remember(folder.id) { mutableMapOf<Int, FolderReorderCell>() }
         val gesture = if (!folderEdit || !editing) Modifier else Modifier.folderDragInput(
             folder, members, cells, { cardCoordinates?.takeIf { it.isAttached }?.boundsInWindow() ?: Rect.Zero },
             pager, drag, page,
-            onPickup = { held = it }, onReorder = onReorder,
+            onPickup = {
+                if (it != null) menuApp = null
+                held = it
+            }, onReorder = onReorder,
             onCarryStart = onCarryStart?.let { start -> { carrying = true; start() } },
             onCarryFinish = { cancelled -> carrying = false; onCarryFinish(cancelled) })
         Surface(Modifier.width(folderW.dp).height(folderH.dp)
@@ -466,15 +471,11 @@ internal fun FolderPanel(
                 }
                 val pickup = held
                 val target = pickup?.target
-                val incoming = if (pager != null && pickup != null && target != null &&
-                    pickup.index / FOLDER_PAGE_SIZE != target / FOLDER_PAGE_SIZE)
+                val incoming = if (pickup != null && pickup.turned && target != null)
                     folderInsertionIndex(index, target, pickup.index) else null
                 val member = incoming ?: index
                 Box(Modifier.fillMaxWidth().then(if (duoCells) Modifier.height(folderRowHeight) else Modifier)
-                    .onGloballyPositioned {
-                        cell.bounds = it.boundsInWindow()
-                        cell.coordinates = it
-                    }) {
+                    .onGloballyPositioned { cell.coordinates = it }) {
                     if (pickup != null && member == pickup.index) {
                         if (!duoCells) Spacer(Modifier.height(with(LocalDensity.current) { pickup.cell.height.toDp() }))
                         return@Box
@@ -490,13 +491,21 @@ internal fun FolderPanel(
                             sourceCell.localPositionOf(destinationCell, Offset.Zero)
                         else Offset.Zero
                     }
-                    val previewOffset by key(app.id) {
-                        animateOffsetAsState(shift, if (reduceMotion || incoming != null) snap() else TwinMotion.spring(TwinMotion.Snap),
-                            label = "folder reorder")
+                    // Across pages the pager moves the whole grid. Skip individual
+                    // animation states and layers on both sides of the slide.
+                    val preview = if (incoming != null) Modifier else {
+                        val previewOffset by key(app.id) {
+                            animateOffsetAsState(shift, if (reduceMotion) snap() else TwinMotion.spring(TwinMotion.Snap),
+                                label = "folder reorder")
+                        }
+                        Modifier.graphicsLayer {
+                            translationX = previewOffset.x
+                            translationY = previewOffset.y
+                        }
                     }
                     FolderChild(app, onLaunch, folderIconDp,
                         launchBounds = { cell.icon.takeUnless { it.isEmpty }?.toAndroidBounds() },
-                        onIconBounds = { cell.icon = it },
+                        onIconPositioned = { cell.iconCoordinates = it },
                         onMenu = {
                             val windowOffset = cell.coordinates?.takeIf { it.isAttached }
                                 ?.let { it.positionOnScreen() - it.localToWindow(Offset.Zero) } ?: Offset.Zero
@@ -505,10 +514,7 @@ internal fun FolderPanel(
                         },
                         editing = folderEdit, onRemove = { onMoveOut(app.id, DropTarget.Remove) },
                         lifted = menuApp == app.id,
-                        reorderModifier = Modifier.graphicsLayer {
-                            translationX = previewOffset.x
-                            translationY = previewOffset.y
-                        })
+                        reorderModifier = preview)
                 }
             }
             if (pager != null) {
@@ -561,7 +567,7 @@ internal fun FolderPanel(
                     val width = with(LocalDensity.current) { pickup.cell.width.toDp() }
                     val lift = if (LocalReduceMotion.current) 1f else PressFeedback.LIFT
                     FolderChild(pickup.app, onLaunch, folderIconDp, launchBounds = { null },
-                        onIconBounds = {}, onMenu = null, editing = true, onRemove = {},
+                        onIconPositioned = null, onMenu = null, editing = true, onRemove = {},
                         reorderModifier = Modifier.width(width).graphicsLayer {
                             val offset = pickup.offset
                             translationX = offset.x
@@ -632,7 +638,7 @@ private fun FolderChild(
      *  panel keeps the bounds record, so the child asks for its own at the tap. Until this
      *  build the tap launched with null, and nothing could open out of the tile. */
     launchBounds: () -> android.graphics.Rect?,
-    onIconBounds: (Rect) -> Unit,
+    onIconPositioned: ((LayoutCoordinates) -> Unit)?,
     onMenu: (() -> Unit)?,
     editing: Boolean,
     onRemove: () -> Unit,
@@ -673,7 +679,8 @@ private fun FolderChild(
                 // The child goes back to its own size while its menu is open, like a Home tile (no lift, no shadow):
                 // without this the menu opened next to a flat icon once the Dialog's lifted copy was removed.
                 // Bounds are read outside the wiggle layer, as on Home, so jiggling doesn't report a new position every frame.
-                Box(Modifier.size(iconSize.dp).onGloballyPositioned { onIconBounds(it.boundsInWindow()) }
+                Box(Modifier.size(iconSize.dp)
+                    .then(if (onIconPositioned == null) Modifier else Modifier.onGloballyPositioned(onIconPositioned))
                     .jiggle(app.id)) {
                     AppIcon(app, null, Modifier.fillMaxSize()
                         .pressFeedback(pressed && !editing, lifted, touch = if (editing) null else touch, launching = launching, cornerShape = TileIconShape, kind = PressFeedback.Kind.APP),

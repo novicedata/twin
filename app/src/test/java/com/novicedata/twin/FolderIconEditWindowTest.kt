@@ -72,6 +72,7 @@ class FolderIconEditWindowTest {
         columns: Int,
         ids: List<String>,
         missing: String? = null,
+        reduceMotion: Boolean = false,
         onCarryStart: (() -> Unit)? = null,
         onCarryFinish: (Boolean) -> Unit = {},
     ): androidx.compose.runtime.State<HomeLayout> {
@@ -82,7 +83,8 @@ class FolderIconEditWindowTest {
         }
         val drag = HomeDragState()
         compose.setContent {
-            CompositionLocalProvider(LocalSolidGlass provides true, LocalFolderLook provides FolderLook(columns = columns)) {
+            CompositionLocalProvider(LocalSolidGlass provides true, LocalReduceMotion provides reduceMotion,
+                LocalFolderLook provides FolderLook(columns = columns)) {
                 FolderPanel(layout.value.folders.single(), apps, drag, 0, emptyList(), emptyList(), {},
                     onRename = {}, onLaunch = { _, _ -> }, onMoveOut = { _, _ -> },
                     onReorder = { id, target -> layout.value = moveFolderApp(layout.value, folder.id, id, target) },
@@ -100,6 +102,56 @@ class FolderIconEditWindowTest {
         return layout
     }
 
+    @Test fun edgeSlideFinishesAfterLeavingTheBandAndDroppingMidTurn() = checkSlide(false)
+
+    @Test fun reducedMotionMovesDirectlyToTheIncomingPage() = checkSlide(true)
+
+    private fun checkSlide(reduceMotion: Boolean) {
+        val ids = ('a'..'r').map { it.toString() }
+        val layout = openForEditing(0, ids, reduceMotion = reduceMotion)
+        val panel = compose.onNodeWithTag("folder-panel")
+        val origin = panel.fetchSemanticsNode().boundsInRoot.topLeft
+        val card = compose.onNodeWithTag("folder-panel-content").fetchSemanticsNode().boundsInRoot
+        fun center(id: String) = compose.onNodeWithTag("folder-child-$id").fetchSemanticsNode().boundsInRoot.center
+        val first = center("a")
+        val from = first - origin
+        compose.mainClock.autoAdvance = false
+        try {
+            panel.performTouchInput { down(from); moveTo(Offset(card.right - origin.x - 2f, from.y)) }
+            compose.mainClock.advanceTimeBy(FOLDER_TURN_MS + FOLDER_SLIDE_MS / 2)
+            // B..J fill page one. K leads page two, moving in from the right.
+            val incoming = center("k").x
+            if (reduceMotion) assertEquals(first.x, incoming, 2f)
+            else assertTrue("K must be between its starting and resting positions: $incoming",
+                incoming > first.x + 2f && incoming < card.right)
+            compose.runOnIdle { assertEquals(ids, layout.value.folders.single().appIds) }
+            panel.performTouchInput { moveTo(Offset(card.center.x - origin.x, from.y)); up() }
+            compose.mainClock.advanceTimeBy(FOLDER_SLIDE_MS + FOLDER_TURN_MS)
+            assertEquals(first.x, center("k").x, 2f)
+            assertEquals(card.center.x, center("a").x, 2f)
+            compose.runOnIdle {
+                assertEquals(ids.drop(1).toMutableList().apply { add(10, "a") }, layout.value.folders.single().appIds)
+            }
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test fun pickingUpAfterALongPressDismissesTheFolderMenu() {
+        openForEditing(0, listOf("a", "b", "c"))
+        val panel = compose.onNodeWithTag("folder-panel")
+        val origin = panel.fetchSemanticsNode().boundsInRoot.topLeft
+        val source = compose.onNodeWithTag("folder-child-a")
+        val from = source.fetchSemanticsNode().boundsInRoot.center - origin
+        val to = compose.onNodeWithTag("folder-child-c").fetchSemanticsNode().boundsInRoot.center - origin
+        panel.performTouchInput { down(from) }
+        source.performSemanticsAction(SemanticsActions.OnLongClick) { it() }
+        compose.onNodeWithText("Edit Home Screen").assertExists()
+        panel.performTouchInput { moveTo(to) }
+        compose.onNodeWithText("Edit Home Screen").assertDoesNotExist()
+        panel.performTouchInput { cancel() }
+    }
+
     @Test fun holdingJustBeyondEitherSideMovesBetweenPagesInOneGesturePerDrop() {
         val ids = ('a'..'j').map { it.toString() }
         var carries = 0
@@ -114,7 +166,7 @@ class FolderIconEditWindowTest {
         val left = Offset(card.left - origin.x - overshoot, from.y)
 
         panel.performTouchInput { down(from); moveTo(right) }
-        compose.mainClock.advanceTimeBy(FOLDER_TURN_MS + 100)
+        compose.mainClock.advanceTimeBy(FOLDER_TURN_MS + FOLDER_SLIDE_MS + 100)
         compose.runOnIdle { assertEquals(ids, layout.value.folders.single().appIds) }
         // No further move event. The finger lifts over the empty tail of page two.
         panel.performTouchInput { up() }
@@ -122,7 +174,7 @@ class FolderIconEditWindowTest {
 
         val back = source()
         panel.performTouchInput { down(back); moveTo(left) }
-        compose.mainClock.advanceTimeBy(FOLDER_TURN_MS + 100)
+        compose.mainClock.advanceTimeBy(FOLDER_TURN_MS + FOLDER_SLIDE_MS + 100)
         panel.performTouchInput { moveTo(Offset(card.center.x - origin.x, from.y)); up() }
         compose.runOnIdle {
             assertEquals(listOf("b", "a") + ids.drop(2), layout.value.folders.single().appIds)
@@ -140,7 +192,7 @@ class FolderIconEditWindowTest {
         val from = center("a")
         assertEquals(card.center.x - origin.x, center("b").x, 2f)
         panel.performTouchInput { down(from); moveTo(Offset(card.right - origin.x - 2f, from.y)) }
-        compose.mainClock.advanceTimeBy(2 * FOLDER_TURN_MS + 150)
+        compose.mainClock.advanceTimeBy(2 * FOLDER_TURN_MS + FOLDER_SLIDE_MS + 100)
         panel.performTouchInput { up() }
         compose.runOnIdle { assertEquals(ids.drop(1) + "a", layout.value.folders.single().appIds) }
     }
@@ -156,7 +208,7 @@ class FolderIconEditWindowTest {
         val from = compose.onNodeWithTag("folder-child-a").fetchSemanticsNode().boundsInRoot.center - origin
         val edge = Offset(card.right - origin.x - 2f, from.y)
         panel.performTouchInput { down(from); moveTo(edge); cancel() }
-        compose.mainClock.advanceTimeBy(FOLDER_TURN_MS + 100)
+        compose.mainClock.advanceTimeBy(FOLDER_TURN_MS + FOLDER_SLIDE_MS + 100)
         compose.runOnIdle {
             assertEquals(ids, layout.value.folders.single().appIds)
             assertEquals(0, starts)

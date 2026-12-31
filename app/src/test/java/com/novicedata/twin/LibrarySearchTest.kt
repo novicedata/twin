@@ -65,8 +65,8 @@ class LibrarySearchTest {
         val subset = listOf(apps[1], unknown, unknown.copy(id = "profile2"), apps[3])
         var reads = 0
         val data = loadLibraryAppData(subset, { reads++; null }, { 0L })
-        fun order(snapshot: LibraryAppData?) = buildLibraryBoxes(subset, snapshot,
-            java.text.Collator.getInstance(), emptyMap()).map { it.category }
+        fun order(snapshot: LibraryAppData?) = (listOf(librarySuggestions(subset, emptyMap())) +
+            buildLibraryBoxes(subset, snapshot, java.text.Collator.getInstance())).map { it.category }
         assertEquals(LibraryCategory.entries, order(null))
         assertEquals(listOf(LibraryCategory.SUGGESTIONS, LibraryCategory.RECENT,
             LibraryCategory.SOCIAL, LibraryCategory.CREATIVITY, LibraryCategory.OTHER), order(data))
@@ -130,8 +130,9 @@ class LibrarySearchTest {
             val subset = apps.take(count) + calc
             val data = loadLibraryAppData(subset, { ApplicationInfo.CATEGORY_IMAGE },
                 { if (it == calc.packageName) 42L else 0L })
-            return buildLibraryBoxes(subset, data, java.text.Collator.getInstance(),
-                mapOf(apps[2].id to 2.0)).associateBy { it.category }
+            val suggestions = librarySuggestions(subset, mapOf(apps[2].id to 2.0))
+            return (listOf(suggestions) + buildLibraryBoxes(subset, data, java.text.Collator.getInstance()))
+                .associateBy { it.category }
         }
         val four = boxes(4)
         assertEquals(apps[2], four.getValue(LibraryCategory.SUGGESTIONS).singles.first())

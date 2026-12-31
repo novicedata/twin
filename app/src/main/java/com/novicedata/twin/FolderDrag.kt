@@ -1,5 +1,6 @@
 package com.novicedata.twin
 
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.pager.PagerState
@@ -15,6 +16,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -24,17 +26,22 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal const val FOLDER_TURN_MS = 500L
+internal const val FOLDER_SLIDE_MS = 260
 
 internal class FolderReorderCell {
-    var bounds = Rect.Zero
-    var icon = Rect.Zero
+    // Pager placement changes every frame. Resolve window bounds only on input.
     var coordinates: LayoutCoordinates? = null
+    var iconCoordinates: LayoutCoordinates? = null
+    val bounds get() = coordinates?.takeIf { it.isAttached }?.boundsInWindow() ?: Rect.Zero
+    val icon get() = iconCoordinates?.takeIf { it.isAttached }?.boundsInWindow() ?: Rect.Zero
 }
 
 /** Owned by the card so the pager can dispose the entire source page during a drag. */
 internal class FolderDrag(val index: Int, val app: AppEntry, val cell: Rect, down: Offset) {
     val grab = down - cell.topLeft
     var pointer = down
+    // Even when we return to the source page its old cells may be gone.
+    var turned = false
     var offset by mutableStateOf(Offset.Zero)
     var target by mutableStateOf<Int?>(null)
 }
@@ -86,7 +93,7 @@ internal fun Modifier.folderDragInput(
     val finishCarry by rememberUpdatedState(onCarryFinish)
     fun toHome(point: Offset) = point - drag.landing.rootInWindow + drag.rootOrigin
 
-    return pointerInput(folder, members, pager, rtl) {
+    return pointerInput(folder, members, pager, rtl, reduceMotion) {
         val band = 30.dp.toPx()
         val overshoot = if (pager == null) 0f else 24.dp.toPx()
         awaitEachGesture {
@@ -112,7 +119,11 @@ internal fun Modifier.folderDragInput(
             onPickup(held)
             haptic.perform(TwinHaptic.PickedUp)
             var edge = 0
+            // Commit the drop page at the end of the hold. PagerState.currentPage
+            // changes halfway through a slide, even for a stationary finger.
+            var dropPage = index / FOLDER_PAGE_SIZE
             var turn: Job? = null
+            var slide: Job? = null
             var carrying = false
             var cancelled = true
             try {
@@ -127,12 +138,21 @@ internal fun Modifier.folderDragInput(
                         // Only an edge transition schedules work. A steady finger can
                         // turn several pages without another move event or frame loop.
                         if (pager != null && direction != 0) turn = scope.launch {
-                            while (true) {
-                                val next = pager.currentPage + direction
-                                if (next !in 0 until pager.pageCount) break
+                            while (dropPage + direction in 0 until pager.pageCount) {
                                 delay(FOLDER_TURN_MS)
-                                pager.scrollToPage(next)
+                                // Leaving the band cancels only the timer. Finish a committed
+                                // slide even on release, and never overlap turns at slow speeds.
+                                slide?.join()
+                                val next = dropPage + direction
+                                if (next !in 0 until pager.pageCount) break
+                                dropPage = next
+                                held.turned = true
                                 held.target = folderPageTarget(held.pointer, card, next, members.lastIndex, rtl)
+                                    .takeUnless { it == index }
+                                slide = scope.launch {
+                                    if (reduceMotion) pager.scrollToPage(next)
+                                    else pager.animateScrollToPage(next, animationSpec = tween(FOLDER_SLIDE_MS))
+                                }
                             }
                         }
                     }
@@ -153,7 +173,7 @@ internal fun Modifier.folderDragInput(
                             held.offset = change.position - held.grab
                             val target = when {
                                 outside -> null
-                                pager != null -> folderPageTarget(point, card, pager.currentPage, members.lastIndex, rtl)
+                                pager != null -> folderPageTarget(point, card, dropPage, members.lastIndex, rtl)
                                 else -> cells.entries.firstOrNull { it.value.bounds.contains(point) }?.key
                             }
                             held.target = target?.takeUnless { it == index }

@@ -240,6 +240,23 @@ class HomeGlassTest {
         compose.runOnIdle { assertEquals(1, captures) }
     }
 
+    @Test fun descendingBlackCoverRevealsTheGradientAndReverses() {
+        val progress = mutableStateOf(.5f)
+        compose.setContent {
+            Box(Modifier.size(160.dp, 80.dp).testTag("pill").background(Color.White).background(spotlightPillTint)) {
+                SpotlightBlackCover { progress.value }
+            }
+        }
+        val pill = compose.onNodeWithTag("pill")
+        for (p in listOf(.5f, .825f, 1f, .825f, .5f)) {
+            compose.runOnIdle { progress.value = p }
+            val pixels = pill.captureToImage().toPixelMap()
+            val x = pixels.width / 2
+            assertTrue(pixels[x, 1].red < .1f)
+            assertEquals(1f - spotlightBlackAlpha(p), pixels[x, pixels.height - 1].red, .04f)
+        }
+    }
+
     @Test fun searchGradientClearsAtTheFootAndResultsTransmitTheScene() {
         compose.setContent {
             Box(Modifier.size(160.dp, 80.dp).testTag("gradient").background(Color.White).background(spotlightPillTint))

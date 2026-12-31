@@ -9,6 +9,11 @@ from 27.b.1.4.3 this fork numbered its builds IOS.b.MAJOR.MINOR.BUILD. This file
 release sorts correctly and installs over the one before it.
 Twin shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [1.0.18] - Unreleased
+
+### Added
+- **Search and folders · 검색과 폴더 · 搜索与文件夹** The search bar slides down in black and fades to glass as it lands. Hold an app at the edge of a folder to slide between pages. 검은 검색창이 내려오다가 제자리에 닿을 때 유리 효과가 서서히 나타납니다. 앱을 폴더 가장자리에 대고 있으면 페이지가 옆으로 부드럽게 넘어갑니다. 黑色搜索栏下滑到位时逐渐显现玻璃效果。将应用拖到文件夹边缘并停留，页面就会横向滑动。 <!-- beta 0 -->
+
 ## [1.0.17] - Unreleased
 
 ### Added

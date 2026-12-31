@@ -299,23 +299,25 @@ internal data class LibraryBoxData(
     val cluster = if (apps.size <= 4) emptyList() else apps.subList(3, minOf(7, apps.size))
 }
 
-/** Suggestions reuse Spotlight's local launch scores. Fill any open seats in
- * launcher order. Recently added is independent of launch history. */
+/** Refresh only the suggestions box on entry. The other categories depend
+ * on the installed apps, not the launch scores. Ties keep launcher order. */
+internal fun librarySuggestions(apps: List<AppEntry>, scores: Map<String, Double>) =
+    LibraryBoxData(LibraryCategory.SUGGESTIONS,
+        if (scores.isEmpty()) apps.take(4) else apps.sortedByDescending { scores[it.id] ?: 0.0 }.take(4))
+
 internal fun buildLibraryBoxes(
     apps: List<AppEntry>,
     data: LibraryAppData?,
     collator: Collator,
-    scores: Map<String, Double>,
 ): List<LibraryBoxData> {
     val recent = if (data != null) apps.sortedByDescending { data.installTimes[it.packageName] ?: 0L }.take(4)
     else emptyList()
-    val suggested = if (scores.isEmpty()) apps.take(4) else apps.sortedByDescending { scores[it.id] ?: 0.0 }.take(4)
     val grouped = if (data == null) emptyMap() else apps.groupBy {
         data.categories.getValue(it.packageName)
     }
-    return (data?.visibleCategories ?: LibraryCategory.entries).map { category ->
+    return (data?.visibleCategories ?: LibraryCategory.entries).mapNotNull { category ->
         val list = when (category) {
-            LibraryCategory.SUGGESTIONS -> suggested
+            LibraryCategory.SUGGESTIONS -> return@mapNotNull null
             LibraryCategory.RECENT -> recent
             else -> grouped[category].orEmpty().sortedWith { a, b -> collator.compare(a.label, b.label) }
         }
@@ -586,17 +588,18 @@ internal fun LibraryPage(
         }
     }
     val collator = remember { Collator.getInstance() }
-    var scores by remember { mutableStateOf(emptyMap<String, Double>()) }
+    val categories = remember(apps, appData, collator) { buildLibraryBoxes(apps, appData, collator) }
+    var suggestions by remember(apps) { mutableStateOf(librarySuggestions(apps, emptyMap())) }
     if (visible) {
         val scope = rememberCoroutineScope()
-        androidx.lifecycle.compose.LifecycleResumeEffect(context) {
+        androidx.lifecycle.compose.LifecycleResumeEffect(context, apps) {
             val refresh = scope.launch {
-                scores = withContext(Dispatchers.IO) { RecentApps.frecency(context) }
+                suggestions = withContext(Dispatchers.IO) { librarySuggestions(apps, RecentApps.frecency(context)) }
             }
             onPauseOrDispose { refresh.cancel() }
         }
     }
-    val boxes = remember(apps, appData, collator, scores) { buildLibraryBoxes(apps, appData, collator, scores) }
+    val boxes = remember(suggestions, categories) { listOf(suggestions) + categories }
     val labelSize = LocalLabelSize.current
     val labelFactor = glanceFontFactor(LocalDensity.current.fontScale)
     val labelLineHeight = with(LocalDensity.current) { (labelSize.lineSp * labelFactor).sp.toDp() }

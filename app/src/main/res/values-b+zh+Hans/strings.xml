@@ -1109,7 +1109,7 @@
     <string name="settings_keywords_themes">主题 外观 图标 样式 着色 形状 标记 玻璃 导入 导出 theme look snowboard icon style tint shape badges glass import export</string>
     <string name="settings_keywords_focus">专注模式 勿扰 睡眠 工作 个人 静音 灰度 focus do not disturb dnd sleep work personal silence quiet grayscale</string>
     <string name="settings_keywords_tweaks">插件 越狱 面板 放大 着色 专辑 tweak jailbreak velox harbor axon velvet colorflow panels magnification tint album cabinet harborline roll call palette colored albums app row</string>
-    <string name="settings_keywords_privacy_permissions">隐私 权限 主屏幕应用 通知访问 无障碍 手势 勿扰模式 修改系统设置 使用情况 联系人 助理</string>
+    <string name="settings_keywords_privacy_permissions">隐私 权限 privacy permissions</string>
     <string name="settings_keywords_advanced">高级 崩溃报告 诊断 性能记录</string>
     <string name="settings_backup_restore">备份与恢复</string>
     <string name="settings_keywords_backup_restore">备份 恢复 导出 导入 布局 设置 数值 backup restore export import layout settings values</string>

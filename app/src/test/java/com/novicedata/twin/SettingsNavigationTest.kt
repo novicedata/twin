@@ -27,6 +27,9 @@ class SettingsNavigationTest {
         assertEquals(setOf(R.string.save_backup, R.string.save_backup_to_files, R.string.restore_from_backup),
             rows(CustomizationPage.BACKUP))
         assertEquals(setOf(R.string.report_a_bug), rows(CustomizationPage.HELP))
+        assertEquals(setOf(R.string.home_app, R.string.notification_access, R.string.gestures_service_accessibility,
+            R.string.do_not_disturb_access, R.string.modify_system_settings, R.string.usage_access_optional,
+            R.string.contacts, R.string.digital_assistant), rows(CustomizationPage.PERMISSIONS))
         assertEquals(setOf(R.string.crash_reports, R.string.share_latest, R.string.share_diagnostics, R.string.copy_diagnostics,
             R.string.performance_log, R.string.performance_start, R.string.performance_stop, R.string.performance_copy,
             R.string.performance_share), rows(CustomizationPage.ADVANCED))

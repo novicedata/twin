@@ -1158,7 +1158,7 @@
     <string name="settings_keywords_themes">theme look snowboard icon style tint shape badges glass import export</string>
     <string name="settings_keywords_focus">focus do not disturb dnd sleep work personal silence quiet grayscale</string>
     <string name="settings_keywords_tweaks">tweak jailbreak velox harbor axon velvet colorflow panels magnification tint album cabinet harborline roll call palette colored albums app row</string>
-    <string name="settings_keywords_privacy_permissions">privacy permissions home app notification access accessibility gestures do not disturb modify system settings usage contacts assistant</string>
+    <string name="settings_keywords_privacy_permissions">privacy permissions</string>
     <string name="settings_keywords_advanced">advanced crash reports diagnostics performance recording</string>
     <string name="settings_backup_restore">Backup &amp; restore</string>
     <string name="settings_keywords_backup_restore">backup restore export import layout settings values</string>

@@ -1314,6 +1314,15 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.save_backup to CustomizationPage.BACKUP,
     R.string.save_backup_to_files to CustomizationPage.BACKUP,
     R.string.report_a_bug to CustomizationPage.HELP,
+    // Match each permission separately so words from different rows cannot form a phone settings query.
+    R.string.home_app to CustomizationPage.PERMISSIONS,
+    R.string.notification_access to CustomizationPage.PERMISSIONS,
+    R.string.gestures_service_accessibility to CustomizationPage.PERMISSIONS,
+    R.string.do_not_disturb_access to CustomizationPage.PERMISSIONS,
+    R.string.modify_system_settings to CustomizationPage.PERMISSIONS,
+    R.string.usage_access_optional to CustomizationPage.PERMISSIONS,
+    R.string.contacts to CustomizationPage.PERMISSIONS,
+    R.string.digital_assistant to CustomizationPage.PERMISSIONS,
     R.string.crash_reports to CustomizationPage.ADVANCED,
     R.string.share_diagnostics to CustomizationPage.ADVANCED,
     R.string.fold_motion_ripple to CustomizationPage.FOLD_TWEAK,
@@ -1473,7 +1482,7 @@ internal fun searchableTweaks(context: android.content.Context): List<Pair<Tweak
     SheetGroup {
         perms.forEachIndexed { index, perm ->
             if (index > 0) MenuDivider()
-            Row(Modifier.fillMaxWidth().clickable(onClick = perm.action).padding(horizontal = TwinSpace.LARGE.dp, vertical = TwinSpace.COMPACT.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().settingsFocus(perm.name).clickable(onClick = perm.action).padding(horizontal = TwinSpace.LARGE.dp, vertical = TwinSpace.COMPACT.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(perm.name, color = androidx.compose.ui.graphics.Color.White, fontSize = TwinType.BODY.sp)
                     Text(stringResource(R.string.used_by_1, perm.usedBy), color = androidx.compose.ui.graphics.Color.White.copy(alpha = .55f), fontSize = TwinType.FOOTNOTE.sp)

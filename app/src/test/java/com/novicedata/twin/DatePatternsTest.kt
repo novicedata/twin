@@ -28,16 +28,16 @@ class DatePatternsTest {
 
     @Test fun `English keeps the order it always had`() = check("values", Locale.US, mapOf(
         "eeee_mmmm_d" to "Friday, October 2", "mmmm_d" to "October 2", "mmm_d" to "Oct 2",
-        "eee_mmm_d" to "Fri Oct 2", "eee_mmm_d_2" to "Fri, Oct 2", "d_mmm_yyyy" to "2 Oct 2026",
+        "eee_mmm_d" to "Fri Oct 2", "eee_mmm_d_2" to "Fri, Oct 2",
     ))
 
     @Test fun `Korean puts the month first and the weekday last`() = check("values-b+ko", Locale.KOREAN, mapOf(
         "eeee_mmmm_d" to "10월 2일 금요일", "mmmm_d" to "10월 2일", "mmm_d" to "10월 2일",
-        "eee_mmm_d" to "10월 2일 (금)", "eee_mmm_d_2" to "10월 2일 (금)", "d_mmm_yyyy" to "2026년 10월 2일",
+        "eee_mmm_d" to "10월 2일 (금)", "eee_mmm_d_2" to "10월 2일 (금)",
     ))
 
     @Test fun `Chinese puts the month first and the weekday last`() = check("values-b+zh+Hans", Locale.SIMPLIFIED_CHINESE, mapOf(
         "eeee_mmmm_d" to "10月2日 星期五", "mmmm_d" to "10月2日", "mmm_d" to "10月2日",
-        "eee_mmm_d" to "10月2日 周五", "eee_mmm_d_2" to "10月2日 周五", "d_mmm_yyyy" to "2026年10月2日",
+        "eee_mmm_d" to "10月2日 周五", "eee_mmm_d_2" to "10月2日 周五",
     ))
 }

@@ -1145,7 +1145,7 @@
     <string name="settings_keywords_themes">테마 모양 SnowBoard 아이콘 스타일 색조 모양 배지 글래스 가져오기 내보내기</string>
     <string name="settings_keywords_focus">집중 모드 방해 금지 수면 업무 개인 시간 무음 조용히 흑백</string>
     <string name="settings_keywords_tweaks">트윅 탈옥 Velox Harbor Axon Velvet ColorFlow 패널 확대 색조 앨범 Cabinet Harborline Roll Call Palette Colored Albums 앱 행</string>
-    <string name="settings_keywords_privacy_permissions">개인정보 권한 홈 앱 알림 접근 접근성 제스처 방해 금지 시스템 설정 변경 사용 정보 연락처 어시스턴트</string>
+    <string name="settings_keywords_privacy_permissions">개인정보 권한 privacy permissions</string>
     <string name="settings_keywords_advanced">고급 오류 보고서 진단 성능 기록</string>
     <string name="settings_backup_restore">백업 및 복원</string>
     <string name="settings_keywords_backup_restore">백업 복원 내보내기 가져오기 레이아웃 설정 수치</string>

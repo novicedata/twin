@@ -45,14 +45,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
@@ -102,16 +97,6 @@ internal fun spotlightPanelScale(p: Float) = 1f - .33f * (1f - p)
 // It fills vertically while still attached to the edge, then flattens out.
 internal fun spotlightWidthGrowth(p: Float) = p + .42f * kotlin.math.sqrt(p) * (1f - p) * (1f - p)
 internal fun spotlightHeightGrowth(p: Float) = p * (3f - 2f * p)
-
-private const val PILL_FADE_IN_END = 1f / 12f
-private const val PILL_BLACK_HOLD_END = .4f
-
-internal fun spotlightBlackAlpha(progress: Float): Float {
-    // Ease out of black, then let the spring slow the reveal near landing.
-    // At standard speed the glass goes from 10% to 90% in about 95 ms.
-    val t = ((progress - PILL_BLACK_HOLD_END) / (1f - PILL_BLACK_HOLD_END)).coerceIn(0f, 1f)
-    return 1f - t * t * (2f - t)
-}
 
 /** Below this much room above the keyboard Spotlight uses its compact chrome so the first result shows whole. */
 private val SPOTLIGHT_TIGHT_ABOVE_KEYBOARD = 320.dp
@@ -417,17 +402,9 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
                     configuration.densityDpi, rtl, pillTop, pillHeight) {
                     bakedGlassImage {
                         Modifier.drawBackdrop(capsuleGround, shape = { pillShape },
-                            effects = { twinGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
-                            highlight = { rimHighlight }, shadow = null,
-                            onDrawSurface = { drawRect(spotlightPillTint) })
-                            .twinGlassTrim(pillShape)
+                            effects = { spotlightLens() }, highlight = null, shadow = null)
                     }
                 } else null
-                val pillSurface = when {
-                    solidGlass -> Modifier.background(Color.Black.copy(alpha = .9f), pillShape).border(TwinGlass.edge, pillShape)
-                    baked != null -> Modifier.drawBehind { drawImage(baked) }
-                    else -> Modifier.background(spotlightPillTint, pillShape).twinGlassTrim(pillShape)
-                }
                 Row(Modifier.fillMaxSize()
                     .graphicsLayer {
                         val p = progress().coerceAtLeast(0f)
@@ -446,8 +423,8 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
                         scaleX = dotScaleX + (1f - dotScaleX) * growth
                         scaleY = dotScaleY + (1f - dotScaleY) * spotlightHeightGrowth(p)
                     }.testTag("spotlight-pill")
-                    .then(if (still) Modifier else Modifier.spotlightCapsuleFade(progress))
-                    .then(pillSurface)
+                    .spotlightCapsuleGlass(baked, solidGlass, still, active, progress)
+                    .then(if (solidGlass) Modifier.border(TwinGlass.edge, pillShape) else Modifier)
                     // The whole capsule is the tap target, not just the text line.
                     .clickable(remember { MutableInteractionSource() }, null) { fieldScope.launch { raiseKeyboard() } }
                     .padding(start = if (cover) 34.dp else TwinSpace.XXL.dp,
@@ -603,24 +580,6 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
     }
     }
 }
-
-// Inside the pill clip only. Keep the field and its glass in the second
-// layer so the fade draws at most one solid rect over the recorded content.
-// During the initial fade-in there is only black, so no group alpha is needed.
-internal fun Modifier.spotlightCapsuleFade(progress: () -> Float) = drawWithContent {
-    val p = OverlayBack.unpreviewed(progress())
-    if (p < PILL_FADE_IN_END) {
-        drawRect(Color.Black, alpha = p / PILL_FADE_IN_END)
-    } else {
-        drawContent()
-        if (p < 1f) drawRect(Color.Black, alpha = spotlightBlackAlpha(p))
-    }
-}.graphicsLayer()
-
-/** Leave the lower edge clear while keeping the text on dark ink. */
-internal val spotlightPillTint: Brush = Brush.verticalGradient(
-    colorStops = arrayOf(0f to Color.Black.copy(alpha = .96f), .55f to Color.Black.copy(alpha = .88f),
-        1f to Color.Transparent))
 
 private const val SPOTLIGHT_PANEL_BLUR_DP = 20f
 internal val spotlightPanelTint = TwinColors.SpotlightPanel.copy(alpha = .22f)

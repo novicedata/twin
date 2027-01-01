@@ -13,28 +13,42 @@ class SpotlightCapsuleTest {
     private fun progressAt(ms: Long) = spring.getValueFromNanos(ms * 1_000_000L, zero, one, zero).value
 
     @Test
-    fun `black holds through the first forty percent then clears by landing and stays clear on back preview`() {
-        assertEquals(1f, spotlightBlackAlpha(1f / 12f), 0f)
-        assertEquals(1f, spotlightBlackAlpha(.4f), 0f)
-        assertEquals(.891f, spotlightBlackAlpha(.55f), .001f)
-        assertEquals(.625f, spotlightBlackAlpha(.7f), .001f)
-        assertEquals(.297f, spotlightBlackAlpha(.85f), .001f)
-        assertEquals(0f, spotlightBlackAlpha(1f), 0f)
-        assertEquals(0f, spotlightBlackAlpha(progressAt(290)), 0f)
-        val shown = OverlayBack.shown(1f, 1f)
-        assertEquals(0f, spotlightBlackAlpha(OverlayBack.unpreviewed(shown, 1f)), 0f)
+    fun `field appears on black before the foot opens and the lens and light come in`() {
+        assertEquals(0f, SpotlightGlass.field(50f), 0f)
+        assertTrue(SpotlightGlass.field(100f) in 0.05f..0.1f)
+        assertEquals(1f, SpotlightGlass.blackThrough(100f), 0f)
+        assertTrue(SpotlightGlass.blackThrough(110f) in 0.8f..0.9f)
+        assertEquals(0f, SpotlightGlass.rim(110f), 0f)
+        assertEquals(0f, SpotlightGlass.lens(110f), 0f)
+        assertTrue(SpotlightGlass.rim(200f) in 0.4f..0.5f)
+        assertTrue(SpotlightGlass.lens(200f) in 0.4f..0.5f)
+        assertEquals(.4f, SpotlightGlass.blackThrough(210f), 0f)
+        assertTrue(SpotlightGlass.contrast(210f) < 1f)
+        assertEquals(1f, SpotlightGlass.contrast(330f), 0f)
     }
 
     @Test
-    fun `the opening spring spreads the reveal across frames`() {
-        // Sample roughly one 60 Hz frame apart, including the fastest part of the fade.
-        var previous = 1f
-        for (ms in 17L..255L step 17L) {
-            val black = spotlightBlackAlpha(progressAt(ms))
-            assertTrue("black alpha at $ms ms", previous - black in 0f..0.22f)
-            previous = black
+    fun `rebound keeps brightening and predictive back preserves the settled material`() {
+        fun time(ms: Long) = SpotlightGlass.time(OverlayBack.unpreviewed(progressAt(ms), 0f), ms.toFloat())
+        assertEquals(150f, time(150), 0f)
+        assertEquals(250f, time(250), 0f)
+        assertTrue(SpotlightGlass.contrast(time(290)) > SpotlightGlass.contrast(time(250)))
+        val shown = OverlayBack.shown(1f, 1f)
+        assertEquals(330f, SpotlightGlass.time(OverlayBack.unpreviewed(shown, 1f), 330f), 0f)
+        assertEquals(165f, SpotlightGlass.time(.5f, 330f), 0f)
+    }
+
+    @Test
+    fun `the opening spring spreads the field lens and rim across frames`() {
+        for (alpha in listOf(SpotlightGlass::field, SpotlightGlass::lens, SpotlightGlass::rim)) {
+            var previous = 0f
+            for (ms in 17L..340L step 17L) {
+                val value = alpha(SpotlightGlass.time(progressAt(ms), ms.toFloat()))
+                assertTrue("alpha at $ms ms", value - previous in 0f..0.16f)
+                previous = value
+            }
+            assertEquals(1f, previous, 0f)
         }
-        assertEquals(0f, previous, 0f)
     }
 
     @Test

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -20,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Rule
@@ -240,43 +242,97 @@ class HomeGlassTest {
         compose.runOnIdle { assertEquals(1, captures) }
     }
 
-    @Test fun capsuleFadesInBlackThenRevealsTheGradientAndReverses() {
+    @Test fun capsuleShowsTheFieldOnBlackThenBrightensFromTheFootAndReverses() {
         val progress = mutableStateOf(0f)
+        val elapsed = mutableStateOf(0f)
         compose.setContent {
-            Box(Modifier.size(160.dp, 80.dp).testTag("pill").background(Color.White)
-                .spotlightCapsuleFade { progress.value }.background(spotlightPillTint))
+            Box(Modifier.size(200.dp, 100.dp).testTag("pill").background(Color.White)
+                .spotlightCapsuleMaterial(null, false, { progress.value }, { elapsed.value }, { 0f })) {
+                Box(Modifier.align(Alignment.Center).size(12.dp).background(Color.Green))
+            }
         }
         val pill = compose.onNodeWithTag("pill")
-        fun check(p: Float, top: Float, bottom: Float) {
-            compose.runOnIdle { progress.value = p }
+        fun frame(p: Float, ms: Float, top: Float, at90: Float) {
+            compose.runOnIdle {
+                progress.value = p
+                elapsed.value = ms
+            }
             val pixels = pill.captureToImage().toPixelMap()
             val x = pixels.width / 2
-            assertEquals("top at $p", top, pixels[x, 1].red, .05f)
-            assertEquals("bottom at $p", bottom, pixels[x, pixels.height - 1].red, .05f)
+            assertEquals("top at $ms ms", top, pixels[x, 1].red, .02f)
+            assertEquals("90% at $ms ms", at90, pixels[x, (pixels.height * .9f).toInt()].red, .03f)
+            if (ms == 100f) assertTrue(pixels[x, pixels.height / 2].green in 0.03f..0.13f)
+            if (ms == 150f) {
+                assertEquals(0f, pixels[pixels.width / 3, (pixels.height * .45f).toInt()].red, .01f)
+                assertEquals(4f / 255f, pixels[x, (pixels.height * .6f).toInt()].red, .01f)
+            }
         }
-        check(0f, 1f, 1f)
-        check(1f / 24f, .5f, .5f)
-        check(1f / 12f, 0f, 0f)
-        check(.4f, 0f, 0f)
-        check(.55f, .004f, .11f)
-        check(.7f, .015f, .375f)
-        check(.85f, .028f, .70f)
-        check(1f, .04f, 1f)
-        check(1.02f, .04f, 1f)
-        check(.7f, .015f, .375f)
-        check(.4f, 0f, 0f)
-        check(1f / 12f, 0f, 0f)
+        frame(0f, 0f, 1f, 1f)
+        frame(1f / 24f, 20f, .5f, .5f)
+        frame(1f / 12f, 30f, 0f, 0f)
+        frame(.58f, 100f, 0f, 0f)
+        frame(.83f, 150f, 0f, 34f / 255f)
+        frame(.96f, 200f, 0f, 64f / 255f)
+        frame(1.01f, 250f, 0f, 90f / 255f)
+        frame(1f, 330f, 0f, 110f / 255f)
+        frame(150f / 330f, 330f, 0f, 34f / 255f)
+        frame(1f / 12f, 330f, 0f, 0f)
     }
 
-    @Test fun searchGradientClearsAtTheFootAndResultsTransmitTheScene() {
+    @Test fun settledCapsuleKeepsTheTopBlackAndLightsOnlyTheBottomEdge() {
         compose.setContent {
-            Box(Modifier.size(160.dp, 80.dp).testTag("gradient").background(Color.White).background(spotlightPillTint))
+            Box(Modifier.size(200.dp, 100.dp).testTag("gradient").background(Color.White)
+                .spotlightCapsuleGlass(null, solid = false, still = true, active = true) { .5f })
         }
         val pixels = compose.onNodeWithTag("gradient").captureToImage().toPixelMap()
         val x = pixels.width / 2
-        assertTrue(pixels[x, 1].red < .1f)
-        assertTrue(pixels[x, pixels.height / 2].red < .2f)
-        assertTrue(pixels[x, pixels.height - 2].red > .9f)
+        fun brightness(height: Float, expected: Int) {
+            assertEquals("height $height", expected / 255f, pixels[x, (pixels.height * height).toInt()].red, .02f)
+        }
+        brightness(0f, 0)
+        brightness(.40f, 0)
+        brightness(.50f, 6)
+        brightness(.60f, 23)
+        brightness(.75f, 60)
+        brightness(.90f, 110)
+        brightness(.95f, 135)
+        assertTrue(pixels[x, pixels.height - 1].red > .75f)
         assertEquals(.22f, spotlightPanelTint.alpha, 1f / 255f)
+    }
+
+    @Test fun lateCapsuleCaptureBlendsOverTheSameGradientWithoutRecapturing() {
+        val release = CompletableDeferred<Unit>()
+        var captures = 0
+        compose.setContent {
+            Box(Modifier.size(200.dp, 100.dp).testTag("late").background(Color.Red)) {
+                val image = bakedGlassImage(capture = { layer ->
+                    captures++
+                    release.await()
+                    ImageBitmap(layer.size.width, layer.size.height).apply {
+                        asAndroidBitmap().eraseColor(android.graphics.Color.BLUE)
+                    }
+                }) { Modifier.background(Color.Blue) }
+                Box(Modifier.matchParentSize()
+                    .spotlightCapsuleGlass(image, solid = false, still = false, active = true) { 1f })
+            }
+        }
+        fun foot(): Color {
+            val pixels = compose.onNodeWithTag("late").captureToImage().toPixelMap()
+            return pixels[pixels.width / 2, (pixels.height * .9f).toInt()]
+        }
+        assertEquals(.43f, foot().red, .02f)
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.runOnIdle { release.complete(Unit) }
+            compose.mainClock.advanceTimeBy(64)
+            val midway = foot()
+            assertTrue(midway.red > .01f && midway.blue > .01f)
+            assertEquals(.43f, midway.red + midway.blue, .03f)
+            compose.mainClock.advanceTimeBy(128)
+            assertEquals(.43f, foot().blue, .02f)
+            compose.runOnIdle { assertEquals(1, captures) }
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
     }
 }

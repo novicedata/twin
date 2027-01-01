@@ -14,11 +14,11 @@ Android only updates an app when the new APK is signed with the same key. The de
 different keys, so one can't install over another.
 
 Don't uninstall just to try a different build. That wipes your layout, wallpaper and widget connections. Save a backup
-first (**Twin Settings › Backup › Save Backup…**), and expect widgets from other apps to need **Reconnect** afterwards.
+first (**Twin Settings › General › Backup › Save Backup…**), and expect widgets from other apps to need **Reconnect** afterwards.
 
 ## Pull-down gestures don't open Notification or Control Center
 
-Those need Twin's accessibility service. Open **Twin Settings › Privacy & Permissions** and turn it on in Android's
+Those need Twin's accessibility service. Open **Twin Settings › General › Privacy & Permissions** and turn it on in Android's
 Accessibility settings. Twin never turns it on by itself. If it just started, swipe down again.
 
 - Top left opens Notification Center, top right opens Control Center, lower on Home opens Spotlight.
@@ -40,7 +40,7 @@ phone maker, so Twin can't change them.
   outside Twin.
 
 If something else looks wrong on a foldable, say which screen you were on and whether you folded or unfolded just before,
-and send the report from **Settings › General › Advanced › Diagnostics › Copy Diagnostics**. See
+and send the report from **Settings › General › Advanced › Crash Reports › Copy Diagnostics**. See
 [Reporting a bug](#reporting-a-bug).
 
 ## The Today View or Discover is empty
@@ -90,11 +90,11 @@ photos.
 
 ## Twin keeps crashing
 
-After a few crashes in a row Twin opens in **Safe Mode** with tweaks off. Go to **Help › Safe Mode & crash reports** to
-see what happened, turn off whatever you changed last, or share the report.
+Open **Settings › General › Advanced › Crash Reports** to see what happened and share a report.
+You can also record performance under **Advanced**.
 
 ## Reporting a bug
 
-Include the Twin version (**Help › What's New**), your phone, Android version, whether it was folded or unfolded, and
+Use **Settings › General › Help › Report a Bug**. Include the Twin version (**General › Software Update**), your phone, Android version, whether it was folded or unfolded, and
 what you did right before it happened. Check screenshots and crash reports before sharing: they can show your apps,
 widgets, notifications or account names.

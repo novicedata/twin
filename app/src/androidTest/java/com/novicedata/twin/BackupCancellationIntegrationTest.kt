@@ -12,11 +12,32 @@ import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 
-/** Proves a destroyed Activity cannot clear the durable import owned by its replacement. */
+/** Backup transactions survive activity recreation and release Discover when finished. */
 class BackupCancellationIntegrationTest {
     val compose = createAndroidComposeRule<MainActivity>()
     @get:Rule val rules = org.junit.rules.RuleChain.outerRule(WithoutNativeFeed()).around(compose)
     private val uri = Uri.parse("content://com.novicedata.twin.test.blocking/payload")
+
+    @Test fun onlyARecreatedActivityCanReceiveAnOutstandingDocumentResult() {
+        val pending = compose.activity.getSharedPreferences("layout_backup_pending", Context.MODE_PRIVATE)
+        assumeTrue("Do not replace a real interrupted backup transaction", pending.all.isEmpty())
+        compose.activityRule.scenario.onActivity { main ->
+            try {
+                for (operation in listOf("import", "export")) {
+                    pending.edit().putString("operation", operation).commit()
+                    main.backups.restore(restoringActivity = true)
+                    assertTrue(LiveDiscover.hasExternalResultPending("main", "layout-backup"))
+                    assertEquals(operation, pending.getString("operation", null))
+
+                    main.backups.restore(restoringActivity = false)
+                    assertFalse(LiveDiscover.hasExternalResultPending("main", "layout-backup"))
+                    assertTrue(pending.all.isEmpty())
+                }
+            } finally {
+                main.backups.cancelImport()
+            }
+        }
+    }
 
     @Test fun canceledOldImportCannotClearReplacementTransaction() {
         compose.waitUntil(20_000) { !ViewModelProvider(compose.activity)[LauncherModel::class.java].state.value.loading }

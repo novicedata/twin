@@ -151,9 +151,8 @@ class NativeLayoutBackupIntegrationTest {
             await { LiveDiscover.owner.get() != null }
             var main = requireNotNull(LiveDiscover.owner.get())
             lastMain = main
-            // A previously interrupted fixture run can leave the durable picker recovery
-            // visible and intentionally keep Discover suspended. Normalize that test-owned
-            // transaction through the public controller before requiring the native host.
+            // A previously interrupted fixture may still have an import review open.
+            // Clear the test transaction before requiring the Discover host.
             instrumentation.runOnMainSync { main.backups.cancelImport() }
             await { LiveDiscover.host.get() != null }
             var model = ViewModelProvider(main)[LauncherModel::class.java]

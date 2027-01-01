@@ -25,7 +25,7 @@ Settings › Roles. If it does not, the button says exactly that rather than fai
 
 There is no `/redeem`. It turned a supporter code into a Discord role and was removed on 2 Oct 2026: Ko-fi's own
 Discord bot manages the supporter roles, and two systems handing out the same roles could take a role from someone who
-still has it. A code is redeemed in Twin, under Settings › Supporter.
+still has it.
 
 ## Keeping the forums in step with GitHub
 

@@ -42,7 +42,7 @@ class SetupExperienceTest {
 
     @Test fun onlyAnUnfinishedWelcomeThatWasShowingIsDeferredByHome() {
         assertEquals(true, setupDeferredByHome(welcomeShowing = true, finished = false))
-        // Home with no Welcome up, or a replay from Settings on a phone that already finished setup, leaves the saved state alone.
+        // A hidden Welcome or an already finished setup leaves the saved state alone.
         assertEquals(false, setupDeferredByHome(welcomeShowing = false, finished = false))
         assertEquals(false, setupDeferredByHome(welcomeShowing = true, finished = true))
     }

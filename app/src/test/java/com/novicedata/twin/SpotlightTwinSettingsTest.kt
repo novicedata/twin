@@ -24,7 +24,7 @@ class SpotlightTwinSettingsTest {
         assertTrue(body("internal fun twinSettingHits(").contains("availableSettingsEntries(context)"))
         assertTrue(body("private fun SettingsSearchResults(").contains("availableSettingsEntries(context)"))
         // The gates live in one place: the gate for a held-back row appears once in the sheet.
-        assertEquals(1, Regex("""it\.third != CustomizationPage\.STORAGE""").findAll(sheet).count())
+        assertEquals(1, Regex("""it\.first != R\.string\.widget_size""").findAll(sheet).count())
     }
 
     @Test fun `spotlight matches with the same rule as settings search`() {

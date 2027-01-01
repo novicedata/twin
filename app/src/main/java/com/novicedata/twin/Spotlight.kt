@@ -398,7 +398,7 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
             Box(Modifier.fillMaxWidth().height(pillHeight)) {
                 // Sample at the resting bounds, outside the drop transform. Typing, the
                 // keyboard and animation progress must never invalidate the picture.
-                val baked = if (capsuleGround != null && isRenderEffectSupported() && !SafeMode.active) key(capsuleGround, configuration.screenWidthDp,
+                val baked = if (capsuleGround != null && isRenderEffectSupported()) key(capsuleGround, configuration.screenWidthDp,
                     configuration.densityDpi, rtl, pillTop, pillHeight) {
                     bakedGlassImage {
                         Modifier.drawBackdrop(capsuleGround, shape = { pillShape },

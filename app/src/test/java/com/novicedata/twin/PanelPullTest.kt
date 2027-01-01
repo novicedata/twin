@@ -74,15 +74,14 @@ class CcSwipeAwayConnectionTest {
 /** The two small pull tabs stand in for the strip only where the strip cannot be: a full-screen app, with every other condition for the strip met. */
 class PullTabRuleTest {
     @Test fun `tabs show only in a full-screen app with the strip's other conditions met and their switch on`() {
-        val stripOtherwise = pullStripWanted(true, true, true, false, false, false)
+        val stripOtherwise = pullStripWanted(true, true, true, false, false)
         assertTrue(pullTabWanted(stripOtherwise, tabsOn = true, fullScreen = true))
         assertTrue(!pullTabWanted(stripOtherwise, tabsOn = true, fullScreen = false))
         assertTrue(!pullTabWanted(stripOtherwise, tabsOn = false, fullScreen = true))
     }
 
-    @Test fun `no tabs when the pull itself is off, Twin is in front or Safe Mode is on`() {
-        assertTrue(!pullTabWanted(pullStripWanted(false, true, true, false, false, false), true, true))
-        assertTrue(!pullTabWanted(pullStripWanted(true, true, true, false, true, false), true, true))
-        assertTrue(!pullTabWanted(pullStripWanted(true, true, true, true, false, false), true, true))
+    @Test fun `no tabs when the pull itself is off or Twin is in front`() {
+        assertTrue(!pullTabWanted(pullStripWanted(false, true, true, false, false), true, true))
+        assertTrue(!pullTabWanted(pullStripWanted(true, true, true, true, false), true, true))
     }
 }

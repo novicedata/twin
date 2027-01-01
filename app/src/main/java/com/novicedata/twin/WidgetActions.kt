@@ -4,7 +4,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.res.stringResource
 
-/** Keep the LauncherScreen call signature stable while adapting Home to Today's widget menu. */
+/** Home's widget menu uses the same controls as Today. */
 @Suppress("UNUSED_PARAMETER")
 @Composable
 internal fun WidgetActions(
@@ -17,7 +17,6 @@ internal fun WidgetActions(
     state: LauncherState,
     homeAppRows: Int,
     launcherActivity: MainActivity,
-    swappedApps: Map<String, AppEntry>,
     resize: WidgetResize,
     haptic: HapticFeedback,
     homeEdit: HomeEditMode,
@@ -32,7 +31,7 @@ internal fun WidgetActions(
     var removing by remember(slot, placement.id) { mutableStateOf(false) }
     if (removing) {
         val name = if (stacked) stringResource(R.string.smart_stack)
-            else widgetLabel(launcherActivity, placement.id, widgets, swappedApps)
+            else widgetLabel(launcherActivity, placement.id, widgets)
         RemoveTodayAlert(name, onDismiss = close) {
             close()
             widgets.remove(slot)

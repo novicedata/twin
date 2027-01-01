@@ -58,8 +58,6 @@ data class AppEntry(
     /** The name Android reports, kept so a custom name can be changed or cleared without reloading apps. */
     val systemLabel: String = label,
     val kind: ProfileKind = if (isWork) ProfileKind.WORK else ProfileKind.PERSONAL,
-    /** The stock app this one is shown as while Screenshot Mode swaps it ([ScreenshotDisguise]), or null. */
-    val iconFrom: AppEntry? = null,
 ) {
     val packageName: String get() = component.packageName
     /** A pinned shortcut (a website or app action someone added to Home) rather than an app. */
@@ -215,8 +213,6 @@ data class LauncherState(
     val widgetStacks: Map<Int, List<Int>> = emptyMap(),
     /** Smart Rotate: stacks move to the widget that matters now. */
     val stackRotate: Boolean = true,
-    /** Beta: save Home before big changes so they can be restored (Settings › Backup › Layout History). */
-    val layoutHistory: Boolean = false,
     /** Beta: a dot under dock apps used in the last hour (needs Usage Access). */
     val dockRecentDots: Boolean = false,
     val focusModes: List<FocusMode> = DEFAULT_FOCUS_MODES,
@@ -722,8 +718,7 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
                     val pins = if (sourceSchema < 6 && needsMigration) migrateSchema5Apps(legacyPins) else legacyPins
                     val availableIds = entries.mapTo(mutableSetOf(), AppEntry::id)
                     val authoritative = apps.authoritativeProfiles
-                    // Screenshot Mode's swap list lives in its own file, so its apps are checked here too.
-                    val removedIds = removedAppIds(old.trackedAppIds() + ScreenshotSwap.chosen(getApplication()), availableIds,
+                    val removedIds = removedAppIds(old.trackedAppIds(), availableIds,
                         authoritative, temporarilyUnavailable + apps.disabled, removed, userManager.getSerialNumberForUser(Process.myUserHandle()),
                         apps.removedProfiles)
                     // A newly downloaded app also goes to the first free spot on Home.
@@ -747,7 +742,7 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
                     old.copy(apps = entries, profiles = profiles, homeSlots = reconciled.slots, leadingSlots = reconciled.leadingSlots,
                         dock = trimmedDock(reconciled.dock), folders = reconciled.folders,
                         iconStacks = IconStacks.prune(old.iconStacks, old.iconStacks.keys + old.iconStacks.values.flatten() - removedIds),
-                        appNames = old.appNames - removedIds, iconActions = old.iconActions - removedIds, appIconStyles = old.appIconStyles - removedIds.also { gone -> AppIconPictures.deleteAll(getApplication(), gone.filter { old.appIconStyles[it]?.hasPicture == true }); ScreenshotSwap.forget(getApplication(), gone) },
+                        appNames = old.appNames - removedIds, iconActions = old.iconActions - removedIds, appIconStyles = old.appIconStyles - removedIds.also { gone -> AppIconPictures.deleteAll(getApplication(), gone.filter { old.appIconStyles[it]?.hasPicture == true }) },
                         canUndoEdit = old.canUndoEdit && old.layout == reconciled, loading = false, homeAppsLoaded = true,
                         error = if (statePayloadInvalid) old.error else null)
                 }
@@ -973,13 +968,13 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
     }
 
     /** Setup's Home page: the ticked apps from [offered] go on Home, the unticked ones come off. See [homeSlotsForPicks]. */
-    fun applyHomePicks(offered: List<String>, picked: Set<String>, firstRun: Boolean) {
+    fun applyHomePicks(offered: List<String>, picked: Set<String>) {
         if (statePayloadInvalid) return
         mutable.update { old ->
             val away = old.folders.flatMapTo(mutableSetOf()) { it.appIds } + old.leadingSlots.filterNotNull()
             val installed = old.apps.mapTo(mutableSetOf()) { it.id }
             val blocked = old.widgetPlacements.flatMapTo(mutableSetOf()) { it.coveredIndices() }.filterTo(mutableSetOf()) { it >= 0 }
-            old.copy(homeSlots = homeSlotsForPicks(old.homeSlots, offered, picked.filterTo(mutableSetOf()) { it in installed && it !in away }, blocked, old.homeAppRows, firstRun),
+            old.copy(homeSlots = homeSlotsForPicks(old.homeSlots, offered, picked.filterTo(mutableSetOf()) { it in installed && it !in away }, blocked, old.homeAppRows),
                 leadingSlots = old.leadingSlots.map { if (it != null && it in offered && it !in picked) null else it }, canUndoEdit = false)
         }
         persist()
@@ -1059,8 +1054,7 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
     fun folder(id: String) = mutable.value.layout.folder(id)
 
     fun applyImportedLayout(preview: LayoutImportPreview): Boolean {
-        // Over a damaged layout this is the way back (the notice's Restore): the basic Home shown in its place is
-        // nothing to undo to or keep in Layout History.
+        // A damaged layout's temporary Home should never be an Undo destination.
         val recovering = statePayloadInvalid
         // Before this phone's apps are listed, a backup reads every app as missing; leaving the damaged state then would save an empty Home.
         if (recovering && !appsListed) return false
@@ -1070,7 +1064,6 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
             old.appNames + preview.appNames == old.appNames && old.appIconStyles + preview.appIconStyles == old.appIconStyles &&
             old.iconActions + preview.iconActions == old.iconActions) return false
         if (recovering) leaveDamagedLayout(restoring = true)
-        else if (old.layoutHistory && !old.loading) LayoutHistory.add(getApplication(), "Before restoring a backup", old.layout)
         // The backup's widgets get slot numbers nothing here uses, so a stack kept for Undo stays on its own widget.
         val (restored, newSlots) = renumberRestoredWidgets(preview.layout, nextWidgetSlot())
         val restoredSlots = restored.widgetPlacements.mapTo(mutableSetOf()) { it.slot }
@@ -1171,47 +1164,8 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
         it.copy(pageStyles = if (style.isDefault) it.pageStyles - page else it.pageStyles + (page to style))
     }
     fun toggleStackApp(anchor: String, app: String) = updateSettings(soon = false) { it.copy(iconStacks = IconStacks.toggle(it.iconStacks, anchor, app)) }
-    fun setLayoutHistory(value: Boolean) = updateSettings(soon = false) { it.copy(layoutHistory = value) }
     fun setDockRecentDots(value: Boolean) = updateSettings(soon = false) { it.copy(dockRecentDots = value) }
 
-    /** Saves the current Home to Layout History when it's on (or always, when [force] is set). */
-    fun saveLayoutSnapshot(reason: String, force: Boolean = false) {
-        val s = mutable.value
-        if ((s.layoutHistory || force) && !s.loading && !statePayloadInvalid) LayoutHistory.add(getApplication(), reason, s.layout)
-    }
-
-    /**
-     * Restores a Layout History snapshot: the current Home is saved first, apps that are no longer installed and
-     * widgets Android no longer has are left out, and Undo is offered like any other layout change.
-     */
-    fun restoreLayoutSnapshot(snapshot: LayoutSnapshot): Boolean {
-        if (mutable.value.loading || FocusPages.isLocked(mutable.value)) return false
-        // Over a damaged layout this is the way back, like a restored backup (see applyImportedLayout).
-        val recovering = statePayloadInvalid
-        saveLayoutSnapshot("Before restoring", force = true)
-        val old = mutable.value
-        val before = snapshot.layout
-        val manager = android.appwidget.AppWidgetManager.getInstance(getApplication())
-        val widgets = before.widgetPlacements.filter { it.id == NEEDS_BINDING_WIDGET || runCatching { manager.getAppWidgetInfo(it.id) != null }.getOrDefault(false) }
-        // Same rules as a refresh: only apps from profiles Android can see right now count as removed (a paused work
-        // profile's apps stay), and folders are dissolved properly, so a restored layout always loads again.
-        val savedIds = before.slots.filterNotNull() + before.leadingSlots.filterNotNull() + before.dock.filterNotNull() + before.folders.flatMap { it.appIds }
-        val removed = removedAppIds(savedIds, old.apps.mapTo(mutableSetOf(), AppEntry::id),
-            old.profiles.filter { it.available }.mapTo(mutableSetOf(), AppProfile::userSerial), emptySet(), emptySet(),
-            userManager.getSerialNumberForUser(Process.myUserHandle()))
-        val next = reconcileFolders(before.copy(widgetPlacements = widgets), removed)
-        if (!recovering && old.layout == next) return false
-        if (recovering) leaveDamagedLayout(restoring = true)
-        undoLayout = (old.layout to next).takeUnless { recovering }
-        undoImportSettings = null
-        mutable.value = old.copy(homeSlots = next.slots, leadingSlots = next.leadingSlots, dock = trimmedDock(next.dock),
-            widgetPlacements = next.widgetPlacements, folders = next.folders, widgetRestores = next.widgetRestores, minPages = next.minPages,
-            // Only stacks of the restored widgets: a snapshot widget landing in a reused slot mustn't inherit another stack.
-            widgetStacks = WidgetStacks.prune(old.widgetStacks, next.widgetPlacements.map { it.slot }.toSet()),
-            error = old.error.takeUnless { recovering }, editRevision = old.editRevision + 1, canUndoEdit = !recovering)
-        persist()
-        return true
-    }
     /**
      * Turns a Focus on (or all off with null) and applies it to Android. By hand, a trigger that holds won't undo it until something
      * changes, and a Focus turned off while its schedule covers now stays off until that window ends (see FocusDismissals).
@@ -1300,7 +1254,7 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
     fun setExperienceProfile(profile: ExperienceProfile) = updateSettings(soon = false) { it.withProfile(profile) }
     /**
      * Simple Mode on, in [style] with [apps] (worked out off the main thread) on its Home: the one way in, for Settings
-     * and for setup. Home and the settings Simple changes are written to disk first ([SimpleRestoreStore]), and Simple
+     * and for setup. The settings Simple changes are written to disk first ([SimpleRestoreStore]), and Simple
      * turns on only once they are, so leaving can always put them back.
      */
     internal fun turnOnSimple(style: SimpleStyle = SimpleStyle.LIST, apps: () -> List<String>) {
@@ -1308,8 +1262,7 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
         val store = SimpleRestoreStore.of(getApplication())
         viewModelScope.launch {
             val chosen = withContext(Dispatchers.IO) { apps() }
-            // The saved copy must be exactly what Simple replaces: if Home or those settings changed while it was being
-            // written (a refresh can land then), it is written again.
+            // The saved copy must be exactly what Simple replaces: if those settings change during the write, try again.
             repeat(3) {
                 val before = SimpleRestore.of(mutable.value)
                 if (!withContext(Dispatchers.IO) { store.save(before) }) return@launch
@@ -1323,13 +1276,12 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
             if (mutable.value.simple == null) withContext(Dispatchers.IO) { store.clear() }
         }
     }
-    /** Simple Mode off: the settings it changed come back; a Home from before Simple that differs goes to Layout History. */
+    /** Simple Mode off: restore the settings it changed and leave the current Home intact. */
     internal fun leaveSimple() {
         val now = mutable.value
         if (statePayloadInvalid || now.simple == null) return
         val store = SimpleRestoreStore.of(getApplication())
         val restore = store.load()
-        restore?.homeToKeep(now)?.let { LayoutHistory.add(getApplication(), SIMPLE_HISTORY_REASON, it) }
         updateSettings(soon = false) { it.leftSimple(restore) }
         store.clear()
         SimpleQuiet.active = false
@@ -1395,7 +1347,6 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
     fun removePlacement(source: DropTarget) = commitLayout(removePlacement(mutable.value.layout, source))
     /** Arranges Home's first page and dock like iPhone's with the matching installed apps (undoable). */
     fun arrangeLikeIPhone(): Boolean {
-        saveLayoutSnapshot("Before Arrange Like iPhone")
         val state = mutable.value
         return commitLayout(arrangeLikeIPhone(state.layout, resolveIPhoneApps(getApplication(), state.apps, state.messagesApp), state.homeAppRows))
     }
@@ -1775,7 +1726,7 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
             .put("shadeOverApps", s.shadeOverApps).put("shadePull", s.shadePull).put("shadePullTab", s.shadePullTab).put("pullTarget", s.pullTarget.name)
             .put("widgetStacks", JSONObject().apply { s.widgetStacks.forEach { (slot, ids) -> put(slot.toString(), JSONArray(ids)) } })
             .put("stackRotate", s.stackRotate)
-            .put("layoutHistory", s.layoutHistory).put("dockRecentDots", s.dockRecentDots)
+            .put("dockRecentDots", s.dockRecentDots)
             .put("installedTweaks", JSONArray(s.installedTweaks.toList()))
             .put("folderColumns", s.folderColumns).put("folderBackground", s.folderBackground.name)
             .put("labelSize", s.labelSize.name).put("motionSpeed", s.motionSpeed.name).put("holdDelay", s.holdDelay.name).put("pageEffect", s.pageEffect.name)
@@ -2318,7 +2269,7 @@ internal fun decodeLauncherState(raw: String, legacyRaw: String?, dockMirror: St
             key.toIntOrNull()?.let { slot -> slot to (0 until ids.length()).map(ids::getInt).filter { it >= 0 } }
         }.toMap().filterValues { it.isNotEmpty() } } ?: emptyMap(),
         stackRotate = j.optBoolean("stackRotate", true),
-        layoutHistory = j.optBoolean("layoutHistory", false), dockRecentDots = j.optBoolean("dockRecentDots", false),
+        dockRecentDots = j.optBoolean("dockRecentDots", false),
         folderColumns = j.optInt("folderColumns", 0).takeIf { it in setOf(0, 3, 4) } ?: 0,
         folderBackground = runCatching { FolderBackground.valueOf(j.optString("folderBackground")) }.getOrDefault(FolderBackground.GLASS),
         labelSize = runCatching { LabelSize.valueOf(j.optString("labelSize")) }.getOrDefault(LabelSize.STANDARD),

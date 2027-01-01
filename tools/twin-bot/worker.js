@@ -2,8 +2,7 @@
  * Mr Twin: Twin's Discord bot, as a Worker rather than a process.
  *
  * Discord can talk to a bot over plain HTTP instead of a gateway socket, which means there is nothing to keep
- * alive: Discord posts an interaction here, this answers it, and that is the whole lifetime. Same account and the
- * same `wrangler deploy` as the supporter worker.
+ * alive: Discord posts an interaction here, this answers it, and that is the whole lifetime.
  *
  * Secrets: DISCORD_PUBLIC_KEY (from the application's General Information page) checks that a request came from
  * Discord. DISCORD_BOT_TOKEN lets the "Get release pings" button give and take back the Twin updates role; nothing else uses it.
@@ -61,7 +60,7 @@ const EPHEMERAL = 64
 
 /**
  * A message the way every answer is shaped: no preview cards under it, and nobody pinged by it. A private one is
- * seen only by whoever asked, which is how a reply about a supporter code never lands in a channel.
+ * seen only by whoever asked.
  */
 const message = (content, secret = false) => ({
   content,

@@ -109,8 +109,6 @@ internal data class QuickAction(val label: String, val icon: Bitmap?, val info: 
 
 /** The app's own shortcuts (Twin can read them as the default Home app). Call off the main thread. */
 internal fun loadQuickActions(context: android.content.Context, app: AppEntry, limit: Int = 4): List<QuickAction> = runCatching {
-    // Screenshot Mode: a swapped app's own shortcuts would name the real app.
-    if (app.iconFrom != null) return@runCatching emptyList()
     val apps = context.getSystemService(LauncherApps::class.java)
     if (!apps.hasShortcutHostPermission()) return@runCatching emptyList()
     val query = LauncherApps.ShortcutQuery().setPackage(app.component.packageName).setActivity(app.component)
@@ -182,7 +180,7 @@ internal fun AppContextMenu(
     // the widget menu skips it for the same reason. In a folder the panel itself is already frosted,
     // so the menu adds no blur there either.
 
-    val actions by produceState(emptyList<QuickAction>(), app.id, app.iconFrom) { if (!app.isShortcut) value = withContext(Dispatchers.IO) { loadQuickActions(context, app) } }
+    val actions by produceState(emptyList<QuickAction>(), app.id) { if (!app.isShortcut) value = withContext(Dispatchers.IO) { loadQuickActions(context, app) } }
 
     Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         TwinDialogWindow(dim = 0f)

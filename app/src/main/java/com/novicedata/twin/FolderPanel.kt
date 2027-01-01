@@ -247,7 +247,7 @@ internal fun FolderPanel(
         val ground = if (glass && fieldVisible && FolderBlur.isHome(glassOwner))
             folderGround ?: PanelGlass.visibleHome(glassOwner) else null
         val panelShape = FolderGlass.panelShape
-        val plate = if (ground != null && isRenderEffectSupported() && !SafeMode.active) {
+        val plate = if (ground != null && isRenderEffectSupported()) {
             key(folder.id, folderW, folderH, config.screenWidthDp, config.screenHeightDp, density, targetX, ground) {
                 bakedFolderPlate(
                     bounds = Modifier.offset(x = targetX, y = (seatCompDp - centreLiftDp).dp).size(folderW.dp, folderH.dp)

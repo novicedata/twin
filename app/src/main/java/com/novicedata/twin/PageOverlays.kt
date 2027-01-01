@@ -160,10 +160,9 @@ internal fun PageOverviewOverlay(
             val index = shown.indexOf(goTo).takeIf { it >= 0 } ?: shown.indices.minByOrNull { kotlin.math.abs(shown[it] - goTo) } ?: 0
             scope.launch { pager.scrollToPage(index.coerceIn(0, maxOf(0, shown.size - 1))) }
         }
-        val standIns = LocalSwappedApps.current
-        val icons = remember(real.apps, standIns, real.hiddenApps) {
+        val icons = remember(real.apps, real.hiddenApps) {
             real.apps.filter { it.id !in real.hiddenApps && it.available }
-                .associate { it.id to (standIns[it.packageName] ?: it).icon.asImageBitmap() }
+                .associate { it.id to it.icon.asImageBitmap() }
         }
         PageOverview(icons = icons, layout = real.layout, hidden = real.hiddenPages, appRows = real.homeAppRows, currentPage = overviewReal,
             canUndo = real.canUndoEdit,
@@ -329,13 +328,6 @@ internal fun HomeDialogs(
             launcherActivity.backups.applyImport(); onSheetChange("")
         }, onCancel = launcherActivity.backups::cancelImport)
     }
-    if (launcherActivity.backups.pickerPending) AlertDialog(onDismissRequest = {}, dismissible = false,
-        title = { Text(stringResource(R.string.layout_document)) },
-        text = { Text(stringResource(R.string.the_system_document_picker_is_still_open)) },
-        confirmButton = { TextButton(onClick = { launcherActivity.backups.resumePendingPicker() },
-            modifier = Modifier.testTag("backup-picker-resume")) { Text(stringResource(R.string.resume)) } },
-        dismissButton = { TextButton(onClick = launcherActivity.backups::cancelImport,
-            modifier = Modifier.testTag("backup-picker-cancel")) { Text(stringResource(R.string.cancel)) } })
     // A short confirmation ("Layout backup saved.") is a notice in Home's island, which nothing has to dismiss; a problem,
     // or a long message the person has to read (what a restore did, which widgets to reconnect), keeps its dialog.
     launcherActivity.backups.successMessage?.takeIf { launcherActivity.backups.errorMessage == null && it.length <= shortConfirmation }?.let { message ->

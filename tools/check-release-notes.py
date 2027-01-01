@@ -3,7 +3,7 @@
 
     python tools/check-release-notes.py 0.7.0-beta.5 [previous-tag] [--ref HEAD]
 
-Fails (exit 1) when docs/releases/<version>.md is not in the shape scripts/publish-beta.ps1 and the standard expect:
+Fails (exit 1) when docs/releases/<version>.md is not in the shape the release standard expects:
 the sections are there, it does not say DRAFT, it carries no hash (the release page adds those from the build), and
 the catalog row exists in docs/releases/README.md.
 

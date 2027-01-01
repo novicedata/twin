@@ -561,7 +561,7 @@ private fun SimpleMark(on: Boolean) {
 
 /**
  * The Experience group at the top of Settings › Accessibility: Twin, Android style and Simple, each with what it does.
- * Shown only where [FeatureGate.SIMPLE_MODE] is open (Twin Dev and beta supporters), since Settings had no profile
+ * Shown only where [FeatureGate.SIMPLE_MODE] is open (Twin Dev), since Settings had no profile
  * picker before this preview. Picking Simple asks first, and says how to leave, before anything changes.
  */
 @Composable
@@ -612,10 +612,7 @@ private fun ExperienceRow(profile: ExperienceProfile, selected: Boolean, onClick
     }
 }
 
-/**
- * "Use Simple?": what changes, that the current Home is saved, and the way out, all before it starts, as Assistive
- * Access shows its exit at setup. Settings' own look, since it opens over Settings.
- */
+/** Explain the changes and how to return to the usual Home before enabling Simple Mode. */
 @Composable
 private fun SimpleTurnOnSheet(onCancel: () -> Unit, onUse: () -> Unit) {
     // The status bar as Settings has it now. A dialog window shows the bar by default, which changed the insets of the

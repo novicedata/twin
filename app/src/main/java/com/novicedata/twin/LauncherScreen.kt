@@ -158,7 +158,6 @@ internal fun LauncherScreen(
     onAppearanceDeviceLocation: () -> Unit = {},
     onAppearanceClear: () -> Unit = {},
     onShadeSetup: () -> Unit = {},
-    onShowWhatsNew: () -> Unit = {},
     // The drag, the overlay stands and the edit mode are the activity's since 27.b.8.10.0: the
     // folder panel stands in the activity's stack now, outside this screen, and reads the same
     // three lives the screen works by — the activity holds them and hands them down.
@@ -168,7 +167,6 @@ internal fun LauncherScreen(
 ) {
     if (simpleHomeShown(state, model, homeRequests, onLaunch)) return // Simple Mode draws its own Home (SimpleHome.kt)
     val cancelLabel = stringResource(R.string.cancel)
-    val swappedApps = LocalSwappedApps.current
     var sheet by rememberSaveable { mutableStateOf("") }
     // Customize (icon looks over Home), opened from the Edit menu.
     var customizeHome by rememberSaveable { mutableStateOf(false) }
@@ -493,7 +491,6 @@ internal fun LauncherScreen(
     }
     LaunchedEffect(settingsRequests) { if (launcherActivity.settingsRequestsSeen.take(settingsRequests)) {
         drag.clear(); widgetSession = null; resize.stop(); overlays.menu = null; homeEdit.stop()
-        if (SoftwareUpdate.openRequested) { SoftwareUpdate.openRequested = false; customizationPage = CustomizationPage.SOFTWARE_UPDATE }
         SettingsLink.page?.let { customizationPage = it; SettingsLink.page = null }
         sheet = "settings"
     } }
@@ -865,10 +862,8 @@ internal fun LauncherScreen(
             // Remembered so every icon isn't recomposed each time Home recomposes (a new lambda changes the local).
             LocalStackedApps provides state.iconStacks.keys,
             LocalRemovedIcons provides removedIcons,
-            // Icon Actions: an icon's saved swipes and double tap, while the gate is open, Home is not being edited and Safe Mode is off
-            // (in Safe Mode icons keep their normal gestures, rather than a swipe being taken and then refused).
             LocalIconActions provides remember(state.iconActions, homeEdit.active, haptic, launcherActivity) {
-                if (!iconActionsAvailable(homeEdit.active, SafeMode.active, state.iconActions.isNotEmpty(), FeatureGate.ICON_ACTIONS.isOpen(launcherActivity))) null
+                if (!iconActionsAvailable(homeEdit.active, state.iconActions.isNotEmpty(), FeatureGate.ICON_ACTIONS.isOpen(launcherActivity))) null
                 else IconActionHost(actionsFor = { state.iconActions[it] }, run = { ref ->
                     haptic.perform(TwinHaptic.Step)
                     ActionRunner.run(launcherActivity, ref, ActionSource.ICON)
@@ -1080,13 +1075,13 @@ internal fun LauncherScreen(
                 appearance = appearance, onAppearanceMode = onAppearanceMode,
                 onAppearanceAccent = onAppearanceAccent, onAppearanceManual = onAppearanceManual,
                 onAppearanceDeviceLocation = onAppearanceDeviceLocation, onAppearanceClear = onAppearanceClear,
-                onShadeSetup = onShadeSetup, onShowWhatsNew = onShowWhatsNew, onMakeDefault = onMakeDefault,
+                onShadeSetup = onShadeSetup, onMakeDefault = onMakeDefault,
                 widgets = widgets, launcherActivity = launcherActivity)
             // The widget's hold menu: a popover beside the widget, not a sheet (WidgetContextMenu).
             if (sheet == "widgetActions") OwnMethod {
                 WidgetActions(model = model, picker = picker, geometry = geometry, pageRows = ::pageRows, visibleRows = visibleRows,
                     widgets = widgets, state = state, homeAppRows = homeAppRows, launcherActivity = launcherActivity,
-                    swappedApps = swappedApps, resize = resize, haptic = haptic, homeEdit = homeEdit, homePages = homePages,
+                    resize = resize, haptic = haptic, homeEdit = homeEdit, homePages = homePages,
                     onSheetChange = { sheet = it })
             }
             // One-time hints (FirstUseHints): the first Home after setup, and the first unfolded one. Doing the thing counts as having seen it.
@@ -1152,7 +1147,7 @@ internal fun LauncherScreen(
                 // being edited or an icon is dragged).
                 onOpen = if (homeEdit.active || drag.active) null else ({ launcherActivity.openAndroidShade(ShadePanel.QUICK_SETTINGS) }),
                 openLabel = stringResource(R.string.control_center))
-        DragGhostOverlay(drag = drag, appsById = appsById, state = state, widgets = widgets, swappedApps = swappedApps,
+        DragGhostOverlay(drag = drag, appsById = appsById, state = state, widgets = widgets,
             launcherActivity = launcherActivity, pager = pager, homePages = homePages, edge = edge, blockedDock = blockedDock,
             target = target, expandedWorkspace = expandedWorkspace, caseFitInset = caseFitInset)
         WidgetResizeOverlay(resize = resize, model = model, drag = drag, state = state, pageRows = ::pageRows, homeAppRows = homeAppRows)

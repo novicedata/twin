@@ -43,7 +43,6 @@ internal object TwinActions {
     }.getOrDefault(TwinAction.NONE)
 
     fun onTrigger(context: Context, trigger: TwinTrigger) {
-        if (SafeMode.active) return
         val action = actionFor(context, trigger)
         if (action != TwinAction.NONE) run(context.applicationContext, action, ActionSource.TRIGGER)
     }

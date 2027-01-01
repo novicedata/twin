@@ -28,12 +28,11 @@ internal class IconActionHost(
 )
 
 /**
- * Whether Home provides the actions host at all. When it does not, every icon keeps its normal gestures: while Home is
- * being edited (jiggle and drag win), in Safe Mode (a swipe is not taken only to be refused), with the gate shut, or with
- * no action saved anywhere.
+ * Icons keep their normal gestures while Home is being edited, while the gate is shut,
+ * or until the user saves an action.
  */
-internal fun iconActionsAvailable(editing: Boolean, safeMode: Boolean, anySaved: Boolean, gateOpen: Boolean) =
-    !editing && !safeMode && anySaved && gateOpen
+internal fun iconActionsAvailable(editing: Boolean, anySaved: Boolean, gateOpen: Boolean) =
+    !editing && anySaved && gateOpen
 
 internal val LocalIconActions = staticCompositionLocalOf<IconActionHost?> { null }
 

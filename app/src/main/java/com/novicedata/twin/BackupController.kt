@@ -30,8 +30,6 @@ class BackupController(
         private set
     var successMessage by mutableStateOf<String?>(null)
         private set
-    var pickerPending by mutableStateOf(false)
-        private set
 
     private val store = activity.getSharedPreferences("layout_backup_pending", Context.MODE_PRIVATE)
     private val userManager = activity.getSystemService(UserManager::class.java)
@@ -58,20 +56,25 @@ class BackupController(
         }
     }
 
-    fun restore() {
+    fun restore(restoringActivity: Boolean) {
         val saved = runCatching { Triple(store.getString(KEY_OPERATION, null), store.getString(KEY_PREVIEW, null), store.getString(KEY_URI, null)) }.getOrNull()
         operation = saved?.first
         val raw = saved?.second
-        importRaw = raw.takeIf { operation == OP_PREVIEW }
-        if (raw != null || operation != null) onExternalResultChanged(true)
-        if (operation == OP_PREVIEW && raw == null) clearTransaction()
-        else if (raw != null) parsePreview(raw, persist = false)
-        else if (saved?.third != null && operation == OP_IMPORT) readImport(Uri.parse(saved.third), generation)
-        else if (saved?.third != null && operation == OP_EXPORT) writeExport(Uri.parse(saved.third), generation)
-        else if (operation != null) {
-            pickerPending = true
-            onExternalResultChanged(true)
-        } else onExternalResultChanged(false)
+        val uri = saved?.third
+        // Android can return a pending picker result to a recreated activity. A fresh launch
+        // can only resume a document already selected, or the review of an import.
+        when (operation) {
+            null -> return onExternalResultChanged(false)
+            OP_PREVIEW -> if (raw == null) return clearTransaction()
+            OP_IMPORT, OP_EXPORT -> if (uri == null && !restoringActivity) return clearTransaction()
+            else -> return clearTransaction()
+        }
+        onExternalResultChanged(true)
+        when (operation) {
+            OP_PREVIEW -> parsePreview(requireNotNull(raw))
+            OP_IMPORT -> uri?.let { readImport(Uri.parse(it), generation) }
+            OP_EXPORT -> uri?.let { writeExport(Uri.parse(it), generation) }
+        }
     }
 
     fun startExport(fileName: String = "twin-layout.json") {
@@ -148,12 +151,6 @@ class BackupController(
     fun cancelImport() = clearTransaction()
     fun clearMessage() { errorMessage = null; successMessage = null }
 
-    fun resumePendingPicker(): Boolean = when (operation) {
-        OP_EXPORT -> runCatching { createDocument.launch("twin-layout.json") }.isSuccess
-        OP_IMPORT -> runCatching { openDocument.launch(arrayOf("application/json", "text/json", "text/plain")) }.isSuccess
-        else -> false
-    }
-
     private fun encodeBackup(state: LauncherState): String {
         // Any setting changed a moment ago may still be waiting out its save delay; write it before reading
         // the stores back, or the backup would carry the value from before the change.
@@ -211,7 +208,7 @@ class BackupController(
         generation++
         preview = null; errorMessage = null; successMessage = null
         importRaw = null
-        operation = value; pickerPending = true
+        operation = value
         val editor = store.edit().clear().putString(KEY_OPERATION, value)
         payload?.let { editor.putString(KEY_EXPORT, it) }
         editor.apply()
@@ -241,9 +238,9 @@ class BackupController(
             result.rethrowCancellation()
             if (token != generation || operation != OP_IMPORT) return@launch
             result.onSuccess {
-                operation = OP_PREVIEW; importRaw = it
+                operation = OP_PREVIEW
                 store.edit().putString(KEY_OPERATION, OP_PREVIEW).putString(KEY_PREVIEW, it).remove(KEY_URI).apply()
-                parsePreview(it, persist = false)
+                parsePreview(it)
             }
                 .onFailure {
                     errorMessage = failureMessage(it, R.string.layout_backup_could_not_be_read)
@@ -252,7 +249,7 @@ class BackupController(
         }
     }
 
-    private fun parsePreview(raw: String, persist: Boolean) {
+    private fun parsePreview(raw: String) {
         val token = generation
         activity.lifecycleScope.launch {
             val state = model.state.first { !it.loading }
@@ -264,9 +261,7 @@ class BackupController(
             result.onSuccess {
                 if (token != generation || operation != OP_PREVIEW) return@onSuccess
                 importRaw = raw
-                preview = it; pickerPending = false; operation = OP_PREVIEW
-                if (persist) store.edit().putString(KEY_OPERATION, OP_PREVIEW).putString(KEY_PREVIEW, raw).apply()
-                onExternalResultChanged(true)
+                preview = it
             }.onFailure {
                 if (token != generation) return@onFailure
                 errorMessage = failureMessage(it, R.string.this_layout_backup_is_invalid)
@@ -301,7 +296,7 @@ class BackupController(
 
     private fun clearTransaction(clearMessages: Boolean = true) {
         generation++
-        operation = null; pickerPending = false; preview = null
+        operation = null; preview = null
         importRaw = null
         store.edit().clear().apply()
         onExternalResultChanged(false)

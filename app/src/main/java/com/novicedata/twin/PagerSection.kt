@@ -357,7 +357,7 @@ internal fun PagerSection(
     val pagerInputEnabled = !editingToday && pager.currentPage in -firstHome..visibleHomePages && !drag.active &&
         !widgetSessionActive && !resize.active && sheet.isEmpty() && overlays.menu == null &&
         overlays.folder == null && overlays.emptyCell == null && overlays.newFolder == null &&
-        launcherActivity.backups.preview == null && !launcherActivity.backups.pickerPending &&
+        launcherActivity.backups.preview == null &&
         widgets.setupStatus == null &&
         widgets.reconfigureWidgetId == null
     val pagerCanStartGesture: (Offset) -> Boolean =

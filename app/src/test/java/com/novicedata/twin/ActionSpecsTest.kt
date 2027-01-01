@@ -15,8 +15,8 @@ import org.robolectric.annotation.Config
 class ActionSpecsTest {
     private val context get() = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
 
-    private fun env(sdk: Int = 36, accessibility: Boolean = true, safeMode: Boolean = false) =
-        ActionEnv({ accessibility }, { false }, sdk, { safeMode })
+    private fun env(sdk: Int = 36, accessibility: Boolean = true) =
+        ActionEnv({ accessibility }, { false }, sdk)
 
     private val newIds = listOf(
         "app.open", "shortcut.open", "media.playpause", "media.next", "media.prev",
@@ -65,10 +65,6 @@ class ActionSpecsTest {
         assertEquals(ActionVerdict.NeedsAccessibility, ActionRegistry.standard.verdict(ActionRef("a11y.back"), env(accessibility = false)))
         assertEquals(ActionVerdict.Allowed, ActionRegistry.standard.verdict(ActionRef("a11y.back"), env(accessibility = true)))
         assertEquals(ActionVerdict.Allowed, ActionRegistry.standard.verdict(ActionRef("volume.up"), env(accessibility = false, sdk = 31)))
-    }
-
-    @Test fun `an icon action is refused in Safe Mode`() {
-        assertEquals(ActionVerdict.SafeMode, ActionRegistry.standard.verdict(ActionRef("volume.up"), env(safeMode = true), ActionSource.ICON))
     }
 
     @Test fun `opening an app or shortcut that is not there returns false`() {

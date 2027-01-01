@@ -176,7 +176,7 @@ internal fun LibrarySearch(anchor: Offset, width: Dp, height: Dp, hintWidthPx: I
     BoxWithConstraints(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope {
         while (true) awaitPointerEvent()
     } }.testTag("library-search")) {
-        if (LocalSolidGlass.current || SafeMode.active) Box(Modifier.fillMaxSize().background(Color.Black))
+        if (LocalSolidGlass.current) Box(Modifier.fillMaxSize().background(Color.Black))
         val spec = remember(screen) { librarySearchGeometry(screen) }
         val list = rememberLazyListState()
         val rail = LocalLibrarySearch.current?.rail

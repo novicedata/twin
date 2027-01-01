@@ -68,13 +68,12 @@ class ShadeLayoutTest {
     }
 
     @Test fun `Twin's panel over another app needs everything to agree`() {
-        assertEquals(true, shadeOverAppsWanted(true, true, false, false, nc))
-        assertEquals(true, shadeOverAppsWanted(true, true, false, false, cc))
-        assertEquals(false, shadeOverAppsWanted(false, true, false, false, nc))   // the switch is off: the phone's shade
-        assertEquals(false, shadeOverAppsWanted(true, false, false, false, nc))   // Twin's panels are off altogether
-        assertEquals(false, shadeOverAppsWanted(true, true, true, false, nc))     // Safe Mode
-        assertEquals(false, shadeOverAppsWanted(true, true, false, true, nc))     // locked: never over the lock screen
-        assertEquals(false, shadeOverAppsWanted(true, true, false, false, ShadePanel.SEARCH))
+        assertEquals(true, shadeOverAppsWanted(true, true, false, nc))
+        assertEquals(true, shadeOverAppsWanted(true, true, false, cc))
+        assertEquals(false, shadeOverAppsWanted(false, true, false, nc))   // the switch is off: the phone's shade
+        assertEquals(false, shadeOverAppsWanted(true, false, false, nc))   // Twin's panels are off altogether
+        assertEquals(false, shadeOverAppsWanted(true, true, true, nc))     // locked: never over the lock screen
+        assertEquals(false, shadeOverAppsWanted(true, true, false, ShadePanel.SEARCH))
     }
 
     @Test fun `a saved layout wins over the old switch`() {

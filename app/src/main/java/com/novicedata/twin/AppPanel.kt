@@ -97,7 +97,7 @@ internal fun AppPanel(app: AppEntry, onDismiss: () -> Unit, onOpen: () -> Unit) 
     val still = LocalReduceMotion.current
     LaunchedEffect(Unit) { appear.animateTo(1f, if (still) tween(TwinMotion.FADE_MS) else TwinMotion.spring(TwinMotion.Appear)) }
     RegisterOpenWindow(LauncherSheets)
-    val actions by produceState(emptyList<QuickAction>(), app.id, app.iconFrom) { value = withContext(Dispatchers.IO) { loadQuickActions(context, app, 4) } }
+    val actions by produceState(emptyList<QuickAction>(), app.id) { value = withContext(Dispatchers.IO) { loadQuickActions(context, app, 4) } }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val view = LocalView.current

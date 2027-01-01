@@ -107,10 +107,7 @@ import java.time.format.DateTimeFormatter
  */
 @Composable
 internal fun simpleHomeShown(state: LauncherState, model: LauncherModel, homeRequests: Int, onLaunch: (AppEntry) -> Unit): Boolean {
-    // Safe Mode draws Twin's own Home, so a fault in Simple Home can never loop: the way out is always there. Simple's
-    // settings are untouched and it comes back as soon as Safe Mode is off.
-    SimpleQuiet.active = state.simple != null && !SafeMode.active
-    if (SafeMode.active) return false
+    SimpleQuiet.active = state.simple != null
     val setup = state.simple ?: return false
     if (SimpleQuiet.allSettings.value) { SimpleAllSettingsWatch(homeRequests); return false }
     SimpleWindow { SimpleHome(state, setup, model, homeRequests, onLaunch) }

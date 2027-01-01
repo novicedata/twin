@@ -1248,6 +1248,18 @@
           "status": "done"
         }
       ]
+    },
+    {
+      "release": "1.0.24",
+      "items": [
+        {
+          "icon": "settings",
+          "color": "#8E8E93",
+          "title": "General settings · 일반 설정 · 通用设置",
+          "detail": "General now has five pages for manual updates, backups, diagnostics, bug reports and permissions. 일반 설정을 수동 업데이트, 백업, 진단, 버그 신고, 권한 관리의 다섯 페이지로 정리했습니다. 通用设置精简为五个页面，用于手动更新、备份、诊断、报告错误和管理权限。",
+          "status": "done"
+        }
+      ]
     }
   ]
 }

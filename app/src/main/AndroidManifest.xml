@@ -11,22 +11,20 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Lets a self-update skip the confirmation once Twin installed the current version itself (Android 12+). -->
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
-    <!-- Optional: update notifications (asked for only when turned on in Software Update). -->
+    <!-- Optional installer confirmation after choosing Update Tonight. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- Android gives a Wi-Fi network's name only to apps with precise location. Twin reads just the name, and only after the person taps Show Wi-Fi network name in Settings. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
-    <!-- Granted only by the owner, from a computer (adb shell pm grant). Nothing uses it yet; see PERMISSIONS.md. -->
+    <!-- Optional direct Night Light control. See PERMISSIONS.md. -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <!-- Android lets only an app with All files access read the phone's own wallpaper image. Duet uses it to blur that image with the fold. Optional: asked for only from Duet's settings. -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
-    <!-- Private While Recording (Android 15+): whether Twin's own windows are in a screen recording or share. A normal permission: no prompt. -->
-    <uses-permission android:name="android.permission.DETECT_SCREEN_RECORDING" />
     <!-- Samsung's badge warehouse: an app's own total unread, the number One UI draws on its icon. Read only — Twin never writes a badge — and only a count is read, never a notification's content (SamsungBadges.kt). If the warehouse stays shut, badges fall back to the shade's tally exactly as before. -->
     <uses-permission android:name="com.sec.android.provider.badge.permission.READ" />
     <queries>
@@ -175,7 +173,11 @@
             </intent-filter>
         </activity-alias>
         <receiver android:name=".FocusScheduleReceiver" android:exported="false" />
-        <receiver android:name=".SoftwareUpdateReceiver" android:exported="false" />
+        <receiver android:name=".SoftwareUpdateReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <service android:name=".SoftwareUpdateJob" android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
         <!-- Share a theme file to Twin: it's validated here, then Home asks before applying it. SEND only, so Twin
@@ -187,21 +189,6 @@
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/json" />
-            </intent-filter>
-        </activity>
-        <!-- twin://redeem?c=… (and the older twin://early?c=…) from a supporter email: the code is checked on the phone, so a bad link is simply refused.
-             The folio:// spellings stay claimed too: supporter emails sent before the rename carry them. -->
-        <activity android:name=".RedeemActivity" android:exported="true" android:excludeFromRecents="true"
-            android:theme="@style/Theme.Twin.FoldBridge" android:taskAffinity="com.novicedata.twin.redeem" android:noHistory="true"
-            android:label="@string/label_redeem">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="twin" android:host="redeem" />
-                <data android:scheme="twin" android:host="early" />
-                <data android:scheme="folio" android:host="redeem" />
-                <data android:scheme="folio" android:host="early" />
             </intent-filter>
         </activity>
         <!-- "Add to Home Screen" for widgets an app asks to pin (only delivered to the default Home app). -->

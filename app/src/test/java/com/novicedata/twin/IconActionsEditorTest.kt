@@ -31,7 +31,7 @@ class IconActionsEditorTest {
 
     private fun show(start: IconActions = IconActions(), accessibility: Boolean = false) {
         saved = start
-        val env = ActionEnv(accessibilityConnected = { accessibility }, policyAccess = { true }, sdk = 34, safeMode = { false })
+        val env = ActionEnv(accessibilityConnected = { accessibility }, policyAccess = { true }, sdk = 34)
         compose.setContent { Column { IconActionsEditor(camera, saved, listOf(camera, notes), { saved = it }, onBack = {}, env = { env }) } }
     }
     private fun text(id: Int, vararg args: Any) = context.getString(id, *args)

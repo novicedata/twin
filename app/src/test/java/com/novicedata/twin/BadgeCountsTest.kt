@@ -96,7 +96,7 @@ class BadgeCountsTest {
         assertEquals(BadgeTally(6, exact = true), BadgeTally.of(items))
     }
 
-    // Badge keys, Clear Badge and the private view.
+    // Badge keys and Clear Badge.
 
     @Test fun `cleared notifications are left out`() {
         val items = listOf(note("a", 5), note("b", 3))
@@ -120,11 +120,5 @@ class BadgeCountsTest {
         assertEquals(BadgeStyle.DOT, badgeShape(BadgeStyle.COUNT, dot = true))
         assertEquals(BadgeStyle.COUNT, badgeShape(BadgeStyle.COUNT, dot = false))
         assertEquals(BadgeStyle.OFF, badgeShape(BadgeStyle.OFF, dot = true))
-    }
-
-    @Test fun `while recording a number is a dot too`() {
-        // The private view turns the style to a dot first; an exact number must not turn it back.
-        assertEquals(BadgeStyle.DOT, badgeShape(privateBadgeStyle(BadgeStyle.COUNT, private = true), dot = false))
-        assertEquals(BadgeStyle.OFF, badgeShape(privateBadgeStyle(BadgeStyle.OFF, private = true), dot = false))
     }
 }

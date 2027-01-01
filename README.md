@@ -77,7 +77,7 @@ way of bringing that back:
   [DuoLauncher](https://github.com/jakesgoodapps/DuoLauncher), whose dev made it possible for me to build on top of their work.
 - **Left-handed mode and Spotlight.** Flip the Side Bar to the left, and search everything from Spotlight.
 - **Page effects and the fold.** Flipbook turns Home's pages in 3D as you swipe, inspired by Barrel, and the fold
-  animation from the iPhone Duo plays when you fold or unfold. See Settings › Roadmap for what else is planned.
+  animation from the iPhone Duo plays when you fold or unfold.
 
 There's a lot to this launcher, and it's fun. I hope you have as much fun with it as I've had making it.
 
@@ -136,20 +136,19 @@ There's a lot to this launcher, and it's fun. I hope you have as much fun with i
 - Clear Badge from an app's long-press menu.
 - Focus modes with schedules and the Home pages you want to see.
 - Download rings on updating apps, blue dots on new ones, and Add to Home Screen for shortcuts and websites.
-- Settings built like iOS: menus with checkmarks, segmented controls, switches, sheets and alerts. What's New shows up after updates.
+- Settings built like iOS: menus with checkmarks, segmented controls, switches, sheets and alerts.
 
 **Tweaks (you pick which ones you get)**
 - Ideas from jailbreak tweaks I liked (Velox, Activator, Velvet, Axon, ColorFlow, Harbor), rebuilt from scratch.
 - Get the ones you want from the Tweak Library, Sileo-style. Only those show up in Settings, and you can remove them any time.
-- Turn a tweak on for just the cover or just the inner screen, and Safe Mode if something crashes.
+- Turn a tweak on for just the cover or just the inner screen.
 
 **Themes**
 - Save your look as a theme file, import one, or share a `.json` theme straight to Twin from Files or Chrome.
 - Grab community themes (or add yours) in [`themes/`](themes/).
 - Pick an app icon (Teal, Soft or Olive), and live Clock and Calendar icons that match your other icons.
 
-**Betas (off until you turn them on)**
-- Layout History: saves Home before big changes so you can go back.
+**Dock**
 - Recent App Dots: a dot beside dock apps you used in the last hour.
 
 **Private**
@@ -218,27 +217,21 @@ Tests: `./gradlew :app:testDebugUnitTest`
 
 **Why does it ask for so many permissions?** It doesn't need most of them. Only being your Home app is required. The
 rest are optional and asked for where they're used, like notification access for the Dynamic Island, or the gestures
-service for pull-down panels. Every permission is listed with what it's for in Settings › Privacy & Permissions, in
-[PERMISSIONS.md](PERMISSIONS.md) (every one, with what breaks if you say no) and in [PRIVACY.md](PRIVACY.md).
+service for pull-down panels. See Settings › General › Privacy & Permissions for active features and their access
+status. [PERMISSIONS.md](PERMISSIONS.md) lists the permissions and [PRIVACY.md](PRIVACY.md) describes data use.
 
-**Does Twin send my data anywhere?** No. No accounts, no ads, no analytics. Crash reports stay on your phone unless you
-share one. Software Update only asks GitHub for the latest release when you check (or once a day if you turn that on).
+**Does Twin send my data anywhere?** Twin has no accounts, ads or analytics. Crash reports stay on your phone
+until you share them. Choosing GitHub in Report a Bug opens a form with a short diagnostic summary in the URL.
 
-**How do I update?** Settings › Software Update checks GitHub, verifies the download and installs it. You can also
-turn on daily checks and automatic installs there, or use Obtainium.
-
-**Can I try new features early?** Yes: Settings › Software Update › Beta Updates › Twin Beta. Betas are GitHub
-pre-releases, signed with the same key, and may have bugs.
+**How do I update?** Open Settings › General › Software Update and tap Check for Updates. Review the new version
+and release notes, then choose Update Now or Update Tonight. Both download and verify the update. Update Tonight
+waits for your phone to be idle and charging to install it.
 
 **How do I go back to my old launcher?** Settings › Apps › Default apps › Home app on your phone (the exact path can
 vary by phone). Your Twin layout stays saved if you switch back later.
 
-**Something broke. What do I do?** Settings › Help › Report a Bug in Twin opens the bug form with your details filled
-in. If Twin crashes a few times in a row, it opens in Safe Mode with tweaks paused. More in
-[troubleshooting](docs/troubleshooting.md).
-
-**What's coming next?** See Settings › Roadmap in the app, or suggest something with the
-[feature form](https://github.com/McCal-Codes/folio/issues/new/choose).
+**Something broke. What do I do?** Settings › General › Help › Report a Bug offers email and GitHub.
+Look under General › Advanced for crash reports and performance recording. See [troubleshooting](docs/troubleshooting.md).
 
 ## Where things are
 
@@ -257,7 +250,7 @@ in. If Twin crashes a few times in a row, it opens in Safe Mode with tweaks paus
 something for whoever finds the most). Themes and code can come later. I'm one person doing this, but anyone who's
 interested is welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first. No GPL code and nothing that needs root.
 
-- Found a bug? In Twin, go to Settings › Help › **Report a Bug**, or use the [bug form](https://github.com/McCal-Codes/folio/issues/new/choose).
+- Found a bug? In Twin, go to Settings › General › Help › **Report a Bug**, or use the [bug form](https://github.com/McCal-Codes/folio/issues/new/choose).
 - Questions or want to show off your setup? [Discussions](https://github.com/McCal-Codes/folio/discussions).
 - Security problem? Report it privately, see [SECURITY.md](SECURITY.md).
 - Everyone here follows the [Code of Conduct](CODE_OF_CONDUCT.md).

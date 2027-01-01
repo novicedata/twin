@@ -73,7 +73,6 @@ internal fun SheetHost(
     onAppearanceDeviceLocation: () -> Unit,
     onAppearanceClear: () -> Unit,
     onShadeSetup: () -> Unit,
-    onShowWhatsNew: () -> Unit,
     onMakeDefault: () -> Unit,
     widgets: WidgetController,
     launcherActivity: MainActivity
@@ -120,7 +119,6 @@ internal fun SheetHost(
                             // Settings > Control Center > Edit controls: Settings closes and Control Center opens in edit mode.
                             onEditControlCenter = { onSheetChange(""); CcEditRequest.request(); launcherActivity.openSystemShade(ShadePanel.QUICK_SETTINGS) },
                             onWidget = { picker.slot = it; picker.anyApp(); onSheetChange("widgets") },
-                            onAddWidget = { page -> picker.slot = model.nextWidgetSlot(); picker.targetIndex = page * HOME_CELLS; picker.anyApp(); onSheetChange("widgets") },
                             onRemoveWidget = widgets::remove,
                             onExportLayout = { onSheetChange(""); launcherActivity.backups.startExport() },
                             onSaveLayoutToFolder = { launcherActivity.backups.saveToTwinFolder(it) },
@@ -129,7 +127,6 @@ internal fun SheetHost(
                             onAppearanceManual = onAppearanceManual, onAppearanceDeviceLocation = onAppearanceDeviceLocation,
                             onAppearanceClear = onAppearanceClear,
                             onShadeSetup = { onSheetChange(""); onShadeSetup() },
-                            onShowWhatsNew = { onSheetChange(""); onShowWhatsNew() },
                             homePage = pager.currentPage.coerceIn(0, homePages - 1))
                     }
                 }
@@ -208,7 +205,7 @@ internal fun PinAppList(
                                 // A clone sits right beside its original with the same name; the line under it tells them apart.
                                 Column {
                                     Text(app.label, maxLines = 2, fontSize = TwinType.COMPACT.sp, color = ink)
-                                    if (app.kind == ProfileKind.CLONE && app.iconFrom == null) Text(profileName(app), color = ink.copy(alpha = .6f),
+                                    if (app.kind == ProfileKind.CLONE) Text(profileName(app), color = ink.copy(alpha = .6f),
                                         fontSize = TwinType.FOOTNOTE.sp, maxLines = 1, modifier = Modifier.testTag("pin-profile-${app.id}"))
                                 }
                             }

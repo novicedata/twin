@@ -158,7 +158,7 @@ class DuetFoldFixtureTest {
     private fun sweep(startMs: Long, from: Float, to: Float, ms: Long, stepMs: Long = 20): List<Pair<Long, Float>> =
         (0..(ms / stepMs)).map { i -> val f = i * stepMs / ms.toFloat(); (startMs + i * stepMs) to (from + (to - from) * f) }
 
-    /** Closing halfway and opening back up, on a continuous angle (the root feed), is one smooth motion, not a reset. */
+    /** Closing halfway and opening back up, on a continuous angle, is one smooth motion, not a reset. */
     @Test fun `closing halfway and opening again follows the hinge both ways with no snap`() {
         val fold = timeline(expanded = true)
         val closing = sweep(0, 180f, 70f, 1_100)

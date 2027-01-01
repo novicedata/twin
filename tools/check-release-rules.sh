@@ -143,8 +143,7 @@ $(echo "$stray" | head -5 | sed 's/^/          /')
     fi
 fi
 
-# REL-14b: a stable's own roadmap section has nothing left Building or Planned. The roadmap is read from `main` by every
-# install, so a stable that leaves its own items open tells people the release is still coming.
+# REL-14b: a stable's own roadmap section has nothing left Building or Planned.
 if [[ "$version_changed" != yes || "$new_version" == *-* ]]; then
     skip "REL-14b not a stable release"
 else
@@ -205,8 +204,7 @@ $(echo "$moved" | head -5 | sed 's/^/          /')
     fi
 fi
 
-# REL-31: the roadmap says only what the tags say. Every install reads roadmap.json from `main`, so an item marked done
-# for a release nobody can install, or in a beta that was never tagged, is a promise the page cannot keep.
+# REL-31: the release data in roadmap.json must agree with the published tags.
 if git diff --quiet "$merge_base..HEAD" -- app/src/main/assets/roadmap.json; then
     skip "REL-31 roadmap.json is unchanged"
 elif has_label release-exception; then

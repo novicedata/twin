@@ -10,7 +10,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** First setup's Simple branch: only behind its gate, three pages that skip navigation and Advanced, and a resumable pick. */
+/** First setup's Simple branch: only behind its gate, three pages that skip navigation, and a resumable pick. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class SimpleSetupTest {
@@ -18,29 +18,30 @@ class SimpleSetupTest {
 
     @Test fun `with the gate shut, setup is exactly what it was`() {
         assertFalse("no branch, whatever was asked for or saved", simpleSetupBranch(gateOpen = false, wanted = true))
-        assertEquals(listOf("welcome", "feel", "home", "done"), setupPageKeys(androidStart = false, advanced = false, homeDone = false, simpleBranch = false))
-        assertEquals(listOf("welcome", "feel", "nav", "home", "adv", "done"), setupPageKeys(androidStart = true, advanced = true, homeDone = false, simpleBranch = false))
-        assertEquals(listOf("welcome", "feel", "done"), setupPageKeys(androidStart = false, advanced = false, homeDone = true, simpleBranch = false))
+        assertEquals(listOf("welcome", "feel", "home", "done"), setupPageKeys(androidStart = false, homeDone = false, simpleBranch = false))
+        assertEquals(listOf("welcome", "feel", "nav", "home", "done"), setupPageKeys(androidStart = true, homeDone = false, simpleBranch = false))
+        assertEquals(listOf("welcome", "feel", "done"), setupPageKeys(androidStart = false, homeDone = true, simpleBranch = false))
         // The old filter's rule for each page, so a change to either is caught.
-        for (android in listOf(false, true)) for (advanced in listOf(false, true)) for (home in listOf(false, true)) {
-            val keys = setupPageKeys(android, advanced, home, simpleBranch = false)
+        for (android in listOf(false, true)) for (home in listOf(false, true)) {
+            val keys = setupPageKeys(android, home, simpleBranch = false)
             assertTrue(SimpleSetupPages.all.none { it in keys })
-            assertEquals(android, "nav" in keys); assertEquals(advanced, "adv" in keys); assertEquals(!home, "home" in keys)
+            assertEquals(android, "nav" in keys)
+            assertEquals(!home, "home" in keys)
         }
     }
 
     @Test fun `the Home apps page sits after the starting point, and the branch keeps its own`() {
         assertEquals(listOf("welcome", "feel", "apps", "nav", "home", "done"),
-            setupPageKeys(androidStart = true, advanced = false, homeDone = false, simpleBranch = false, homeApps = true))
+            setupPageKeys(androidStart = true, homeDone = false, simpleBranch = false, homeApps = true))
         assertEquals(listOf("welcome", "feel", "su-style", "su-apps", "home", "su-ready"),
-            setupPageKeys(androidStart = true, advanced = false, homeDone = false, simpleBranch = true, homeApps = true))
+            setupPageKeys(androidStart = true, homeDone = false, simpleBranch = true, homeApps = true))
     }
 
-    @Test fun `the branch has three pages, drops navigation and Advanced, and still asks for Home`() {
+    @Test fun `the branch has three pages, drops navigation, and still asks for Home`() {
         assertEquals(listOf("welcome", "feel", "su-style", "su-apps", "home", "su-ready"),
-            setupPageKeys(androidStart = true, advanced = true, homeDone = false, simpleBranch = true))
+            setupPageKeys(androidStart = true, homeDone = false, simpleBranch = true))
         assertEquals(listOf("welcome", "feel", "su-style", "su-apps", "su-ready"),
-            setupPageKeys(androidStart = false, advanced = false, homeDone = true, simpleBranch = true))
+            setupPageKeys(androidStart = false, homeDone = true, simpleBranch = true))
         assertTrue("a restart mid-branch comes back into it", simpleSetupBranch(gateOpen = true, wanted = "su-apps" in SimpleSetupPages.all))
     }
 

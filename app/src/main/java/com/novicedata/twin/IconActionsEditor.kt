@@ -83,7 +83,7 @@ internal fun IconActionsEditor(app: AppEntry, current: IconActions, apps: List<A
     var resumed by remember { mutableIntStateOf(0) }
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { resumed++; onPauseOrDispose { } }
     val verdict: (ActionRef) -> ActionVerdict = remember(resumed) {
-        val phone = env(context); { ref -> registry.verdict(ref, phone, ActionSource.ICON) }
+        val phone = env(context); { ref -> registry.verdict(ref, phone) }
     }
     fun set(gesture: IconGestureKind, ref: ActionRef?) {
         onChange(current.with(gesture, ref)); last = gesture.takeIf { ref != null }

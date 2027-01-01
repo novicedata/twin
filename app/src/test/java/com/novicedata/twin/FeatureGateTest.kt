@@ -52,13 +52,7 @@ class FeatureGateTest {
         val gate = FeatureGate.SIMPLE_MODE
         assertEquals("simpleMode", gate.key)
         assertEquals("0.7.2", gate.opensIn)
-        assertTrue("shut for everyone but Twin Dev and beta supporters", !gate.open)
-    }
-
-    @Test fun `Private While Recording is held back for a later release on a gate of its own`() {
-        assertEquals("0.7.0", FeatureGate.PRIVATE_RECORDING.opensIn)
-        assertTrue("it is not the Control Center editor's gate",
-            FeatureGate.PRIVATE_RECORDING != FeatureGate.CC_EDITOR)
+        assertTrue("shut for everyone but Twin Dev", !gate.open)
     }
 
     @Test fun `the Control Center editor opens with the 0_7_0 release on a gate of its own`() {

@@ -83,12 +83,12 @@ internal object CrackgateOwner {
     }
 
     /**
-     * Shows the fault. False, and nothing shown, when the gate is shut, Safe Mode is on or the gestures service (which owns the window) is
+     * Shows the fault. False, and nothing shown, when the gate is shut or the gestures service (which owns the window) is
      * not running. True when it is up, including when it already was.
      */
     fun start(context: Context, glitchy: Boolean, random: Random = Random.Default): Boolean {
         val app = context.applicationContext
-        if (!FeatureGate.CRACKGATE.isOpen(app) || SafeMode.active || !SystemShadeAccessibilityService.isConnected()) return false
+        if (!FeatureGate.CRACKGATE.isOpen(app) || !SystemShadeAccessibilityService.isConnected()) return false
         if (state.value != null) return true
         twinReduce = runCatching {
             JSONObject(app.getSharedPreferences(SettingKeys.PREFS, 0).getString(SettingKeys.STATE, "{}") ?: "{}").optBoolean("reduceMotion", false)

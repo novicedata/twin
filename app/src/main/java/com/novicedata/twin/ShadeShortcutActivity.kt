@@ -24,7 +24,7 @@ abstract class ShadeShortcutActivity(private val panelName: String) : Activity()
             TwinActions.pendingPanel = panel
             finish(); return
         }
-        // With "Twin's panels over other apps" on, the shortcut draws Twin's own panel; otherwise (or locked, or in Safe Mode) the phone's.
+        // An unlocked phone can use Twin's own panel when "Twin's panels over other apps" is on.
         if (!SystemShadeAccessibilityService.openTwin(panel)) when (SystemShadeAccessibilityService.open(this, panel)) {
             ShadeOpenResult.SERVICE_DISABLED -> startActivity(Intent(this, MainActivity::class.java)
                 .putExtra("duo_destination", "shade_setup").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

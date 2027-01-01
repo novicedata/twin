@@ -8,7 +8,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Help › Report a Bug: GitHub's bug form with the details a report needs already filled in. It only opens the
- * browser; nothing is sent until you submit the form yourself.
+ * browser with the summary in the URL. The user chooses whether to submit the issue.
  *
  * The form has the phone, the Android version and the screen picked, and a short summary in Diagnostics (phone and screen,
  * where Home was, the last few events and the top of the latest crash), so a report arrives with the facts even when nobody
@@ -17,16 +17,11 @@ import kotlinx.coroutines.withContext
 internal object BugReport {
     const val NEW_ISSUE = "https://github.com/McCal-Codes/folio/issues/new"
 
-    /** Help page links: the feature and translation forms, and the open bugs. */
-    const val SUGGEST_FEATURE_URL = "$NEW_ISSUE?template=feature_request.yml"
-    const val HELP_TRANSLATE_URL = "$NEW_ISSUE?template=translation.yml"
-    const val KNOWN_ISSUES_URL = "https://github.com/McCal-Codes/folio/issues?q=is%3Aissue+is%3Aopen+label%3Abug"
-
     /** GitHub refuses a link of about 8,000 characters or more; the summary is cut to stay well under. */
     const val LINK_LIMIT = 7_000
 
     /** The last line of the summary, always kept: where the rest is. */
-    const val FOOTER = "This is a short summary. The full report (log, widgets, hinge, wallpaper) is in Settings > Help > Report a Bug > Email a Report."
+    const val FOOTER = "This is a short summary. The full report (log, widgets, hinge, wallpaper) is in Settings > General > Help > Report a Bug > Email a Report."
 
     /** The options of the form's Screen dropdown, word for word (a test keeps them equal to .github/ISSUE_TEMPLATE/bug_report.yml). */
     const val SCREEN_FOLDED = "Folded (cover screen)"
@@ -42,12 +37,12 @@ internal object BugReport {
 
     private fun enc(value: String) = URLEncoder.encode(value, Charsets.UTF_8.name())
 
-    fun url(version: String?, manufacturer: String, model: String, androidRelease: String, sdk: Int, screen: String? = null, note: String? = null,
+    fun url(version: String?, manufacturer: String, model: String, androidRelease: String, sdk: Int, screen: String? = null,
         screenChoice: String? = null, digest: List<String> = emptyList()): String {
         val phone = if (model.startsWith(manufacturer, ignoreCase = true)) model else "$manufacturer $model"
         val base = "$NEW_ISSUE?template=bug_report.yml&version=${enc(version ?: "")}&phone=${enc(phone.trim())}" +
             "&android=${enc("$androidRelease (API $sdk)")}" + (screenChoice?.let { "&screen=${enc(it)}" } ?: "")
-        val head = (screen?.let { "Screen: $it\n" } ?: "") + (note?.let { "Test: $it\n" } ?: "")
+        val head = screen?.let { "Screen: $it\n" }.orEmpty()
         if (digest.isEmpty()) return base + head.takeIf { it.isNotEmpty() }?.let { "&diagnostics=${enc("$it\n")}" }.orEmpty()
         return base + "&diagnostics=${enc(fit(base, head, digest))}"
     }
@@ -118,13 +113,9 @@ internal object BugReport {
 
     private fun version(context: Context) = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull()
 
-    fun url(context: Context, note: String? = null): String = url(
-        version(context), Build.MANUFACTURER, Build.MODEL, Build.VERSION.RELEASE, Build.VERSION.SDK_INT, Diagnostics.screenSummary(context), note,
-        screenChoice(context))
-
     /** [url] with the short summary included. Built off the main thread, as it reads the trail and a crash file. */
-    suspend fun urlWithDigest(context: Context, note: String? = null): String = withContext(Dispatchers.IO) {
-        url(version(context), Build.MANUFACTURER, Build.MODEL, Build.VERSION.RELEASE, Build.VERSION.SDK_INT, Diagnostics.screenSummary(context), note,
+    suspend fun urlWithDigest(context: Context): String = withContext(Dispatchers.IO) {
+        url(version(context), Build.MANUFACTURER, Build.MODEL, Build.VERSION.RELEASE, Build.VERSION.SDK_INT, Diagnostics.screenSummary(context),
             screenChoice(context), digestSections(context))
     }
 }

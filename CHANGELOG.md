@@ -7,7 +7,11 @@ from 27.b.1.4.3 this fork numbered its builds IOS.b.MAJOR.MINOR.BUILD. This file
 [Keep a Changelog](https://keepachangelog.com). The app's `versionCode` is derived from the version name
 (28000000 + MAJOR × 100000 + MINOR × 1000 + PATCH × 10 + HOTFIX from 1.0.0, above every 27.b code), so every
 release sorts correctly and installs over the one before it.
-Twin shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
+
+## [1.0.24] - Unreleased
+
+### Added
+- **General settings · 일반 설정 · 通用设置** General now has five pages for manual updates, backups, diagnostics, bug reports and permissions. 일반 설정을 수동 업데이트, 백업, 진단, 버그 신고, 권한 관리의 다섯 페이지로 정리했습니다. 通用设置精简为五个页面，用于手动更新、备份、诊断、报告错误和管理权限。 <!-- beta 0 -->
 
 ## [1.0.23] - Unreleased
 

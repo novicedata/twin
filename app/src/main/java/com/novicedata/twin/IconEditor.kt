@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.sp
  */
 @Composable
 internal fun AppIconEditor(app: AppEntry, current: AppIconOverride, onChange: (AppIconOverride) -> Unit, onDone: () -> Unit,
-    /** This icon's actions, or null when Icon Actions isn't open on this phone (the gate, or Safe Mode). */
+    /** This icon's actions, or null when Icon Actions isn't open on this phone. */
     actions: IconActions? = null, apps: List<AppEntry> = emptyList(), onActions: (IconActions) -> Unit = {}) {
     var showActions by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     if (showActions && actions != null) {

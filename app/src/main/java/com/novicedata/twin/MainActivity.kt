@@ -91,9 +91,6 @@ class MainActivity : ComponentActivity() {
     internal val settingsRequestsSeen = RequestLatch()
     private val defaultHome = mutableStateOf(false)
     private val showFirstRun = mutableStateOf(false)
-    private val showWhatsNew = mutableStateOf(false)
-    private val whatsNewRequested = mutableStateOf(false)
-    private val showDevBuild = mutableStateOf(false)
     /** A theme shared to Twin, waiting for Apply or Cancel. */
     private val sharedTheme = mutableStateOf<TwinTheme?>(null)
     private lateinit var setupExperience: SetupExperience
@@ -118,14 +115,8 @@ class MainActivity : ComponentActivity() {
     private var returningFromShadeSettings = false
     private var shadeSetupOwnsExternalUi = false
     private var recreatingShadeSetup = false
-    // The gestures dialog asked to show while the build page or What's New was up; it shows when they close.
-    private var shadeSetupWaiting = false
-    // The gestures dialog is up (or waiting to be): the setup reminder card holds back until it's gone.
+    // The gestures dialog is up: the setup reminder card holds back until it's gone.
     private val shadeSetupUp = mutableStateOf(false)
-    /**
-     * Whether this phone sees Clear Badges When Opened ([FeatureGate.BADGES_WHEN_OPENED]). Read once in `onCreate`,
-     * since asking the gate reads preferences and a redeemed supporter code restarts Twin anyway (CMP-9).
-     */
     private var badgesGateOpen = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -150,11 +141,6 @@ class MainActivity : ComponentActivity() {
         // USER_PRESENT is a protected system broadcast delivered to runtime receivers.
         showFirstRun.value = setupExperience.entryDecision(SetupExperience.hadLauncherState(this)) ==
             SetupEntryDecision.SHOW
-        showWhatsNew.value = savedInstanceState == null && WhatsNew.shouldShow(this, firstRun = showFirstRun.value)
-        // Twin Dev only: its builds keep one version name, so What's New never shows; this page is keyed to the commit.
-        // Not tied to savedInstanceState: after an install the app is killed and Android restores Home from saved state, which
-        // is exactly when a new build needs announcing. The commit check keeps it to once per build.
-        showDevBuild.value = DevBuild.shouldShow(this)
         returningFromShadeSettings = savedInstanceState?.getBoolean(SHADE_SETTINGS_PENDING) == true
         val restoreShadeDialog = savedInstanceState?.getBoolean(SHADE_DIALOG_VISIBLE) == true
         appearance = AppearanceStore(this)
@@ -165,18 +151,12 @@ class MainActivity : ComponentActivity() {
         }.also { it.restore(savedInstanceState) }
         backups = BackupController(this, model, widgets) { active ->
             LiveDiscover.setExternalResultPending(this, "main", "layout-backup", active)
-        }.also { it.restore() }
+        }.also { it.restore(savedInstanceState != null) }
         status = DeviceStatusMonitor(this).also { lifecycle.addObserver(it) }
         lifecycle.addObserver(TriggerSignals.Observer(this))
-        PrivateRecording.load(this)
-        // One notice when the private view goes on, none when it goes off (everything just returns).
-        lifecycleScope.launch {
-            PrivateRecording.started.collect { TwinNotice.show(this@MainActivity, getString(R.string.recording_private_view_on), toastFallback = false) }
-        }
         updateDefaultHome()
         if (savedInstanceState == null && intent.getStringExtra("duo_destination") == "search") searchRequests.intValue++
         if (savedInstanceState == null && opensSettings(intent, defaultHome.value)) {
-            SoftwareUpdate.openRequested = intent.getBooleanExtra(SoftwareUpdate.EXTRA_OPEN_UPDATE, false)
             settingsRequests.intValue++
         }
         intent.removeExtra("duo_destination")
@@ -187,33 +167,18 @@ class MainActivity : ComponentActivity() {
             val savedState = model.state.collectAsStateWithLifecycle().value
             // Home is fully drawn once its own apps are in; at a start they come ahead of the rest.
             androidx.activity.compose.ReportDrawnWhen { savedState.homeReady }
-            val safeMode = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(SafeMode.active) }
             val solidGlass = savedState.reduceTransparency || rememberSystemHighContrast()
-            val state = rememberDisguised(FocusPages.effective(if (safeMode.value) SafeMode.effective(savedState) else savedState)
-                .let { if (solidGlass) it.withSolidGlass() else it })
+            val state = FocusPages.effective(savedState)
+                .let { if (solidGlass) it.withSolidGlass() else it }
             // A kept copy of Android's wallpaper is drawn into Home's layer like any background of Twin's, so
             // wherever the branches below ask whether the original shows through, a copy in hand answers no.
             val copyInHand = rememberWallpaperCopyInHand()
-            androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(31_000); SafeMode.markStable(this@MainActivity) }
-            // Badge numbers become dots while the private view is on.
-            val privateView by PrivateRecording.on.collectAsStateWithLifecycle()
-            // Saveable: a theme or language change recreates the activity, and the answer must not be asked again.
-            val safeAcknowledged = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-            if (safeMode.value && !safeAcknowledged.value) AlertDialog(onDismissRequest = {}, dismissible = false,
-                title = { androidx.compose.material3.Text(getString(R.string.twin_started_in_safe_mode)) },
-                text = { androidx.compose.material3.Text(stringResource(R.string.twin_closed_unexpectedly_twice_so_opt)) },
-                confirmButton = { androidx.compose.material3.TextButton(onClick = { SafeMode.exit(this@MainActivity); safeMode.value = false }) {
-                    androidx.compose.material3.Text(getString(R.string.restart_normally)) } },
-                dismissButton = { androidx.compose.material3.TextButton(onClick = { safeAcknowledged.value = true }) {
-                    androidx.compose.material3.Text(getString(R.string.continue_in_safe_mode)) } })
-            // After a crash or a freeze, offer to report it once, on the next launch. Safe Mode already has its own
-            // alert for repeated crashes, so this waits until that one is answered rather than stacking on top of it.
             val unreported = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<java.io.File?>(null) }
             androidx.compose.runtime.LaunchedEffect(Unit) {
                 unreported.value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Diagnostics.unaskedFailure(this@MainActivity) }
             }
             val reportScope = androidx.compose.runtime.rememberCoroutineScope()
-            if (unreported.value != null && (!safeMode.value || safeAcknowledged.value)) AlertDialog(
+            if (unreported.value != null) AlertDialog(
                 onDismissRequest = { unreported.value?.let { Diagnostics.markAsked(this@MainActivity, it) }; unreported.value = null },
                 title = { androidx.compose.material3.Text(stringResource(R.string.twin_closed_unexpectedly)) },
                 text = { androidx.compose.material3.Text(stringResource(R.string.send_a_report_to_help_fix_it)) },
@@ -228,7 +193,7 @@ class MainActivity : ComponentActivity() {
                 dismissButton = { androidx.compose.material3.TextButton(onClick = {
                     unreported.value?.let { Diagnostics.markAsked(this@MainActivity, it) }; unreported.value = null
                 }) { androidx.compose.material3.Text(stringResource(R.string.not_now)) } })
-            val deviceStatus = ScreenshotMode.status(status.state.collectAsStateWithLifecycle().value, ScreenshotMode.on.collectAsStateWithLifecycle().value)
+            val deviceStatus = status.state.collectAsStateWithLifecycle().value
             // Twin shows its own status in the rail, so hide Android's status bar on Home (it
             // stays in apps, and a swipe from the very top edge reveals it briefly).
             androidx.compose.runtime.LaunchedEffect(state.verticalStatus) {
@@ -308,9 +273,9 @@ class MainActivity : ComponentActivity() {
             var panelSnapshotFailed by androidx.compose.runtime.remember { mutableStateOf(false) }
             val panelOpen = topPanel.value != null
             // A picture is on its way (the same early exits as the capture below), so the panel shows frosted glass until it arrives.
-            val panelStandIn = (panelOpen || panelSession) && panelBackdrop == null && !panelSnapshotFailed && !SafeMode.active &&
+            val panelStandIn = (panelOpen || panelSession) && panelBackdrop == null && !panelSnapshotFailed &&
                 !(!copyInHand && this@MainActivity.showsWallpaper) &&
-                panelBackdropSnapshotWanted(backdropBlurPx, LauncherPages.isOpen(this@MainActivity), SettingsPeek.value != null, SafeMode.active)
+                panelBackdropSnapshotWanted(backdropBlurPx, LauncherPages.isOpen(this@MainActivity), SettingsPeek.value != null)
             androidx.compose.runtime.LaunchedEffect(panelOpen, wallpaperField != null) {
                 if (!panelOpen || wallpaperField != null) return@LaunchedEffect
                 panelSession = true; panelSnapshotFailed = false
@@ -318,9 +283,7 @@ class MainActivity : ComponentActivity() {
                 // let the sharp Home show through, so that case keeps the live blur. A kept copy is drawn into the
                 // layer instead, so a picture of the layer holds the background like any other case.
                 if (!copyInHand && this@MainActivity.showsWallpaper) { panelSnapshotFailed = true; return@LaunchedEffect }
-                // Safe Mode takes no pictures at all: the live blur stands in, as when a picture cannot be made.
-                if (SafeMode.active) { panelSnapshotFailed = true; return@LaunchedEffect }
-                if (!panelBackdropSnapshotWanted(backdropBlurPx, LauncherPages.isOpen(this@MainActivity), SettingsPeek.value != null, SafeMode.active)) return@LaunchedEffect
+                if (!panelBackdropSnapshotWanted(backdropBlurPx, LauncherPages.isOpen(this@MainActivity), SettingsPeek.value != null)) return@LaunchedEffect
                 try {
                     // Shrunk on the GPU to a quarter first, so reading the picture back costs a sixteenth of the pixels and never holds up a frame.
                     val full = homeLayer.size
@@ -454,12 +417,11 @@ class MainActivity : ComponentActivity() {
                 },
                 LocalTintOptions provides tintOptionsFor(state, androidx.compose.ui.platform.LocalConfiguration.current.fitsRegularHomeLayout()),
                 androidx.compose.ui.platform.LocalHapticFeedback provides (if (state.haptics) androidx.compose.ui.platform.LocalHapticFeedback.current else NoHaptics),
-                LocalIconLook provides IconLook(state.iconStyle, androidx.compose.ui.graphics.Color(iconTint), state.iconShape, state.iconPack, privateBadgeStyle(state.badgeStyle, privateView), state.badgeColor, state.liveIcons, state.liveIconLook, state.badgeLook, state.badgeSize),
+                LocalIconLook provides IconLook(state.iconStyle, androidx.compose.ui.graphics.Color(iconTint), state.iconShape, state.iconPack, state.badgeStyle, state.badgeColor, state.liveIcons, state.liveIconLook, state.badgeLook, state.badgeSize),
                 LocalFocusLock provides FocusPages.lock(savedState),
                 LocalAppIconStyles provides state.appIconStyles,
                 LocalIconsAreDark provides iconsAreDark,
                 LocalRecentPackages provides recentPackages,
-                LocalSwappedApps provides androidx.compose.runtime.remember(state.apps) { swappedByPackage(state.apps) },
                 LocalBadgeCounts provides badgeCounts, LocalBadgeDots provides badgeDots, LocalInstallProgress provides installProgress, LocalNewApps provides newApps, LocalFolderColors provides state.folderColors) { FoldTransitionHost(FeatureScopes.on(state.featureScopes, DUET_ID, state.foldEffect,
                     screenFor(androidx.compose.ui.platform.LocalConfiguration.current.fitsRegularHomeLayout())), state.foldIntensity, state.stayAwakeOnFold,
                     // Reduce Motion: a plain shade, no frost, tilt, shrink or picture moving (DYN-11: motion becomes a fade).
@@ -517,7 +479,7 @@ class MainActivity : ComponentActivity() {
                     onAppearanceManual = { place, lat, lon -> cancelAppearanceLocation(); appearance.setManual(place, lat, lon, systemDark()) },
                     onAppearanceDeviceLocation = ::useAppearanceLocation,
                     onAppearanceClear = { cancelAppearanceLocation(); appearance.clearLocation(systemDark()) },
-                    onShadeSetup = ::showShadeSetup, onShowWhatsNew = { whatsNewRequested.value = true },
+                    onShadeSetup = ::showShadeSetup,
                     drag = homeDrag, overlays = homeOverlays, homeEdit = homeEditMode)
                 }
                 librarySearch.Render()
@@ -574,22 +536,6 @@ class MainActivity : ComponentActivity() {
                         dismissButton = { androidx.compose.material3.TextButton(onClick = { sharedTheme.value = null }) {
                             androidx.compose.material3.Text(getString(R.string.cancel)) } })
                 }
-                // The gestures dialog never opens on top of either sheet: it waits here and shows once both are closed.
-                val startupSheet = startupSheetUp()
-                androidx.compose.runtime.LaunchedEffect(startupSheet) {
-                    if (!startupSheet && shadeSetupWaiting) { shadeSetupWaiting = false; showShadeSetup() }
-                }
-                // After What's New, not on top of it: the build page waits until that sheet has been closed.
-                if (!simpleQuiet && (showDevBuild.value || DevBuild.reopen.intValue > 0) && !showWhatsNew.value && !whatsNewRequested.value) DevBuild.load(this@MainActivity)?.let { dev ->
-                    val before = androidx.compose.runtime.remember { DevBuild.seen(this@MainActivity) }
-                    DevBuildSheet(dev, before) { showDevBuild.value = false; DevBuild.reopen.intValue = 0; DevBuild.markSeen(this@MainActivity, dev) }
-                }
-                if (!simpleQuiet && (showWhatsNew.value || whatsNewRequested.value)) WhatsNewSheet(
-                    // A beta build offers the testers' list from here; it closes this sheet and opens Settings on that page.
-                    onWhatToTest = if (WhatToTest.available(SoftwareUpdate.installedVersion(this@MainActivity), packageName)) ({
-                        showWhatsNew.value = false; whatsNewRequested.value = false; WhatsNew.markSeen(this@MainActivity)
-                        SettingsLink.page = CustomizationPage.WHAT_TO_TEST; settingsRequests.intValue++
-                    }) else null) { showWhatsNew.value = false; whatsNewRequested.value = false; WhatsNew.markSeen(this@MainActivity) }
                 androidx.compose.runtime.CompositionLocalProvider(LocalShadeBackdropImage provides panelBackdrop, LocalShadeBackdropPending provides panelStandIn) {
                 TopPanels(topPanel.value, { OverlayBack.shown(overlayProgress, OverlayBack.swipe.value) }, deviceStatus, onClose = { topPanel.value = null },
                     onSystemPanel = { openAndroidShade(it) },
@@ -642,12 +588,6 @@ class MainActivity : ComponentActivity() {
             homeReturnStep("widgetHost") { widgets.host.startListening() }
             listeningForWidgets = true
             Diagnostics.event("Widgets listening") // english-only
-            if (!showDevBuild.value) {
-                val show = withContext(Dispatchers.IO) {
-                    homeReturnStep("devBuild.io") { DevBuild.shouldShow(applicationContext) }
-                }
-                if (show) showDevBuild.value = true
-            }
         }
         if (!timeReceiverRegistered) homeReturnStep("timeReceiver") {
             ContextCompat.registerReceiver(this, timeReceiver, IntentFilter().apply {
@@ -657,19 +597,9 @@ class MainActivity : ComponentActivity() {
             timeReceiverRegistered = true
         }
         homeReturnStep("appearance.start") { appearance.refresh(systemDark()) }
-        homeReturnStep("recordingWatch") { listenForRecording() }
     }
 
-    private val recordingWatch = RecordingWatch(PrivateViewState.ACTIVITY)
-
-    /**
-     * Android 15+: is Twin's window in a screen recording or share? Registered while Twin is on screen. The overlay
-     * service listens on its own for as long as it runs, so a recording of another app is still seen when this stops.
-     */
-    private fun listenForRecording() = recordingWatch.start(windowManager, mainExecutor)
-
     override fun onStop() {
-        recordingWatch.stop(windowManager)
         homeReturn.cancel()
         stoppedSinceHome = true
         Diagnostics.panelClosed(topPanel.value, PanelClose.HOME_STOPPED)
@@ -709,7 +639,6 @@ class MainActivity : ComponentActivity() {
     override fun onResume() = homeReturnStep<Unit>("resume") {
         super.onResume()
         stoppedSinceHome = false
-        homeReturnStep("scheduleUpdates") { SoftwareUpdate.startCheckIfDue(this) }
         TwinForeground.visible.value = true
         Diagnostics.event("Home shown (${Diagnostics.screenSize(this)})")
         widgets.refreshReport()
@@ -761,7 +690,7 @@ class MainActivity : ComponentActivity() {
     /**
      * The Home button is the way out of anything, so an overlay can never leave Home stuck behind it with no way back. Leaving
      * the Welcome this way is "Skip for now": it does not come back by itself (a font size change recreates the activity), and
-     * Finish setting up still lists what is left, and Settings › Help › Show Welcome Again opens it at the page you left.
+     * Finish setting up still lists what is left.
      */
     private fun closeEverything() {
         Diagnostics.panelClosed(topPanel.value, PanelClose.HOME_BUTTON)
@@ -782,15 +711,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** The build page or What's New is up, or about to be: the same conditions that show them in the content above. */
-    private fun startupSheetUp() = showWhatsNew.value || whatsNewRequested.value ||
-        ((showDevBuild.value || DevBuild.reopen.intValue > 0) && DevBuild.load(this) != null)
-
     private fun showShadeSetup() {
         if (shadeSetupDialog?.isShowing == true) return
         ownShadeSetupExternally()
-        // Two prompts at once read as one: after an install, a restored gestures dialog came up over the build page.
-        if (startupSheetUp()) { shadeSetupWaiting = true; shadeSetupUp.value = true; return }
         shadeSetupDialog = android.app.AlertDialog.Builder(this)
             .setTitle(getString(R.string.turn_on_twin_gestures))
             .setMessage(getString(R.string.shade_setup_steps, getString(R.string.shade_service_label)) +
@@ -841,7 +764,7 @@ class MainActivity : ComponentActivity() {
     }
     override fun onSaveInstanceState(outState: Bundle) {
         widgets.save(outState)
-        outState.putBoolean(SHADE_DIALOG_VISIBLE, (shadeSetupDialog?.isShowing == true || shadeSetupWaiting) && !returningFromShadeSettings)
+        outState.putBoolean(SHADE_DIALOG_VISIBLE, shadeSetupDialog?.isShowing == true && !returningFromShadeSettings)
         outState.putBoolean(SHADE_SETTINGS_PENDING, returningFromShadeSettings)
         sharedTheme.value?.let { outState.putString(PENDING_THEME, it.toJson().toString()) }
         super.onSaveInstanceState(outState)
@@ -868,7 +791,6 @@ class MainActivity : ComponentActivity() {
         if (intent.getStringExtra("duo_destination") == "shade_setup") showShadeSetup()
         // One chain: tapping Twin's icon opens Settings *or* goes Home, never both.
         if (opensSettings(intent, defaultHome.value)) {
-            SoftwareUpdate.openRequested = intent.getBooleanExtra(SoftwareUpdate.EXTRA_OPEN_UPDATE, false)
             settingsRequests.intValue++
         }
         else if (intent.hasCategory(Intent.CATEGORY_HOME) || fromAppIcon(intent) || intent.getStringExtra("duo_destination") == "home") {
@@ -1113,9 +1035,9 @@ internal class RequestLatch {
     fun take(request: Int): Boolean = (request > handled).also { if (it) handled = request }
 }
 
-/** Whether a panel opening over Home takes the one-off picture it blurs behind itself: blur is on, nothing else is over Home, and Safe Mode is off. */
-internal fun panelBackdropSnapshotWanted(blurPx: Float, pagesOpen: Boolean, settingsPeeking: Boolean, safeMode: Boolean): Boolean =
-    !safeMode && blurPx >= 2f && !pagesOpen && !settingsPeeking
+/** Whether a panel opening over Home takes the one-off picture it blurs behind itself: blur is on and nothing else is over Home. */
+internal fun panelBackdropSnapshotWanted(blurPx: Float, pagesOpen: Boolean, settingsPeeking: Boolean): Boolean =
+    blurPx >= 2f && !pagesOpen && !settingsPeeking
 
 // Sample the entire Home scene at a quarter of each
 // dimension. Only the single finished image fades, so no full-size alpha buffer

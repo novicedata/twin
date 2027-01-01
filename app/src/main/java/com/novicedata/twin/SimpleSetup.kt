@@ -58,7 +58,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Simple Mode in first setup: one quiet row on "Where are you coming from?" ("Setting this up for someone else?") opens a
- * branch of three short pages, Home style, Apps and Ready, which skips the navigation page and the Advanced step and
+ * branch of three short pages, Home style, Apps and Ready, which skips the navigation page and
  * ends by turning Simple on through [LauncherModel.turnOnSimple], the same way in as Settings. Setup keeps its own
  * always-dark look and sizes: the helper is the one using it. Behind [FeatureGate.SIMPLE_MODE]; with the gate shut,
  * setup is exactly what it was ([setupPageKeys]).
@@ -70,15 +70,10 @@ internal object SimpleSetupPages {
     val all = setOf(STYLE, APPS, READY)
 }
 
-/**
- * Setup's pages, in order, by key. Without the branch: welcome, starting point, navigation for Android, Make Twin Your
- * Home while it isn't, the Home apps page where the phone has apps to pick, the Advanced step where Shizuku or root is found, and the last page. With it: welcome, starting
- * point, Home style, Apps, Make Twin Your Home while it isn't (Simple Home is no use otherwise), and Ready, which
- * finishes setup in place of the last page.
- */
-internal fun setupPageKeys(androidStart: Boolean, advanced: Boolean, homeDone: Boolean, simpleBranch: Boolean, homeApps: Boolean = false): List<String> =
+/** Normal setup offers navigation on Android. Simple setup uses its own style, apps and ready pages. */
+internal fun setupPageKeys(androidStart: Boolean, homeDone: Boolean, simpleBranch: Boolean, homeApps: Boolean = false): List<String> =
     if (simpleBranch) listOfNotNull("welcome", "feel", SimpleSetupPages.STYLE, SimpleSetupPages.APPS, "home".takeUnless { homeDone }, SimpleSetupPages.READY)
-    else listOfNotNull("welcome", "feel", "apps".takeIf { homeApps }, "nav".takeIf { androidStart }, "home".takeUnless { homeDone }, "adv".takeIf { advanced }, "done")
+    else listOfNotNull("welcome", "feel", "apps".takeIf { homeApps }, "nav".takeIf { androidStart }, "home".takeUnless { homeDone }, "done")
 
 /** Whether setup offers the branch, or comes back into it after a restart: only where the gate is open. */
 internal fun simpleSetupBranch(gateOpen: Boolean, wanted: Boolean): Boolean = gateOpen && wanted

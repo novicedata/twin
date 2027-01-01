@@ -32,18 +32,17 @@ class ShadePullTest {
     }
 
     @Test fun `the strip exists only when both switches are on and nothing else owns the top edge`() {
-        assertTrue(pullStripWanted(true, true, true, false, false, false))
-        assertFalse("pull off", pullStripWanted(false, true, true, false, false, false))
-        assertFalse("panels over apps off", pullStripWanted(true, false, true, false, false, false))
-        assertFalse("Twin's panels off", pullStripWanted(true, true, false, false, false, false))
-        assertFalse("Safe Mode", pullStripWanted(true, true, true, true, false, false))
-        assertFalse("Home is in front", pullStripWanted(true, true, true, false, true, false))
-        assertFalse("a full screen app", pullStripWanted(true, true, true, false, false, true))
+        assertTrue(pullStripWanted(true, true, true, false, false))
+        assertFalse("pull off", pullStripWanted(false, true, true, false, false))
+        assertFalse("panels over apps off", pullStripWanted(true, false, true, false, false))
+        assertFalse("Twin's panels off", pullStripWanted(true, true, false, false, false))
+        assertFalse("Home is in front", pullStripWanted(true, true, true, true, false))
+        assertFalse("a full screen app", pullStripWanted(true, true, true, false, true))
     }
 
-    @Test fun `the strip stands over Home too when the status bar is hidden there, and only then`() {
-        assertTrue("bar hidden", homeStripWanted(true, false))
-        assertFalse("bar shown: the system answers the pull itself", homeStripWanted(false, false))
-        assertFalse("Safe Mode", homeStripWanted(true, true))
+    @Test fun `the strip stands over Home only when the status bar is hidden there`() {
+        assertTrue(homeStripWanted(twinInFront = true, verticalStatus = true))
+        assertFalse(homeStripWanted(twinInFront = true, verticalStatus = false))
+        assertFalse(homeStripWanted(twinInFront = false, verticalStatus = true))
     }
 }

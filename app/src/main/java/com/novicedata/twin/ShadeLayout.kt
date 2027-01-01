@@ -39,10 +39,10 @@ internal fun shadeShape(choice: NcLayout, wide: Boolean, landscape: Boolean, wid
 
 /**
  * Whether an action that opens a shade should draw Twin's own panel over the open app instead of the phone's: only when the switch and
- * Twin's panels are both on, Safe Mode is off, the phone is unlocked (the lock screen keeps Android's) and it is a panel Twin has.
+ * Twin's panels are both on, the phone is unlocked (the lock screen keeps Android's) and it is a panel Twin has.
  */
-internal fun shadeOverAppsWanted(switchOn: Boolean, panelsOn: Boolean, safeMode: Boolean, locked: Boolean, panel: ShadePanel): Boolean =
-    switchOn && panelsOn && !safeMode && !locked && panel != ShadePanel.SEARCH
+internal fun shadeOverAppsWanted(switchOn: Boolean, panelsOn: Boolean, locked: Boolean, panel: ShadePanel): Boolean =
+    switchOn && panelsOn && !locked && panel != ShadePanel.SEARCH
 
 /** The panel a pull that starts at [x] on a screen [width] wide opens: the left half Notification Center, the right half Control Center (as on Home). */
 internal fun pullPanel(x: Float, width: Float): ShadePanel = if (x < width / 2f) ShadePanel.NOTIFICATIONS else ShadePanel.QUICK_SETTINGS
@@ -77,25 +77,14 @@ internal fun pullStripHeight(statusBarPx: Int, density: Float): Int = statusBarP
 internal fun pullTabWanted(stripOtherwise: Boolean, tabsOn: Boolean, fullScreen: Boolean): Boolean = stripOtherwise && tabsOn && fullScreen
 
 /**
- * Whether the strip over the top edge of other apps should exist: the switch is on and so are the panels over apps, Safe Mode is off,
+ * Whether the strip over the top edge of other apps should exist: the switch is on and so are the panels over apps,
  * Twin's own Home is not in front (it has its own pulls) and the app is not full screen (Android keeps its swipe down from the top there).
  */
-internal fun pullStripWanted(pullOn: Boolean, overApps: Boolean, panelsOn: Boolean, safeMode: Boolean, twinInFront: Boolean, fullScreen: Boolean): Boolean =
-    pullOn && overApps && panelsOn && !safeMode && !twinInFront && !fullScreen
+internal fun pullStripWanted(pullOn: Boolean, overApps: Boolean, panelsOn: Boolean, twinInFront: Boolean, fullScreen: Boolean): Boolean =
+    pullOn && overApps && panelsOn && !twinInFront && !fullScreen
 
-/**
- * Whether the strip should stand over Home too (27.b.8.11.27): the status bar is hidden there
- * by the status switch, so the system's first pull from the top edge is spent revealing the
- * bar again and only the second opens the shade — the two pulls the owner reported. The
- * strip catches that first pull and opens the phone's shade at once, left half notifications
- * and right half quick settings, the same iOS-style split Home's own pulls draw. Safe Mode
- * keeps it off, as it does the strip everywhere else. The switch here is the status switch,
- * not the panels' — a Home that shows the bar needs no strip, since the system answers the
- * pull itself — and not the pull switch either: the two-pull fault stands whatever that
- * switch says, since the strip over other apps never reaches Home.
- */
-internal fun homeStripWanted(verticalStatus: Boolean, safeMode: Boolean): Boolean =
-    verticalStatus && !safeMode
+/** Catch Home’s first pull when its status bar is hidden. A visible bar handles the pull itself. */
+internal fun homeStripWanted(twinInFront: Boolean, verticalStatus: Boolean) = twinInFront && verticalStatus
 
 /**
  * Whether letting go of Control Center's swipe-away pull closes it: the panel was pulled up (the offset is negative) past [thresholdPx], or the

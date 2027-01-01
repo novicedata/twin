@@ -54,7 +54,8 @@ class SettingsBackupTest {
         prefs("twin").edit()
             .putString("supporter_code", "SECRET").putString("launch_log", "com.example.mail|1")
             .putString("recent_apps", "com.example.mail").putFloat("fold_open_ms", 480f)
-            .putBoolean("dev_unlocked", true).commit()
+            .putBoolean("dev_unlocked", true).putBoolean("fold_motion_light", false)
+            .putBoolean("fold_detents", true).putInt("fold_detents_strength", 2).commit()
         prefs("layout_backup_identity").edit().putString("scope", "this-install").commit()
         prefs("focus_rules").edit().putString("sleep", "android-rule-id").putLong("dismissed_until", 99L).commit()
         prefs("launcher").edit().putString("state_v9_backup", "{}").putBoolean("initialized", true).commit()
@@ -68,8 +69,37 @@ class SettingsBackupTest {
         assertFalse(text.contains("state_v9_backup"))
         val twin = JSONObject(text).getJSONObject("prefs").getJSONObject("twin")
         assertEquals(480f, decodeSettingsValue(twin.getJSONObject("fold_open_ms")) as Float)
-        assertEquals(true, decodeSettingsValue(twin.getJSONObject("dev_unlocked")))
+        assertFalse(twin.has("dev_unlocked"))
+        assertEquals(false, decodeSettingsValue(twin.getJSONObject("fold_motion_light")))
+        assertEquals(true, decodeSettingsValue(twin.getJSONObject("fold_detents")))
+        assertEquals(2, decodeSettingsValue(twin.getJSONObject("fold_detents_strength")))
         assertTrue(JSONObject(text).getJSONObject("prefs").getJSONObject("focus_rules").has("dismissed_until"))
+    }
+
+    @Test fun `old full backups still restore without reviving retired stores and settings`() {
+        prefs("launcher").edit().putString("state", """{"layoutHistory":true}""")
+            .putBoolean("privateWhileRecording", true).putBoolean("blurWallpaperCopy", true).commit()
+
+        val backup = encodeFullSettings(context)
+        val stores = backup.getJSONObject("prefs")
+        assertFalse(stores.has("screenshot_swap"))
+        assertFalse(stores.has("system_bridge"))
+        assertFalse(stores.getJSONObject("launcher").has("privateWhileRecording"))
+        assertFalse(backup.getJSONObject("launcherState").has("layoutHistory"))
+
+        stores.put("screenshot_swap", JSONObject().put("rules", encodeSettingsValue("old")))
+        stores.put("system_bridge", JSONObject().put("off", encodeSettingsValue(true)))
+        stores.getJSONObject("launcher").put("privateWhileRecording", encodeSettingsValue(true))
+        backup.getJSONObject("launcherState").put("layoutHistory", true)
+        prefs("launcher").edit().clear().commit()
+
+        restoreFullSettings(context, backup)
+
+        assertTrue(prefs("screenshot_swap").all.isEmpty())
+        assertTrue(prefs("system_bridge").all.isEmpty())
+        assertFalse(prefs("launcher").contains("privateWhileRecording"))
+        assertFalse(JSONObject(prefs("launcher").getString("state", "{}")).has("layoutHistory"))
+        assertTrue(prefs("launcher").getBoolean("blurWallpaperCopy", false))
     }
 
     @Test fun `the state overlay restores settings and leaves the restored layout alone`() {
@@ -106,19 +136,25 @@ class SettingsBackupTest {
         assertTrue(prefs("appearance").all.isEmpty())
     }
 
-    @Test fun `custom icon pictures and the Simple snapshot travel`() {
+    @Test fun `custom icon pictures and the Simple settings travel without the obsolete layout`() {
         val name = "0123456789abcdef0123456789abcdef01234567.png"
         val dir = File(context.filesDir, "app-icons").apply { mkdirs() }
         File(dir, name).writeBytes(byteArrayOf(1, 2, 3, 4))
-        File(context.filesDir, "simple_restore.json").writeText("""{"version":1}""")
+        val old = """{"version":1,"layout":{"dock":["app"]},"settings":{}}"""
+        File(context.filesDir, "simple_restore.json").writeText(old)
         val settings = encodeFullSettings(context)
+        assertFalse(JSONObject(settings.getString("simpleRestore")).has("layout"))
+        settings.put("simpleRestore", old)
         File(dir, name).delete()
         File(context.filesDir, "simple_restore.json").delete()
 
         restoreFullSettings(context, settings)
 
         assertEquals(listOf<Byte>(1, 2, 3, 4), File(dir, name).readBytes().toList())
-        assertEquals("""{"version":1}""", File(context.filesDir, "simple_restore.json").readText())
+        val restored = JSONObject(File(context.filesDir, "simple_restore.json").readText())
+        assertEquals(1, restored.getInt("version"))
+        assertTrue(restored.has("settings"))
+        assertFalse(restored.has("layout"))
     }
 
     @Test fun `an unknown store or picture name is refused, not written`() {

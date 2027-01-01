@@ -8,8 +8,8 @@ import org.junit.Test
 class ActionCatalogTest {
     private val registry = ActionRegistry.standard
     private fun env(accessibility: Boolean = false, sdk: Int = 36) =
-        ActionEnv(accessibilityConnected = { accessibility }, policyAccess = { true }, sdk = sdk, safeMode = { false })
-    private fun verdict(env: ActionEnv): (ActionRef) -> ActionVerdict = { registry.verdict(it, env, ActionSource.TRY) }
+        ActionEnv(accessibilityConnected = { accessibility }, policyAccess = { true }, sdk = sdk)
+    private fun verdict(env: ActionEnv): (ActionRef) -> ActionVerdict = { registry.verdict(it, env) }
 
     @Test fun `every registered action is in exactly one category, so none is left out of the picker`() {
         val placed = ActionCategory.entries.flatMap { it.ids }

@@ -29,11 +29,14 @@ data class ActionRef(val id: String, val args: Map<String, String> = emptyMap())
     }
 }
 
-/** What an action needs before it can run. Access beyond a normal app is asked for by the broker, not assumed. */
+/** Used to flag disruptive actions in the icon action picker and editor. */
+internal enum class OperationRisk { OBSERVE, REVERSIBLE, DISRUPTIVE }
+
+/** What an action needs before it can run. */
 internal enum class ActionNeeds {
     /** Nothing: an ordinary app can do it. */
     NONE,
-    /** Twin's accessibility service (tier A2), connected and allowed to act. */
+    /** Twin’s accessibility service, connected and allowed to act. */
     ACCESSIBILITY,
     /** Do Not Disturb access, granted once in Settings. */
     POLICY_ACCESS,
@@ -59,8 +62,6 @@ internal sealed interface ActionVerdict {
     data object NeedsPolicyAccess : ActionVerdict
     /** This Android is too old for the action. */
     data class NeedsAndroid(val sdk: Int) : ActionVerdict
-    /** Safe Mode is on, so only the ordinary built-in behavior runs. */
-    data object SafeMode : ActionVerdict
     /** Twin has no action with this id (for example, a newer backup). */
     data object Unknown : ActionVerdict
 
@@ -72,25 +73,19 @@ internal class ActionEnv(
     val accessibilityConnected: () -> Boolean,
     val policyAccess: () -> Boolean,
     val sdk: Int,
-    val safeMode: () -> Boolean,
 ) {
     companion object {
         fun live(context: Context) = ActionEnv(
             accessibilityConnected = { SystemShadeAccessibilityService.isConnected() },
             policyAccess = { context.getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted },
             sdk = Build.VERSION.SDK_INT,
-            safeMode = { SafeMode.active },
         )
     }
 }
 
-/** Where a run came from: the trail names it, and the paths added with Icon Actions stay off in Safe Mode. */
-internal enum class ActionSource(val trailName: String, val honorsSafeMode: Boolean) {
-    /** The older callers (triggers, lock cover): behave as they always did. */
-    DIRECT("button", false),
-    TRIGGER("trigger", false),
-    ICON("icon", true),
-    TRY("try", true),
+/** The source recorded in diagnostic reports. */
+internal enum class ActionSource(val trailName: String) {
+    DIRECT("button"), TRIGGER("trigger"), ICON("icon"), TRY("try"),
 }
 
 internal class ActionRegistry(specs: List<ActionSpec>) {
@@ -99,9 +94,8 @@ internal class ActionRegistry(specs: List<ActionSpec>) {
 
     fun spec(id: String): ActionSpec? = byId[id]
 
-    fun verdict(ref: ActionRef, env: ActionEnv, source: ActionSource = ActionSource.DIRECT): ActionVerdict {
+    fun verdict(ref: ActionRef, env: ActionEnv): ActionVerdict {
         val spec = byId[ref.id] ?: return ActionVerdict.Unknown
-        if (source.honorsSafeMode && env.safeMode()) return ActionVerdict.SafeMode
         if (env.sdk < spec.minSdk) return ActionVerdict.NeedsAndroid(spec.minSdk)
         return when (spec.needs) {
             ActionNeeds.NONE -> ActionVerdict.Allowed
@@ -150,7 +144,7 @@ internal object ActionRunner {
         unavailable: (String) -> Unit = { TwinNotice.show(context, context.getString(R.string.app_is_unavailable, it)) },
     ): Boolean {
         val spec = registry.spec(ref.id)
-        val verdict = registry.verdict(ref, env, source)
+        val verdict = registry.verdict(ref, env)
         if (spec == null || !verdict.allowed) {
             trail("Action ${ref.id} (${source.trailName}) refused: ${verdict.trailText()}")
             when (verdict) {
@@ -200,7 +194,6 @@ internal object ActionRunner {
         ActionVerdict.NeedsAccessibility -> "needs Accessibility"
         ActionVerdict.NeedsPolicyAccess -> "needs Do Not Disturb access"
         is ActionVerdict.NeedsAndroid -> "needs Android API $sdk"
-        ActionVerdict.SafeMode -> "Safe Mode is on"  // english-only
         ActionVerdict.Unknown -> "unknown action"
     }
 }

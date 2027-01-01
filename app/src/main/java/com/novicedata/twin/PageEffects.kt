@@ -30,7 +30,7 @@ import kotlin.math.abs
  *   class over a `Long`.
  */
 enum class PageEffect(@androidx.annotation.StringRes val label: Int) {
-    /** Pages slide flat, exactly as they always have. The default, and what Reduce Motion and Safe Mode fall back to. */
+    /** Pages slide flat, exactly as they always have. The default, and what Reduce Motion falls back to. */
     NONE(R.string.none),
 
     /**
@@ -136,7 +136,7 @@ internal fun PagerState.pagePosition(page: Int): Float = page - (currentPage + c
  *
  * With a null spec ([PageEffect.NONE]) this adds nothing: no layer, no state read, not one instruction per frame. That is
  * the point of returning `this` rather than an identity transform, and it is where the feature is switched off for
- * Reduce Motion, for Safe Mode, and for a phone the gate is still shut on ([REL-4a]).
+ * Reduce Motion and for a phone the gate is still shut on ([REL-4a]).
  *
  * It transforms how a page is drawn and never where it is: the pager still measures, places, snaps and reports the
  * same pages at the same positions. The caller keeps it off while an icon is being dragged, because a drop lands by

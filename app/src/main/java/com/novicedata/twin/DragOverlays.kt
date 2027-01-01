@@ -129,7 +129,6 @@ internal fun BoxScope.DragGhostOverlay(
     appsById: Map<String, AppEntry>,
     state: LauncherState,
     widgets: WidgetController,
-    swappedApps: Map<String, AppEntry>,
     launcherActivity: MainActivity,
     pager: LauncherPager,
     homePages: Int,
@@ -202,7 +201,7 @@ internal fun BoxScope.DragGhostOverlay(
                 Column(Modifier.padding(TwinSpace.LARGE.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(Icons.Rounded.Widgets, null, tint = Ink)
                     Spacer(Modifier.height(8.dp))
-                    Text(remember(id, widgets, swappedApps) { widgetLabel(launcherActivity, id, widgets, swappedApps) }, color = Ink, maxLines = 2, textAlign = TextAlign.Center)
+                    Text(remember(id, widgets) { widgetLabel(launcherActivity, id, widgets) }, color = Ink, maxLines = 2, textAlign = TextAlign.Center)
                 }
             }
         }

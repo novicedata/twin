@@ -195,7 +195,6 @@ internal object Diagnostics {
                 " (Duet ${state?.optJSONObject("duet")?.optString("style")?.ifBlank { null } ?: "duo"}," +
                 " plays ${state?.optJSONObject("duet")?.optString("direction")?.ifBlank { null } ?: "both"})",
             "page effect ${state?.optString("pageEffect")?.ifBlank { PageEffect.NONE.name } ?: "?"}",
-            "safe mode ${if (SafeMode.active) "on" else "off"}",
         ).joinToString(", ")
     }
 
@@ -221,7 +220,7 @@ internal object Diagnostics {
 
     /** What Twin has learned about the hinge, as one line. */
     fun hingeSeen(context: Context): String {
-        val learned = context.getSharedPreferences("twin", 0).getString("fold_hinge_capability", null)
+        val learned = context.getSharedPreferences("twin", 0).getString(HINGE_CAPABILITY_KEY, null)
         return "Twin has seen the hinge as: ${learned?.lowercase() ?: "not moved yet"}"
     }
 
@@ -399,21 +398,21 @@ internal object Diagnostics {
      * readable file instead of pages of pasted text, and they can open it before anything is sent. [email] addresses
      * it to [SUPPORT_EMAIL]; without it, the share sheet leaves the choice of where entirely to them.
      */
-    suspend fun reportIntent(context: Context, email: Boolean, note: String? = null, attachments: List<android.net.Uri> = emptyList()): Intent = withContext(Dispatchers.IO) {
+    private suspend fun reportIntent(context: Context, email: Boolean, attachments: List<android.net.Uri> = emptyList()): Intent = withContext(Dispatchers.IO) {
         // Old reports are cleared, but not one a mail app may still be reading: only those more than ten minutes old,
         // and every report gets a name of its own, so two in the same minute don't overwrite each other.
         val dir = File(context.cacheDir, "reports").apply { mkdirs() }
         val now = System.currentTimeMillis()
         dir.listFiles()?.filter { now - it.lastModified() > 10 * 60_000 }?.forEach { it.delete() }
         val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmmss"))
-        val file = File(dir, "twin-report-$stamp-${(1000..9999).random()}.txt").apply { writeText((note?.let { "Test: $it\n\n" } ?: "") + bundle(context)) }
+        val file = File(dir, "twin-report-$stamp-${(1000..9999).random()}.txt").apply { writeText(bundle(context)) }
         val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.reports", file)
         val version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
         val files = listOf(uri) + attachments
         // One file is a plain send; screenshots picked by the person go with it as more streams of the same message.
         val send = Intent(if (attachments.isEmpty()) Intent.ACTION_SEND else Intent.ACTION_SEND_MULTIPLE).setType(mimeFor(email, attachments.isNotEmpty()))
             .putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.twin_bug_report_1, version))
-            .putExtra(Intent.EXTRA_TEXT, context.getString(R.string.report_email_body) + (note?.let { "\n\nTest: $it" } ?: ""))
+            .putExtra(Intent.EXTRA_TEXT, context.getString(R.string.report_email_body))
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         if (attachments.isEmpty()) send.putExtra(Intent.EXTRA_STREAM, uri) else send.putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(files))
         // The chooser only passes read access on if every file is also in clipData.

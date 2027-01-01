@@ -72,13 +72,7 @@ internal fun WidgetSlot(id: Int, slot: Int, controller: WidgetController, modifi
         }
         // Looked up again when the app comes back (see rememberWidgetInfo), so a disabled app's widget recovers.
         val info = rememberWidgetInfo(controller.manager, id)
-        // Screenshot Mode: a swapped app's widget would show its real content, so it is a plain card instead.
-        val standIn = info?.provider?.packageName?.let { LocalSwappedApps.current[it] }
         if (info == null) fallback()
-        else if (standIn != null) Surface(Modifier.fillMaxSize().testTag("widget-swapped-$slot"), color = Glass.copy(alpha = .88f),
-            shape = RoundedCornerShape(TwinRadius.PANEL.dp)) {
-            Box(contentAlignment = Alignment.Center) { Text(standIn.label, color = Ink, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) }
-        }
         else {
             key(id) {
                 Box(Modifier.fillMaxSize().clip(RoundedCornerShape(TwinRadius.PANEL.dp))) {
@@ -90,9 +84,9 @@ internal fun WidgetSlot(id: Int, slot: Int, controller: WidgetController, modifi
     }
 }
 
-internal fun widgetLabel(context: android.content.Context, id: Int, controller: WidgetController, swapped: Map<String, AppEntry> = emptyMap()) = when (id) {
+internal fun widgetLabel(context: android.content.Context, id: Int, controller: WidgetController) = when (id) {
     EMPTY_WIDGET -> context.getString(R.string.add_widget)
-    else -> controller.manager.getAppWidgetInfo(id)?.provider?.packageName?.let { swapped[it]?.label } ?: controller.label(id)
+    else -> controller.label(id)
 }
 
 @Composable

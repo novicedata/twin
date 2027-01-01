@@ -135,15 +135,9 @@ internal class EverywhereOverlay(private val service: AccessibilityService) {
     private var fullScreen = false
     private var fullScreenJob: kotlinx.coroutines.Job? = null
 
-    private val recordingWatch = RecordingWatch(PrivateViewState.OVERLAY)
-
     fun start() {
         owner.start()
         TriggerSignals.acquire(service)
-        // The overlay can stay on screen over another app while that app is recorded, with Twin's own window stopped.
-        PrivateRecording.load(service)
-        ScreenshotSwap.load(service) // the saved Swap Apps rules, so a swapped app is never named without Home
-        recordingWatch.start(wm, service.mainExecutor)
         prefs.registerOnSharedPreferenceChangeListener(prefListener)
         // Going Home takes the user away from whatever the panels were drawn over, so they go too.
         foregroundJob = scope.launch { TwinForeground.visible.collect { sync(); if (it) removeShade() } }
@@ -159,7 +153,6 @@ internal class EverywhereOverlay(private val service: AccessibilityService) {
         removeButtons(); removeShade(); pullStrip.remove(); pullTabs.remove()
         CrackgateOwner.stop(); removeCrackgate()
         TriggerSignals.release()
-        recordingWatch.stop(wm)
         owner.stop()
     }
 
@@ -242,7 +235,7 @@ internal class EverywhereOverlay(private val service: AccessibilityService) {
     }.getOrDefault(Settings())
 
     private fun sync() {
-        val s = settings.value.let { if (SafeMode.active) it.copy(buttons = ButtonBarSettings()) else it }
+        val s = settings.value
         val home = TwinForeground.visible.value
         // Over Twin itself the fault stays hidden (it keeps its timer and its shake and screen-off listeners); it shows again over other apps.
         crackgate?.visibility = if (crackgateVisible(home)) View.VISIBLE else View.INVISIBLE
@@ -250,12 +243,12 @@ internal class EverywhereOverlay(private val service: AccessibilityService) {
         if (CrackgateOwner.shown.value != null) {
             if (!s.crackgate || !FeatureGate.CRACKGATE.isOpen(service)) CrackgateOwner.stop() else CrackgateOwner.onTwinReduceMotion(s.reduceMotion)
         }
-        val pullPossible = pullStripWanted(s.shadePull, s.shadeOverApps, s.twinPanels, SafeMode.active, home, false)
+        val pullPossible = pullStripWanted(s.shadePull, s.shadeOverApps, s.twinPanels, home, false)
         // Over Home the strip stands on the status switch alone (27.b.8.11.27): the bar is hidden
         // there, so without it the first pull from the top edge is spent revealing the bar and
         // only the second opens the shade. The strip catches that first pull. It never reaches
         // Home through the pull switch above — that rule keeps Twin's own Home out on purpose.
-        val homeStrip = home && homeStripWanted(s.verticalStatus, SafeMode.active)
+        val homeStrip = homeStripWanted(home, s.verticalStatus)
         watchFullScreen(!home && (s.buttons.on || pullPossible))
         if ((pullPossible && !fullScreen) || homeStrip) pullStrip.add() else pullStrip.remove()
         // Where the app is full screen the system keeps the swipe from the top, so two small tabs stand in for the strip.
@@ -293,7 +286,7 @@ internal class EverywhereOverlay(private val service: AccessibilityService) {
     /**
      * Draws Twin's Notification Center or Control Center over the open app, for the actions that ask for the shade (a phone's
      * one-hand operation, a Routine, a shortcut). Returns false, and draws nothing, when the phone's own shade should open instead:
-     * the switch is off, Safe Mode is on, or the phone is locked. The window is not focusable, so Back goes to the app underneath and
+     * the switch is off or the phone is locked. The window is not focusable, so Back goes to the app underneath and
      * the panels close by a tap outside, a swipe up, going Home, the screen turning off, or after a short wait.
      */
     fun openShade(panel: ShadePanel): Boolean {
@@ -301,7 +294,7 @@ internal class EverywhereOverlay(private val service: AccessibilityService) {
         if (panel == ShadePanel.NOTIFICATIONS) return false
         val config = readShadeConfig()
         val locked = service.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked ?: true
-        if (!shadeOverAppsWanted(config.overApps, config.panels, SafeMode.active, locked, panel)) return false
+        if (!shadeOverAppsWanted(config.overApps, config.panels, locked, panel)) return false
         shadePanel.value = panel
         shadeTimer?.cancel(); shadeTimer = scope.launch { kotlinx.coroutines.delay(SHADE_WAIT_MS); closeShade() }
         shade?.removeCallbacks(shadeRemoval) // opened again while it was closing: keep it

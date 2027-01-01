@@ -32,30 +32,18 @@ class SpotlightSettingsIntegrationTest {
     private val device get() = UiDevice.getInstance(instrumentation)
     val compose = createAndroidComposeRule<MainActivity>()
     private val onboarding = object : ExternalResource() {
-        private val saved = mutableMapOf<Pair<String, String>, Any?>()
+        private var finished: Boolean? = null
+        private fun prefs() = instrumentation.targetContext.getSharedPreferences("setup_experience", Context.MODE_PRIVATE)
         override fun before() {
             check(Build.HARDWARE in listOf("ranchu", "goldfish")) { "Only run on a disposable emulator" }
-            val context = instrumentation.targetContext
-            for ((file, keys) in mapOf("setup_experience" to listOf("finished"),
-                "whats_new" to listOf("seen_version"), "dev_build" to listOf("seen_sha", "seen_branch"))) {
-                val prefs = context.getSharedPreferences(file, Context.MODE_PRIVATE)
-                keys.forEach { saved[file to it] = prefs.all[it] }
-            }
-            SetupExperience(context).finish()
-            WhatsNew.markSeen(context)
-            DevBuild.load(context)?.let { DevBuild.markSeen(context, it) }
+            finished = prefs().all["finished"] as? Boolean
+            SetupExperience(instrumentation.targetContext).finish()
             device.wakeUp()
         }
         override fun after() {
-            for ((key, value) in saved) {
-                val edit = instrumentation.targetContext.getSharedPreferences(key.first, 0).edit()
-                when (value) {
-                    null -> edit.remove(key.second)
-                    is Boolean -> edit.putBoolean(key.second, value)
-                    is String -> edit.putString(key.second, value)
-                }
-                edit.commit()
-            }
+            val edit = prefs().edit()
+            finished?.let { edit.putBoolean("finished", it) } ?: edit.remove("finished")
+            edit.commit()
         }
     }
     @get:Rule val rules = RuleChain.outerRule(onboarding).around(WithoutNativeFeed()).around(compose)

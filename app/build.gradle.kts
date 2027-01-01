@@ -37,14 +37,7 @@ val releaseStoreFile = releaseSigningValues["FOLIO_RELEASE_STORE_FILE"]?.let { c
     }
 }
 
-val twinVersion = "1.0.23"
-
-// Bundle the changelog so Twin can show What's New after an update.
-val bundleChangelog = tasks.register<Copy>("bundleChangelog") {
-    from(rootProject.file("CHANGELOG.md"))
-    into(layout.buildDirectory.dir("generated/changelog"))
-}
-tasks.named("preBuild") { dependsOn(bundleChangelog) }
+val twinVersion = "1.0.24"
 
 // Decode the launcher icon foreground (a raster render) from its base64 text source.
 // The GitHub connector only pushes text, so the PNG lives as .b64 in src/main/icon-src and is decoded
@@ -64,15 +57,10 @@ val decodeLauncherIcon = tasks.register("decodeLauncherIcon") {
 }
 tasks.named("preBuild") { dependsOn(decodeLauncherIcon) }
 
-/**
- * Twin Dev's "welcome back" page (docs/release-0.6.9-plan.md, G4). Writes dev-build.json for the debug and fast builds only:
- * the branch, commit, time, the last commits and, if the branch has one, the steps in docs/dev-notes.md. A release build
- * never gets the file, so the page has nothing to show there. Always runs, so the commit and time are never stale.
- */
+// Build identity for crash reports and the developer APK archive (tools/dev-builds.py).
 @UntrackedTask(because = "It records the commit and time of this build, so it has to run every time")
 abstract class DevBuildInfoTask @Inject constructor(private val exec: ExecOperations) : DefaultTask() {
     @get:Internal abstract val repoDir: DirectoryProperty
-    @get:Internal abstract val notesFile: RegularFileProperty
     @get:OutputDirectory abstract val outputDir: DirectoryProperty
 
     private fun git(vararg args: String): String = runCatching {
@@ -84,8 +72,7 @@ abstract class DevBuildInfoTask @Inject constructor(private val exec: ExecOperat
     private fun q(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ").replace("\r", " ").replace("\t", " ") + "\""
 
     @TaskAction fun write() {
-        val commits = git("log", "-15", "--abbrev=8", "--format=%h%x09%s").lines().filter { it.contains('\t') }.map { it.substringBefore('\t') to it.substringAfter('\t') }
-        val notes = notesFile.get().asFile.takeIf { it.isFile }?.readLines().orEmpty().map { it.trim() }.filter { it.startsWith("- ") }.map { it.removePrefix("- ").trim() }
+        val commits = git("log", "-1", "--abbrev=8", "--format=%h%x09%s").lines().filter { it.contains('\t') }.map { it.substringBefore('\t') to it.substringAfter('\t') }
         val json = buildString {
             append("{")
             append("\"branch\":").append(q(git("rev-parse", "--abbrev-ref", "HEAD").ifEmpty { "unknown" })).append(",")
@@ -93,8 +80,7 @@ abstract class DevBuildInfoTask @Inject constructor(private val exec: ExecOperat
             append("\"build\":").append(git("rev-list", "--count", "HEAD").toIntOrNull() ?: 0).append(",")
             append("\"dirty\":").append(git("status", "--porcelain", "--untracked-files=no").isNotEmpty()).append(",")
             append("\"builtAt\":").append(q(OffsetDateTime.now().toString())).append(",")
-            append("\"commits\":[").append(commits.joinToString(",") { "{\"sha\":${q(it.first)},\"subject\":${q(it.second)}}" }).append("],")
-            append("\"notes\":[").append(notes.joinToString(",") { q(it) }).append("]")
+            append("\"commits\":[").append(commits.joinToString(",") { "{\"sha\":${q(it.first)},\"subject\":${q(it.second)}}" }).append("]")
             append("}")
         }
         outputDir.get().asFile.also { it.mkdirs() }.resolve("dev-build.json").writeText(json)
@@ -102,7 +88,6 @@ abstract class DevBuildInfoTask @Inject constructor(private val exec: ExecOperat
 }
 val generateDevBuildInfo = tasks.register<DevBuildInfoTask>("generateDevBuildInfo") {
     repoDir.set(rootProject.layout.projectDirectory)
-    notesFile.set(rootProject.layout.projectDirectory.file("docs/dev-notes.md"))
     outputDir.set(layout.buildDirectory.dir("generated/devbuild"))
 }
 /**
@@ -156,8 +141,7 @@ android {
         // 27 * 1000000 + 8 * 10000 + 14 * 100 + 2 = 27081402, so the new formula starts above every code the
         // old one could make for the 27 line and only ever rises:
         //   versionCode = 28000000 + MAJOR * 100000 + MINOR * 1000 + PATCH * 10 + HOTFIX
-        // 1.0.0 is 28100000. SoftwareUpdate.isNewer orders installs by the version name across both eras, and
-        // its versionCodeOf mirrors every formula for the rollback checks (REL-34).
+        // 1.0.0 is 28100000.
         versionName = twinVersion
         versionCode = twinVersion.substringBefore('-').split('.').let { parts ->
             require(parts.size in 3..4) { "twinVersion needs MAJOR.MINOR.PATCH[.HOTFIX]: was $twinVersion" }
@@ -211,7 +195,6 @@ android {
         // Twin Dev (debug and fast builds) gets an amber icon so it's easy to tell apart from the release.
         getByName("debug") { res.directories.add("src/dev/res") }
         getByName("main") {
-            assets.srcDir(layout.buildDirectory.dir("generated/changelog").get().asFile)
             res.srcDir(layout.buildDirectory.dir("generated/icon-res").get().asFile)
         }
     }
@@ -283,4 +266,3 @@ if (providers.gradleProperty("composeReports").isPresent) {
         metricsDestination = layout.buildDirectory.dir("compose-reports")
     }
 }
-

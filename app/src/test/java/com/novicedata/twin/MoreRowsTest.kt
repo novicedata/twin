@@ -53,25 +53,6 @@ class MoreRowsTest {
         assertEquals(normal, migrateLegacyWidgetPlacement(normal))
     }
 
-    @Test fun `layout history snapshots from before more rows load at the same positions`() {
-        val old = org.json.JSONObject()
-            .put("slots", org.json.JSONArray(List(LEGACY_HOME_CELLS + 2) { if (it == 9) "a" else if (it == LEGACY_HOME_CELLS + 1) "b" else null }
-                .map { it ?: org.json.JSONObject.NULL }))
-            .put("leadingSlots", org.json.JSONArray(List(LEGACY_HOME_CELLS) { if (it == 4) "l" else org.json.JSONObject.NULL }))
-            .put("dock", org.json.JSONArray(List(4) { org.json.JSONObject.NULL }))
-            .put("widgets", org.json.JSONArray().put(org.json.JSONObject().put("slot", 5).put("id", 7).put("page", 1).put("column", 0)
-                .put("row", LEGACY_GRID_ROWS).put("spanX", 4).put("spanY", 4)))
-        val raw = org.json.JSONArray().put(org.json.JSONObject().put("time", 1L).put("reason", "old").put("layout", old)).toString()
-        val layout = LayoutHistory.decode(raw).single().layout
-        assertEquals(Triple(0, 1, 2), position(layout.slots.indexOf("a")))
-        assertEquals(Triple(1, 1, 0), position(layout.slots.indexOf("b")))
-        assertEquals("l", layout.slotAt(homeCellIndex(-1, 4)))
-        assertEquals(HOME_CELLS, layout.leadingSlots.size)
-        assertEquals(GRID_ROWS, layout.placement(5)?.row)
-        // New snapshots aren't moved again.
-        assertEquals(layout, LayoutHistory.decodeLayout(LayoutHistory.encodeLayout(layout)))
-    }
-
     @Test fun `automatic rows are the fewest any measured screen fits, and fixed 4 is always 4`() {
         assertEquals(4, effectiveHomeRows(0, 0, 0))
         assertEquals(5, effectiveHomeRows(0, 5, 0))

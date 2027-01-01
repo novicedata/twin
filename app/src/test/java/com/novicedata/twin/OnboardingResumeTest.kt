@@ -11,7 +11,7 @@ class OnboardingResumeTest {
     }
 
     @Test fun `after Twin becomes the Home app setup carries on at the page after the Home page`() {
-        assertEquals(3, onboardingResumeIndex("home", listOf("welcome", "feel", "apps", "adv", "done")))
+        assertEquals(3, onboardingResumeIndex("home", listOf("welcome", "feel", "apps", "done")))
         assertEquals(2, onboardingResumeIndex("home", listOf("welcome", "feel", "done")))
         assertEquals(3, onboardingResumeIndex("home", listOf("welcome", "feel", "nav", "done")))
     }

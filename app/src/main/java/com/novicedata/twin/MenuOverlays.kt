@@ -2,7 +2,6 @@
 
 package com.novicedata.twin
 
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.res.stringResource
 import android.appwidget.AppWidgetProviderInfo
 import android.os.UserManager
@@ -211,14 +210,14 @@ internal fun AppMenuOverlays(
             onEditIcon = if (app.isShortcut) null else {{ overlays.iconEditor = app.id; overlays.menu = null }},
             onStack = if (pinned) {{ overlays.stackEditor = app.id; overlays.menu = null }} else null,
             onRemoveApp = { overlays.removeApp = app.id; overlays.menu = null },
-            onDeleteApp = if (!app.isShortcut && canDelete(cameWithPhone(launcherActivity, app), app.isWork)) {{
+            onDeleteApp = if (!app.isShortcut && canDelete(cameWithPhone(launcherActivity, app.packageName), app.isWork)) {{
                 overlays.menu = null; deleteApp(app) }} else null,
-            iconActions = if (!FeatureGate.ICON_ACTIONS.isOpen(launcherActivity) || SafeMode.active) emptyList()
+            iconActions = if (!FeatureGate.ICON_ACTIONS.isOpen(launcherActivity)) emptyList()
                 else iconActionMenuRows(state.iconActions[app.id]) { ref -> ActionRunner.run(launcherActivity, ref, ActionSource.ICON) })
     }
     appsById[overlays.removeApp]?.let { app ->
         val onHome = state.layout.indexOfShortcut(app.id) != null
-        val options = remember(app.id, app.iconFrom, onHome) { removeOptions(cameWithPhone(launcherActivity, app), app.isWork, onHome) }
+        val options = remember(app.id, onHome) { removeOptions(cameWithPhone(launcherActivity, app.packageName), app.isWork, onHome) }
         RemoveAppAlert(app, options, onDismiss = { overlays.removeApp = null }, onChoice = { choice ->
             overlays.removeApp = null
             when (choice) {
@@ -230,9 +229,8 @@ internal fun AppMenuOverlays(
     appsById[overlays.iconEditor]?.let { app ->
         ModalBottomSheet(onDismissRequest = { overlays.iconEditor = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             AppIconEditor(app, state.appIconStyles[app.id] ?: AppIconOverride(), onChange = { model.setAppIconStyle(app.id, it) }, onDone = { overlays.iconEditor = null },
-                actions = if (FeatureGate.ICON_ACTIONS.isOpen(launcherActivity) && !SafeMode.active) state.iconActions[app.id] ?: IconActions() else null,
-                // The real apps: while Screenshot Mode swaps them, Home's state carries the stand-ins' names.
-                apps = model.state.collectAsStateWithLifecycle().value.apps, onActions = { model.setIconActions(app.id, it) })
+                actions = if (FeatureGate.ICON_ACTIONS.isOpen(launcherActivity)) state.iconActions[app.id] ?: IconActions() else null,
+                apps = state.apps, onActions = { model.setIconActions(app.id, it) })
         }
     }
     appsById[overlays.rename]?.let { app ->

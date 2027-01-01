@@ -60,7 +60,7 @@ private data class OnboardingPage(
 @Composable
 internal fun Onboarding(isDefaultHome: Boolean, onMakeDefault: () -> Unit, onShadeSetup: () -> Unit,
     onFinish: () -> Unit,
-    state: LauncherState? = null, model: LauncherModel? = null, onOpenBridge: () -> Unit = {}) {
+    state: LauncherState? = null, model: LauncherModel? = null) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("setup_experience", Context.MODE_PRIVATE) }
     val tick = rememberSetupTick().intValue
@@ -69,10 +69,7 @@ internal fun Onboarding(isDefaultHome: Boolean, onMakeDefault: () -> Unit, onSha
     // Like iPhone's Setup Assistant: only what makes Twin work, one question per screen. Everything optional
     // (contacts, Bluetooth, Do Not Disturb, brightness, the side key) is asked where it's used, and all of it is
     // listed in Settings › Privacy & Permissions.
-    // Onboarding C (McCal, 7 Oct 2026): welcome, starting point, a navigation page only when Android is chosen, Make Twin Your
-    // Home, a quiet step only when Shizuku or a root manager is already on the phone, and the last page.
     val androidStart = state?.startingPoint() == StartingPoint.ANDROID
-    val optionalAccess = remember { OptionalAccess.found { pkg -> runCatching { context.packageManager.getPackageInfo(pkg, 0) }.isSuccess } }
     // Simple Mode's branch (SimpleSetup.kt), only where its gate is open. A restart in the middle of it comes back into it.
     val simpleOpen = remember { FeatureGate.SIMPLE_MODE.isOpen(context) }
     var simpleBranch by rememberSaveable { mutableStateOf(simpleSetupBranch(simpleOpen,
@@ -84,8 +81,8 @@ internal fun Onboarding(isDefaultHome: Boolean, onMakeDefault: () -> Unit, onSha
     // How many rows this screen fits, so the starting Home is full instead of a handful of apps (the window less roughly 48 dp of system bars).
     val window = androidx.compose.ui.platform.LocalConfiguration.current
     val fitRows = remember(window.screenWidthDp, window.screenHeightDp) { estimatedHomeRows(window.screenWidthDp.toFloat(), window.screenHeightDp - 48f) }
-    val picked = remember(pickedIds, homeApps, fitRows) { (pickedIds ?: state?.let { initialHomePicks(it, homeApps, firstRun = !SetupReplay.active, rows = fitRows).toList() } ?: emptyList()).toSet() }
-    val all = remember(androidStart, optionalAccess, simpleBranch, homeApps.isNotEmpty()) {
+    val picked = remember(pickedIds, homeApps, fitRows) { (pickedIds ?: state?.let { initialHomePicks(it, homeApps, rows = fitRows).toList() } ?: emptyList()).toSet() }
+    val all = remember(androidStart, simpleBranch, homeApps.isNotEmpty()) {
         listOf(
             OnboardingPage("welcome", Icons.Rounded.WavingHand, 0xFF2E5E66, context.getString(R.string.welcome_to_twin),
                 context.getString(R.string.onboarding_welcome_detail),
@@ -99,7 +96,6 @@ internal fun Onboarding(isDefaultHome: Boolean, onMakeDefault: () -> Unit, onSha
             OnboardingPage("home", Icons.Rounded.Home, TwinColors.Value.Blue, context.getString(R.string.make_twin_your_home),
                 context.getString(R.string.onboarding_home_detail),
                 action = context.getString(R.string.choose_home_app), done = { isDefaultHome }, onAction = onMakeDefault),
-            OnboardingPage("adv", Icons.Rounded.Tune, TwinColors.Value.Indigo, context.getString(R.string.onboarding_adv_title), "", optional = false),
             OnboardingPage("done", Icons.Rounded.CheckCircle, TwinColors.Value.Green, context.getString(R.string.youre_all_set),
                 context.getString(R.string.a_few_things_to_try), action = context.getString(R.string.get_started), optional = false),
             OnboardingPage(SimpleSetupPages.STYLE, Icons.Rounded.VolunteerActivism, TwinColors.Value.Blue, context.getString(R.string.simple_setup_style_title),
@@ -109,7 +105,7 @@ internal fun Onboarding(isDefaultHome: Boolean, onMakeDefault: () -> Unit, onSha
             OnboardingPage(SimpleSetupPages.READY, Icons.Rounded.VolunteerActivism, TwinColors.Value.Blue, context.getString(R.string.simple_setup_ready_title),
                 "", optional = false),
         ).associateBy { it.key }.let { pages ->
-            setupPageKeys(androidStart, optionalAccess.isNotEmpty(), homeDone = pages.getValue("home").done(), simpleBranch = simpleBranch,
+            setupPageKeys(androidStart, homeDone = pages.getValue("home").done(), simpleBranch = simpleBranch,
                 homeApps = homeApps.isNotEmpty()).map(pages::getValue)
         }
     }
@@ -143,10 +139,10 @@ internal fun Onboarding(isDefaultHome: Boolean, onMakeDefault: () -> Unit, onSha
             NavChoice.SYSTEM -> open(Intent(android.provider.Settings.ACTION_DISPLAY_SETTINGS))
         }
     }
-    // Use Twin now: the starting point stays at its default, Home gets the starter apps if it is empty, and setup goes straight to
+    // Use Twin now: the starting point stays at its default, Home gets the starter apps, and setup goes straight to
     // the one step that cannot wait. Everything skipped waits in Finish setting up.
     fun useTwinNow() {
-        if (state != null && model != null && homeApps.isNotEmpty() && (!SetupReplay.active || state.homeSlots.none { it != null })) applyHomePicks(model, homeApps, initialHomePicks(state, homeApps, firstRun = !SetupReplay.active, rows = fitRows), firstRun = !SetupReplay.active)
+        if (state != null && model != null && homeApps.isNotEmpty()) applyHomePicks(model, homeApps, initialHomePicks(state, homeApps, rows = fitRows))
         go(all.indexOfFirst { it.key == "home" }.takeIf { it >= 0 } ?: all.lastIndex)
     }
     val page = all[index]
@@ -229,13 +225,12 @@ internal fun Onboarding(isDefaultHome: Boolean, onMakeDefault: () -> Unit, onSha
                         }
                     }
                     if (p.key == "feel" && state != null && model != null) StartingPointPage(state, model, tick, onShadeSetup,
-                        replay = SetupReplay.active, onKeep = { finish() }, onSimple = if (simpleOpen) ({ startSimple() }) else null)
+                        onSimple = if (simpleOpen) ({ startSimple() }) else null)
                     if (p.key == SimpleSetupPages.STYLE && state != null) SimpleSetupStyle(state, simpleChoices)
                     if (p.key == SimpleSetupPages.APPS && state != null) SimpleSetupApps(state, simpleChoices)
                     if (p.key == SimpleSetupPages.READY && state != null) SimpleSetupReady(state, simpleChoices, tick)
                     if (p.key == "apps") HomeAppsPage(homeApps, picked) { id -> pickedIds = (if (id in picked) picked - id else picked + id).toList() }
                     if (p.key == "nav") NavigationPage(navChoice, { navChoice = it }, tick)
-                    if (p.key == "adv") AdvancedStep(optionalAccess, onOpenBridge = { finish(); onOpenBridge() })
                     if (p.key == "done") FinishSettingUp(tick, onShadeSetup, ::open)
                     if (done && p.onAction != null) Row(Modifier.padding(top = TwinSpace.XL.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.CheckCircle, null, tint = TwinColors.Green)
@@ -260,7 +255,7 @@ internal fun Onboarding(isDefaultHome: Boolean, onMakeDefault: () -> Unit, onSha
                         page.key == "done" -> finish()
                         page.key == SimpleSetupPages.READY -> finishSimple()
                         page.key == "nav" -> { applyNavigation(); go(index + 1) }
-                        page.key == "apps" -> { if (state != null && model != null) applyHomePicks(model, homeApps, picked, firstRun = !SetupReplay.active); go(index + 1) }
+                        page.key == "apps" -> { if (state != null && model != null) applyHomePicks(model, homeApps, picked); go(index + 1) }
                         page.onAction != null && !done -> page.onAction.invoke()
                         else -> go(index + 1)
                     }
@@ -288,7 +283,7 @@ private const val STEP = "onboardingStep"
 private const val STEP_KEY = "onboardingPage"
 
 /** The pages in the order setup shows them, so a saved page that is no longer in the list can be placed among the ones that are. */
-internal val ONBOARDING_ORDER = listOf("welcome", "feel", "apps", "nav", "home", "adv", "done")
+internal val ONBOARDING_ORDER = listOf("welcome", "feel", "apps", "nav", "home", "done")
 
 /**
  * The page setup resumes on, from the page key saved the last time. Making Twin your Home takes the "home" page out of the list
@@ -308,7 +303,7 @@ internal fun onboardingResumeIndex(savedKey: String?, keys: List<String>): Int {
  * shows both pictures side by side. Nothing here is locked in: it is a first set of ordinary settings, changed later in Settings.
  */
 @Composable
-private fun StartingPointPage(state: LauncherState, model: LauncherModel, tick: Int, onShadeSetup: () -> Unit, replay: Boolean, onKeep: () -> Unit,
+private fun StartingPointPage(state: LauncherState, model: LauncherModel, tick: Int, onShadeSetup: () -> Unit,
     onSimple: (() -> Unit)? = null) {
     val context = LocalContext.current
     // Null on a phone set up some other way: nothing is selected until the person taps one, so setup can't pretend it knows.
@@ -373,8 +368,6 @@ private fun StartingPointPage(state: LauncherState, model: LauncherModel, tick: 
         modifier = Modifier.padding(top = TwinSpace.LARGE.dp).clip(RoundedCornerShape(TwinRadius.CONTROL.dp)).clickable { both = !both }.padding(TwinSpace.COMPACT.dp).testTag("starting-both"))
     // Simple Mode, quietly, for whoever is setting the phone up for someone else (only where its gate is open).
     onSimple?.let { SimpleSetupRow(it) }
-    if (replay) Text(stringResource(R.string.onboarding_keep_things_as_they_are), color = LocalAccent.current.ink, fontSize = TwinType.BODY.sp,
-        modifier = Modifier.padding(top = TwinSpace.SMALL.dp).clip(RoundedCornerShape(TwinRadius.CONTROL.dp)).clickable(onClick = onKeep).padding(TwinSpace.COMPACT.dp).testTag("starting-keep"))
 }
 
 /**
@@ -417,9 +410,6 @@ private fun FinishRow(icon: ImageVector, title: String, detail: String, tag: Str
     }
 }
 
-/** What setup was opened for: the first run, or a replay from Settings or What to Test on a phone that is already set up. */
-internal object SetupReplay { var active by androidx.compose.runtime.mutableStateOf(false) }
-
 internal enum class NavChoice { KEEP, BIG, SYSTEM }
 
 /**
@@ -452,32 +442,4 @@ private fun NavigationPage(choice: NavChoice, onChoice: (NavChoice) -> Unit, tic
             }
         }
     }
-}
-
-/**
- * Shown only when Shizuku or a root manager is already on the phone. It names what was found, says everything works without
- * it, and points at System Bridge, where it is turned on and tested. Setup itself asks for nothing and runs nothing.
- */
-@Composable
-private fun AdvancedStep(found: List<OptionalAccess>, onOpenBridge: () -> Unit) {
-    val lead = stringResource(when {
-        found.size > 1 -> R.string.onboarding_adv_found_both
-        found.firstOrNull() == OptionalAccess.SHIZUKU -> R.string.onboarding_adv_found_shizuku
-        else -> R.string.onboarding_adv_found_root
-    }) + " " + stringResource(R.string.onboarding_adv_lead_rest)
-    Text(lead, color = Color.White.copy(alpha = .7f), fontSize = TwinType.BODY.sp, textAlign = TextAlign.Center, lineHeight = 23.sp, modifier = Modifier.padding(top = TwinSpace.MEDIUM.dp))
-    SheetGroup(Modifier.padding(top = TwinSpace.XL.dp)) {
-        found.forEachIndexed { n, access ->
-            if (n > 0) MenuDivider()
-            Column(Modifier.fillMaxWidth().padding(horizontal = TwinSpace.LARGE.dp, vertical = TwinSpace.MEDIUM.dp)) {
-                Text(stringResource(if (access == OptionalAccess.SHIZUKU) R.string.onboarding_adv_shizuku_name else R.string.onboarding_adv_root_name), color = Color.White, fontSize = TwinType.BODY.sp)
-                Text(stringResource(if (access == OptionalAccess.SHIZUKU) R.string.onboarding_adv_shizuku_detail else R.string.onboarding_adv_root_detail),
-                    color = Color.White.copy(alpha = .7f), fontSize = TwinType.SUBHEAD.sp)
-            }
-        }
-    }
-    Text(stringResource(R.string.onboarding_adv_reassure), color = Color.White.copy(alpha = .7f), fontSize = TwinType.FOOTNOTE.sp, textAlign = TextAlign.Center,
-        modifier = Modifier.padding(top = TwinSpace.MEDIUM.dp))
-    Text(stringResource(R.string.onboarding_adv_open_bridge), color = LocalAccent.current.ink, fontSize = TwinType.BODY.sp,
-        modifier = Modifier.padding(top = TwinSpace.SMALL.dp).clip(RoundedCornerShape(TwinRadius.CONTROL.dp)).clickable(onClick = onOpenBridge).padding(TwinSpace.COMPACT.dp).testTag("onboarding-open-bridge"))
 }

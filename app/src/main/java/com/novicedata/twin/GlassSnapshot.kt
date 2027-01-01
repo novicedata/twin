@@ -101,7 +101,7 @@ internal fun BoxScope.SideDockGlass(
     travel: () -> Float,
     capture: suspend (GraphicsLayer) -> ImageBitmap = { it.toImageBitmap() }
 ) {
-    val snapshot = if (!SafeMode.active && com.kyant.backdrop.isRenderEffectSupported())
+    val snapshot = if (com.kyant.backdrop.isRenderEffectSupported())
         glassSnapshot(capture, showRecording = true) else null
     val surface = when {
         snapshot == null -> live

@@ -58,7 +58,7 @@ class LabSettingsParityTest {
     @Test fun `the lab shows the same Settings rows, in the same order`() {
         val lab = labRows()
         // The whole overview, not a prefix of it: a lab that stops short or runs on is as out of date as one with a
-        // row out of place. (The overview used to end at Support Twin; since 0.7.0 it ends at Tweaks.)
+        // row out of place.
         assertEquals("the lab's rows have drifted from CustomizationSheet.kt; run data/generate.py", appRows(), lab)
         assertTrue("the lab shows the whole overview", lab.size >= 15)
     }

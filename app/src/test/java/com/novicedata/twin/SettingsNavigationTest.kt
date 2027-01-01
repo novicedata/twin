@@ -8,15 +8,32 @@ import org.junit.Test
 
 /**
  * Settings' Back: what it says, and where it lands. It used to know four parents by name, so a page under General said
- * "‹ Twin" and went to General, and in two columns the pages under General, Support Twin and Themes had no Back at
+ * "‹ Twin" and went to General, and in two columns the pages under General and Themes had no Back at
  * all. And one scroll served every page, reset on any move, so Back always landed at the top of the list.
  */
 class SettingsNavigationTest {
     @Before fun forget() = SettingsMemory.pageScroll.clear()
 
+    @Test fun `General has only the five retained destinations`() {
+        val pages = setOf(CustomizationPage.SOFTWARE_UPDATE, CustomizationPage.BACKUP, CustomizationPage.ADVANCED,
+            CustomizationPage.HELP, CustomizationPage.PERMISSIONS)
+        assertEquals(pages, CustomizationPage.entries.filter { it.root == CustomizationPage.GENERAL && it != CustomizationPage.GENERAL }.toSet())
+        assertEquals(pages, SettingsIndex.map { it.third }.filter { it.parent == CustomizationPage.GENERAL }.toSet())
+    }
+
+    @Test fun `Settings and Spotlight point directly at the retained General actions`() {
+        fun rows(page: CustomizationPage) = SettingsRows.filter { it.second == page }.map { it.first }.toSet()
+        assertEquals(setOf(R.string.check_for_updates), rows(CustomizationPage.SOFTWARE_UPDATE))
+        assertEquals(setOf(R.string.save_backup, R.string.save_backup_to_files, R.string.restore_from_backup),
+            rows(CustomizationPage.BACKUP))
+        assertEquals(setOf(R.string.report_a_bug), rows(CustomizationPage.HELP))
+        assertEquals(setOf(R.string.crash_reports, R.string.share_latest, R.string.share_diagnostics, R.string.copy_diagnostics,
+            R.string.performance_log, R.string.performance_start, R.string.performance_stop, R.string.performance_copy,
+            R.string.performance_share), rows(CustomizationPage.ADVANCED))
+    }
+
     @Test fun `Back names the page it returns to`() {
         assertEquals(R.string.general, settingsBackLabel(CustomizationPage.SOFTWARE_UPDATE, columns = 1))
-        assertEquals(R.string.support_twin, settingsBackLabel(CustomizationPage.SUPPORTERS, columns = 1))
         assertEquals(R.string.wallpaper_appearance, settingsBackLabel(CustomizationPage.THEMES, columns = 1))
         assertEquals(R.string.tweak_library, settingsBackLabel(CustomizationPage.LIBRARY_TWEAK, columns = 1))
         assertEquals(R.string.twin, settingsBackLabel(CustomizationPage.GENERAL, columns = 1))

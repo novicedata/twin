@@ -18,8 +18,8 @@ import org.robolectric.annotation.Config
 class ActionRegistryTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
-    private fun env(accessibility: Boolean = true, policy: Boolean = true, sdk: Int = 34, safe: Boolean = false) =
-        ActionEnv({ accessibility }, { policy }, sdk, { safe })
+    private fun env(accessibility: Boolean = true, policy: Boolean = true, sdk: Int = 34) =
+        ActionEnv({ accessibility }, { policy }, sdk)
 
     private fun ref(action: TwinAction) = ActionRef.of(action)
 
@@ -67,15 +67,6 @@ class ActionRegistryTest {
 
     @Test fun `an id this build does not know is unavailable, not an error`() {
         assertEquals(ActionVerdict.Unknown, ActionRegistry.standard.verdict(ActionRef("from.the.future"), env()))
-    }
-
-    @Test fun `Safe Mode stops the new paths and leaves the old ones as they were`() {
-        val registry = ActionRegistry.standard
-        val torch = ref(TwinAction.TORCH)
-        assertEquals(ActionVerdict.SafeMode, registry.verdict(torch, env(safe = true), ActionSource.ICON))
-        assertEquals(ActionVerdict.SafeMode, registry.verdict(torch, env(safe = true), ActionSource.TRY))
-        assertEquals(ActionVerdict.Allowed, registry.verdict(torch, env(safe = true), ActionSource.DIRECT))
-        assertEquals(ActionVerdict.Allowed, registry.verdict(torch, env(safe = true), ActionSource.TRIGGER))
     }
 
     @Test fun `an action that needs a newer Android says which`() {

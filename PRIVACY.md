@@ -1,6 +1,6 @@
 # Data and permissions
 
-Twin stores settings, Home layout, widget placement, and selected wallpaper locally. It has no account system, advertising, analytics SDK, or automatic crash reporting, and no backend except the small worker supporters' beta updates go through (see Supporter codes below).
+Twin stores settings, Home layout, widget placement, and selected wallpaper locally. It has no account system, advertising, analytics SDK, or automatic crash reporting.
 
 ## Data used on your device
 
@@ -12,17 +12,16 @@ Twin stores settings, Home layout, widget placement, and selected wallpaper loca
 
 ## Optional access
 
-The “Twin gestures & overlays” accessibility service opens notifications or Quick Settings in response to your gesture. If you turn them on, it also draws Twin’s dock handle and Dynamic Island over other apps, launches your dock apps and performs Home. When you ask for one, it runs the other Android global actions too: Back, Recents, lock screen, screenshot, the power menu, split screen, play/pause, closing the shade and the accessibility All Apps menu. It cannot retrieve window contents or perform gesture injection and unsubscribes from accessibility events when connected. You can disable it in Android Accessibility settings and continue using the launcher. One exception: when Twin’s panels open over another app and Blur is on, it takes a single screenshot only to blur it behind the panel. The picture is shrunk at once, kept in memory, never saved, logged or sent, and dropped when the panel closes; setting Blur to zero or turning on Reduce Transparency stops it.
+The “Twin gestures & overlays” accessibility service opens notifications or Quick Settings in response to your gesture. It can also display navigation buttons over other apps and perform Home. When you ask for one, it runs the other Android global actions too: Back, Recents, lock screen, screenshot, the power menu, split screen, play/pause, closing the shade and the accessibility All Apps menu. It cannot retrieve window contents or perform gesture injection and unsubscribes from accessibility events when connected. You can disable it in Android Accessibility settings and continue using the launcher. One exception: when Twin’s panels open over another app and Blur is on, it takes a single screenshot only to blur it behind the panel. The picture is shrunk at once, kept in memory, never saved, logged or sent, and dropped when the panel closes; setting Blur to zero or turning on Reduce Transparency stops it.
 
-Notification access (optional) lets the Dynamic Island and Notification Center show music, calls, timers, navigation, progress and your notifications. Other apps' notifications only pop up in the island if you turn on Dynamic Island › Other notifications and leave that app switched on; the list of apps there is built from notifications you've received and isn't saved, except for the apps you turn off. Notification content is kept only in memory while shown and is cleared when access is turned off; it is never stored or sent anywhere. When you use quick reply or Mark as Read, Twin passes your text to that notification’s own reply action inside the messaging app (the same thing the system notification shade does); Twin itself sends nothing over the network. Spotlight’s Message button opens your texting app, or OpenBubbles/BlueBubbles if you choose one, with the contact’s number or email.
+Notification access (optional) lets Twin count badges, display small notification icons and show notification
+counts. The listener processes active notifications locally and clears its in-memory list when access ends.
+Android handles opening, replying to and dismissing notifications.
 
-Contacts (optional) are searched on the device from Spotlight only. When Bluetooth headphones or a speaker connects, its name is shown on Home or in the island; the name comes from Android's list of audio devices, needs no permission and isn't stored. Twin remembers the last apps you launched on the device to suggest them in Spotlight, and learns how fast you open and close the phone to pace the fold animation; both stay in Twin’s private storage.
-
-AirPods battery with root (optional, System Bridge, off until you turn it on) reads Android's own Bluetooth record of the AirPods paired with this phone, only when you ask or the headphones card shows. It does not scan, so nothing about anyone else's devices is seen. The reading is kept in memory only and never sent; the report you can copy to the clipboard replaces Bluetooth addresses and shortens device names unless you choose to include them.
-
-Private While Recording (optional, off by default, Android 15 and later) uses the normal DETECT_SCREEN_RECORDING permission, which Android grants with the app and never asks about. It tells Twin only whether its own windows are visible in a screen recording or share, and Twin then switches Home to the private view. It does not read what is recorded, and nothing leaves the phone. Widgets, Today View and Spotlight suggestions are not hidden during a recording.
-
-AirPods battery without root (optional, off until you turn it on in Settings › Dynamic Island, and only with the Nearby devices permission) listens for a few seconds to the battery message AirPods broadcast, only while your AirPods are connected and an AirPods battery card is on screen. A Bluetooth scan can hear other people's AirPods nearby: Twin keeps only the strongest one close to the phone, refuses to guess when two are equally close, and drops every other one the moment it arrives. It never stores, logs or sends a Bluetooth address or the broadcast's bytes, and it is not used for location. The reading (battery, charging, model) stays in memory; the report you can copy holds only those values and the time they were read.
+Contacts (optional) are searched locally from Spotlight. Choosing Message passes the selected number or
+email to your messaging app. Usage access lets Twin use Android’s app usage history for suggestions and
+recent app dots. Twin also remembers launches from Home and learns how quickly you fold and unfold the
+phone to time the animation. These records stay on your device.
 
 Android controls widget-binding approval and Home-app selection. Providers can require separate setup or permissions.
 
@@ -32,13 +31,24 @@ Discover and Google search use the installed Google app. Apps, search results, a
 
 ## Export, reports, and removal
 
-A layout export is created only when you choose Save in Backup and select a destination. It can reveal installed apps, folder names, profile metadata, and layout preferences. Photos are excluded. Review it before sharing.
+**Backup** (Settings › General › Backup) saves a JSON file to Download/Twin or a location you select.
+It can contain app identifiers, folder names, profile metadata, settings, custom icon pictures and layout details.
+Review it before sharing. Restore shows a review before applying the backup.
 
-**Software Update** (Settings › Software Update) contacts GitHub's public releases API (api.github.com) about once a day (Automatic Updates: Automatic, the default, or Notify Me), when you open Software Update, and when you tap Check for Updates. Choose Manual to only check when you open the page or tap the button. It downloads the release APK from GitHub, verifies its SHA-256 and signing key on your phone, and hands it to Android's installer; nothing about you or your phone is sent. Twin asks for "Install unknown apps" only to install its own updates.
+**Software Update** (Settings › General › Software Update) checks public release information on GitHub when you
+tap Check for Updates. Update Now and Update Tonight download the selected APK and checksums from GitHub.
+Twin verifies the checksum, package and signing key locally before handing the file to Android’s installer.
+Update Tonight waits for the phone to be idle and charging and can ask you to confirm the installation by notification.
 
-**Supporter codes.** A code is checked on the phone when you redeem it; nothing is sent. If the code includes betas, Beta Updates turns on, and Software Update then also asks Twin's own supporter worker, `folio-supporter-codes.mccal.workers.dev` (on Cloudflare), for beta releases and their downloads. It sends your code as an `Authorization: Bearer` header, so the worker can check it before reading the private beta releases; the download itself then comes from GitHub without the code. Turn Beta Updates off and the worker is never asked. If you support through a Ko-fi membership you can turn on Renew automatically (Settings › Supporter; it is off until you do, and removing your code turns it off). Then, at most once a day, in the last week of your code or after it ends, Twin asks the worker for the code your newest monthly payment earned, so you do not have to open the email; it sends the code Twin already holds and nothing else. To make that possible, the worker keeps a one-way keyed hash of the email address Ko-fi sends with each membership payment, next to the code it handed out. It is not your address and cannot be turned back into one without a secret that only the worker has; the address itself is used to send the email and is not kept. One-off tips and shop orders keep no such hash.
+**Crash reports and performance recordings** are available in Settings › General › Advanced. Twin keeps recent
+problem reports on your device. They can include the phone model, screen settings, recent Twin events and crash
+or freeze details. Shared diagnostics also include Twin’s recent log lines. Performance recording starts on request.
 
-Opening Settings › Roadmap fetches Twin's roadmap file from GitHub (raw.githubusercontent.com) at most every six hours, and opening the Supporters list fetches its file the same way; each is a plain request for a public file and sends nothing about you beyond what any web request does. There is no automatic diagnostic upload. Twin keeps a few local problem reports (crashes, freezes, being closed by Android, or the phone restarting while Twin was on screen) with your phone model, screen settings and the last few Twin events, such as "Home shown" or "Control Center open"; no notification content, messages or app lists. Report a Bug › Copy Diagnostics and Advanced › Share Diagnostics also include Twin's own recent log lines; you see and choose where they go. Settings › Help › Report a Bug opens GitHub's bug form in your browser with the Twin version, phone model and Android version in the link; nothing is sent unless you submit the form, and GitHub's privacy policy applies to what you post there. Screenshots and logs you manually attach to issues may contain personal information, widget content, account names, or work data. Review them first.
+**Report a Bug** (Settings › General › Help) lets you share diagnostics by email, with up to three screenshots
+you pick. If you choose GitHub, Twin copies diagnostics to the clipboard and opens the bug form with a short
+summary in the URL. GitHub receives that summary when the browser opens the page. It may include your Twin
+and Android versions, phone model, screen details, recent Twin events and part of the latest crash report.
+You decide whether to submit the issue. Review screenshots and logs for personal information before sharing.
 
 Uninstalling or clearing storage removes Twin's local settings, photos, and widget bindings. Exported files remain where you saved them. Android and device vendors may provide their own diagnostics independently of Twin.
 
@@ -50,7 +60,5 @@ Some banking apps refuse to run while any accessibility service is enabled, Twin
 check against screen-reading malware, and nothing Twin can change from its side: Android doesn't let an app say
 "I only use this for gestures."
 
-Twin's gestures service is optional. Without it you lose the pull-down Notification Center and Control Center, the
-dock and island over other apps, and Big Buttons; everything else (Home, layouts, folders, the App Library,
-Spotlight, themes, the island on Home) works exactly the same. Turn it off in Android's Settings › Accessibility
-› Installed apps whenever a banking app objects.
+Twin’s gestures service is optional. Turning it off disables the pull-down gestures, Big Buttons and
+system actions that use the service. You can turn it off in Android Settings › Accessibility › Installed apps.

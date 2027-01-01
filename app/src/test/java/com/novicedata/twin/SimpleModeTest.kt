@@ -89,6 +89,13 @@ class SimpleModeTest {
         assertFalse("no half-written file is left beside it", java.io.File(temp.root, "simple_restore.json.tmp").exists())
     }
 
+    @Test fun `Simple saves just its settings and reads older copies with a layout`() {
+        val restore = SimpleRestore.of(mine)
+        val saved = restore.toJson()
+        assertFalse(saved.has("layout"))
+        assertEquals(restore, SimpleRestore.fromJson(saved.put("layout", JSONObject())))
+    }
+
     @Test fun `a damaged or missing copy is never half used`() {
         val file = temp.newFile("simple_restore.json")
         file.writeText("{\"version\":1,\"layout\":{},\"settings\":{\"island\":true}}")
@@ -111,7 +118,6 @@ class SimpleModeTest {
         assertEquals(listOf("com.a/.A", null, folder), off.homeSlots)
         assertEquals(mine.dock, off.dock)
         assertEquals(SimpleChanges.of(mine), SimpleChanges.of(off))
-        assertEquals("the Home from before Simple is kept in Layout History", mine.layout, restore.homeToKeep(off))
     }
 
     @Test fun `a backup restored while Simple is on loses nothing`() {
@@ -127,8 +133,6 @@ class SimpleModeTest {
         assertEquals("the restored backup is the Home after Simple", backup, off.layout)
         assertEquals("the backup's own Side Bar choice stays", false, off.verticalStatus)
         assertEquals("the settings Simple changed come back", SimpleChanges.of(mine), SimpleChanges.of(off))
-        assertEquals("and the Home from before Simple goes to Layout History", mine.layout, restore.homeToKeep(off))
-        assertNull("nothing to keep when Home didn't change", restore.homeToKeep(mine))
     }
 
     @Test fun `Simple Home holds six apps at most, each once`() {

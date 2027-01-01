@@ -38,43 +38,21 @@ internal fun idsWithSharedLabel(apps: List<Pair<String, String>>): Set<String> {
     return byName.values.filter { it.size > 1 }.flatMap { group -> group.map { it.first } }.toSet()
 }
 
-/**
- * What is ticked when the page first opens. On the first run Home has only been filled by Twin's own first-refresh
- * suggestions (up to 16 apps), which nobody chose, so the starter set is offered instead. On a replay from Settings Home is
- * the person's own, so what is on it is what is ticked, or the starter set when it is empty.
- */
-internal fun initialHomePicks(state: LauncherState, apps: List<AppEntry>, firstRun: Boolean = false, rows: Int = 0): Set<String> =
-    homePicksFor(firstRun, state.homeSlots.filterNotNull().filter { id -> apps.any { it.id == id } }) {
-        // The starters are one app per everyday job; the rest of the rows the screen fits are filled with the phone's other apps.
-        // Not Twin's own entries (its settings, shortcuts and test copies), and not what the dock already holds.
-        val fill = apps.filter { !it.component.packageName.startsWith("com.mccal.") && it.id !in state.dock }
-        fillHomePicks(starterAppIds(apps.map { it.id to it.component.packageName }), fill.map { it.id }, rows * GRID_COLUMNS)
-    }.toSet()
-
-internal fun homePicksFor(firstRun: Boolean, onHome: List<String>, starters: () -> List<String>): List<String> =
-    if (!firstRun && onHome.isNotEmpty()) onHome else starters()
-
-/**
- * Home's slots once setup applies [picked], from the [offered] apps in the order the page lists them. Apps that were on Home, were
- * offered and are not ticked come off first, so the cells they free are the first places new apps go; nothing else is touched.
- * On the first run nobody has arranged Home yet (it only holds Twin's own suggestions), so the ticked apps are packed from the
- * first free cell in the order the page's preview shows them: no empty cell inside the page and no app stranded after a gap
- * (27 Oct sweep, F02: Chrome alone in row 4 under an empty row).
- */
-internal fun homeSlotsForPicks(slots: List<String?>, offered: List<String>, picked: Set<String>, blocked: Set<Int>, appRows: Int, firstRun: Boolean): List<String?> {
-    val offeredSet = offered.toSet()
-    var result = normalizeHomeSlots(slots.map { if (it != null && it in offeredSet && it !in picked) null else it })
-    if (firstRun) {
-        val others = result.filterNotNull().filter { it !in offeredSet }
-        return (offered.filter { it in picked } + others).fold(emptyList()) { packed, id -> pinHomeApp(packed, id, true, blocked, appRows) }
-    }
-    offered.filter { it in picked && it !in result }.forEach { result = pinHomeApp(result, it, true, blocked, appRows) }
-    return result
+/** Offer one starter per everyday task, filling the remaining rows with other apps outside the dock. */
+internal fun initialHomePicks(state: LauncherState, apps: List<AppEntry>, rows: Int): Set<String> {
+    val fill = apps.filter { !it.component.packageName.startsWith("com.mccal.") && it.id !in state.dock }
+    return fillHomePicks(starterAppIds(apps.map { it.id to it.component.packageName }), fill.map { it.id }, rows * GRID_COLUMNS).toSet()
 }
 
-/** Puts exactly the ticked apps on Home (see [homeSlotsForPicks]). Apps that were already on Home and are unticked come off. */
-internal fun applyHomePicks(model: LauncherModel, apps: List<AppEntry>, picked: Set<String>, firstRun: Boolean) =
-    model.applyHomePicks(apps.map { it.id }, picked, firstRun)
+/** Pack the ticked apps in preview order, then keep any apps setup did not offer. */
+internal fun homeSlotsForPicks(slots: List<String?>, offered: List<String>, picked: Set<String>, blocked: Set<Int>, appRows: Int): List<String?> {
+    val offeredSet = offered.toSet()
+    val others = normalizeHomeSlots(slots).filterNotNull().filter { it !in offeredSet }
+    return (offered.filter { it in picked } + others).fold(emptyList()) { packed, id -> pinHomeApp(packed, id, true, blocked, appRows) }
+}
+
+internal fun applyHomePicks(model: LauncherModel, apps: List<AppEntry>, picked: Set<String>) =
+    model.applyHomePicks(apps.map { it.id }, picked)
 
 /**
  * Pick what goes on Home on one screen, with the layout shown live as you tap. Twin ticks one app per everyday job it

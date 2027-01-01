@@ -259,7 +259,7 @@ internal fun DockAppColumn(
                         }
                     }
                     // Recent-app dot (Beta): below the icon in a horizontal dock, on the screen side of a side dock.
-                    if (!edit.active && app.iconFrom == null && app.packageName in LocalRecentPackages.current) Box(Modifier
+                    if (!edit.active && app.packageName in LocalRecentPackages.current) Box(Modifier
                         .align(if (horizontal) Alignment.BottomCenter else if (leftHanded) Alignment.CenterEnd else Alignment.CenterStart)
                         .size(5.dp).background(Color.White.copy(alpha = .8f), CircleShape)
                         .semantics { contentDescription = usedRecentlyLabel })
@@ -515,7 +515,7 @@ internal fun AppTile(app: AppEntry, size: Float, labels: Boolean, modifier: Modi
     // The drawn badge is not read on its own, so its count joins the icon's name: "Messages, 5 notifications" (or "has notifications" for a dot).
     val badgeLook = LocalIconLook.current
     val badgeKey = BadgeKey.of(app)
-    val badgeCount = if (badgeLook.badges == BadgeStyle.OFF || app.iconFrom != null) 0 else LocalBadgeCounts.current[badgeKey] ?: 0
+    val badgeCount = if (badgeLook.badges == BadgeStyle.OFF) 0 else LocalBadgeCounts.current[badgeKey] ?: 0
     val spokenLabel = when (badgeSpeech(badgeCount, badgeShape(badgeLook.badges, badgeKey in LocalBadgeDots.current))) {
         BadgeSpeech.COUNT -> pluralStringResource(R.plurals.folder_unread, badgeCount, app.label, badgeCount)
         BadgeSpeech.DOT -> stringResource(R.string.app_has_notifications, app.label)
@@ -558,7 +558,7 @@ internal fun AppTile(app: AppEntry, size: Float, labels: Boolean, modifier: Modi
         // which left two of them about 4 dp too wide and the upright still short.
         // The folder tile's name keeps the same rest.
         if (labels) Row(Modifier.padding(top = labelGap), verticalAlignment = Alignment.CenterVertically) {
-            if (app.iconFrom == null) NewAppDot(app.packageName)
+            NewAppDot(app.packageName)
             // A11Y-13: an icon's label is glanceable chrome in a cell that cannot grow, as on iOS; it follows the font scale to 130%.
             val labelFactor = glanceFontFactor(LocalDensity.current.fontScale)
             Text(app.label, color = ink.primary, fontSize = (LocalLabelSize.current.sp * labelFactor).sp, lineHeight = (LocalLabelSize.current.lineSp * labelFactor).sp, maxLines = 1,

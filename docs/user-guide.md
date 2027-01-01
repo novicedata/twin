@@ -60,11 +60,14 @@ bar at the top if you can't find something.
 - **Notifications & Control Center**, **Dynamic Island**, **Search & App Library**, **Today View**.
 - **Gestures & Actions**, **Side Key**, **Fold & Displays**, **Lock Cover**.
 - **Tweaks**: extras inspired by jailbreak tweaks. Get the ones you want from the **Tweak Library**; only those show up here. Most can be on for just one screen.
-- **Privacy & Permissions**: every permission Twin can use, what it's for, and a switch to turn it off.
-- **Backup**: **Save Backup…** saves your layout to Download/Twin (you can name it), **Save Backup to Files…** lets you pick where, and **Restore from Backup…** brings one back. Photos aren't included.
-- **Help**: What's New, Software Update, the Roadmap, Report a Bug, the setup checklist, and Safe Mode & crash reports.
+Under **General** you’ll find five pages.
+
+- **Software Update** shows your version. Tap **Check for Updates** to see what’s available, then choose **Update Now** or **Update Tonight**.
+- **Backup** saves your layout and settings to Download/Twin or a file you choose. Review a backup before restoring it.
+- **Advanced** lets you view crash reports and record performance.
+- **Help** lets you report a bug by email or on GitHub. You can attach screenshots to email.
+- **Privacy & Permissions** shows which features use each permission and whether access is enabled.
 
 ## If something breaks
 
-If Twin crashes a few times in a row, it opens in **Safe Mode** with tweaks off so you can still use your phone.
 Crash reports stay on the phone unless you share one. More help: [troubleshooting](troubleshooting.md).

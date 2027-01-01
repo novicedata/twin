@@ -106,7 +106,7 @@ internal class SettingsScroll(private var page: CustomizationPage, offset: Int) 
     }
 }
 
-internal enum class CustomizationPage { OVERVIEW, SETUP, WALLPAPER, HOME, STATUS, GESTURES, FOLD, BACKUP, HELP, SIDE_KEY, CREDITS, TWEAKS, TWEAK, ADVANCED, NOTIFICATIONS, SEARCH, TODAY, PERMISSIONS, FOCUS, FOCUS_MODE, THEMES, COMING_SOON, TWEAK_LIBRARY, SOFTWARE_UPDATE, LIBRARY_TWEAK, SUPPORTER, SUPPORTERS, GENERAL, SUPPORT, FOLD_TWEAK, ACCESSIBILITY, SYSTEM_BRIDGE, WHAT_TO_TEST, DEVELOPER, SCREENSHOT_SWAP, STORAGE, ICON_ACTIONS, TIPS;
+internal enum class CustomizationPage { OVERVIEW, WALLPAPER, HOME, STATUS, GESTURES, FOLD, BACKUP, HELP, SIDE_KEY, TWEAKS, TWEAK, ADVANCED, NOTIFICATIONS, SEARCH, TODAY, PERMISSIONS, FOCUS, FOCUS_MODE, THEMES, TWEAK_LIBRARY, SOFTWARE_UPDATE, LIBRARY_TWEAK, GENERAL, FOLD_TWEAK, ACCESSIBILITY, ICON_ACTIONS;
 
     /** The page Back returns to: the nav bar button and the system Back gesture both use it. */
     val parent: CustomizationPage get() = when (this) {
@@ -114,13 +114,8 @@ internal enum class CustomizationPage { OVERVIEW, SETUP, WALLPAPER, HOME, STATUS
         LIBRARY_TWEAK -> TWEAK_LIBRARY // a tweak opened from the Tweak Library goes back there
         FOLD_TWEAK -> FOLD // Duet opened from Fold & Displays goes back there
         FOCUS_MODE -> FOCUS
-        // The pages you open once live under General, as iOS keeps them under General › About.
-        SOFTWARE_UPDATE, ADVANCED, BACKUP, HELP, COMING_SOON, CREDITS, STORAGE, PERMISSIONS, SUPPORT, TIPS -> GENERAL
-        SUPPORTER, SUPPORTERS -> SUPPORT
-        SYSTEM_BRIDGE, SCREENSHOT_SWAP -> ADVANCED
-        WHAT_TO_TEST -> HELP
+        SOFTWARE_UPDATE, BACKUP, ADVANCED, HELP, PERMISSIONS -> GENERAL
         ICON_ACTIONS -> GESTURES
-        DEVELOPER -> ADVANCED
         THEMES -> WALLPAPER // a theme is a look: wallpaper, accent and icons together
         else -> OVERVIEW
     }
@@ -131,7 +126,6 @@ internal enum class CustomizationPage { OVERVIEW, SETUP, WALLPAPER, HOME, STATUS
     /** The page's name, over the page and on the Back of the pages under it; a tweak and a Focus show their own. */
     @get:androidx.annotation.StringRes val title: Int get() = when (this) {
         OVERVIEW -> R.string.twin
-        SETUP -> R.string.setup_checklist
         WALLPAPER -> R.string.wallpaper_appearance
         HOME -> R.string.home_screen_dock
         STATUS -> R.string.icons_side_bar
@@ -139,32 +133,21 @@ internal enum class CustomizationPage { OVERVIEW, SETUP, WALLPAPER, HOME, STATUS
         ICON_ACTIONS -> R.string.icon_actions_title
         FOLD -> R.string.fold_displays
         BACKUP -> R.string.backup
-        STORAGE -> R.string.storage
         HELP -> R.string.help
         SIDE_KEY -> R.string.side_key
-        CREDITS -> R.string.credits
-        SUPPORTERS -> R.string.supporters
         TWEAKS -> R.string.tweaks
         FOCUS, FOCUS_MODE -> R.string.focus
         THEMES -> R.string.themes
         TWEAK, LIBRARY_TWEAK, FOLD_TWEAK -> R.string.tweak
         ADVANCED -> R.string.advanced
-        SYSTEM_BRIDGE -> R.string.system_bridge
-        SCREENSHOT_SWAP -> R.string.screenshot_swap_apps
-        DEVELOPER -> R.string.developer
         NOTIFICATIONS -> R.string.notifications_control_center
         SEARCH -> R.string.search
         TODAY -> R.string.today_view
         PERMISSIONS -> R.string.privacy_permissions
-        COMING_SOON -> R.string.roadmap
         TWEAK_LIBRARY -> R.string.tweak_library
         SOFTWARE_UPDATE -> R.string.software_update
         GENERAL -> R.string.general
         ACCESSIBILITY -> R.string.accessibility
-        SUPPORT -> R.string.support_twin
-        SUPPORTER -> R.string.supporter
-        WHAT_TO_TEST -> R.string.what_to_test
-        TIPS -> R.string.tips
     }
 }
 
@@ -190,14 +173,12 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
     initiallyUpright: Boolean = false,
     isDefaultHome: Boolean, page: CustomizationPage, onPage: (CustomizationPage) -> Unit,
     onMakeDefault: () -> Unit, onClose: () -> Unit, onEditPins: () -> Unit, onWidget: (Int) -> Unit,
-    onAddWidget: (Int) -> Unit, onRemoveWidget: (Int) -> Unit,
+    onRemoveWidget: (Int) -> Unit,
     onExportLayout: () -> Unit, onImportLayout: () -> Unit, onSaveLayoutToFolder: (String) -> Unit = {},
     appearance: AppearanceState, onAppearanceMode: (AppearanceMode) -> Unit, onAppearanceAccent: (AccentChoice) -> Unit = {},
     onAppearanceManual: (String, Double, Double) -> Unit, onAppearanceDeviceLocation: () -> Unit,
     onAppearanceClear: () -> Unit, homePage: Int = 0,
     onShadeSetup: () -> Unit = {},
-    onShowWelcome: () -> Unit = {},
-    onShowWhatsNew: () -> Unit = {},
     onEditControlCenter: () -> Unit = {},
 ) {
     var wide by rememberSaveable { mutableStateOf(initiallyWide) }
@@ -243,14 +224,12 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                     // Only the sidebar has an open page to mark; on the phone the rows are just places to go.
                     val pick = { row: CustomizationPage -> if (sidebar) selected == row else null }
                     SheetGroup {
-                        // General holds what you open once: updates, what's new, language, help, the roadmap, credits.
                         val updateWaiting by SoftwareUpdate.status.collectAsStateWithLifecycle()
                         TweakRow(Icons.Rounded.Settings, TwinColors.Value.Gray, stringResource(R.string.general), "customization-general",
                             if (updateWaiting is SoftwareUpdate.Status.Available) "1" else null, selected = pick(CustomizationPage.GENERAL), chevron = !sidebar) { onPage(CustomizationPage.GENERAL) }
                         MenuDivider()
                         TweakRow(Icons.Rounded.Accessibility, TwinColors.Value.Blue, stringResource(R.string.accessibility), "customization-accessibility", selected = pick(CustomizationPage.ACCESSIBILITY), chevron = !sidebar) { onPage(CustomizationPage.ACCESSIBILITY) }
                     }
-                    // The supporter's grouping (25 Oct 2026): the launcher itself, then what extends it, with General and Accessibility above.
                     SheetGroupLabel(stringResource(R.string.settings_group_launcher))
                     SheetGroup {
                         TweakRow(Icons.Rounded.Wallpaper, TwinColors.Value.CyanLight, stringResource(R.string.wallpaper_appearance), "customization-wallpaper",
@@ -331,15 +310,6 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                         overviewRows(null, false)
                         }
                 }
-                // The old Setup Checklist lives on in Privacy & Permissions (one list of everything Twin can use).
-                CustomizationPage.SETUP -> PermissionsPage(isDefaultHome, onMakeDefault, onShadeSetup)
-                CustomizationPage.COMING_SOON -> ComingSoonPage()
-                CustomizationPage.TIPS -> {
-                    val tipsContext = androidx.compose.ui.platform.LocalContext.current
-                    TipsPage(onShowWhatsNew = { onClose(); onShowWhatsNew() },
-                        onShowBuild = if (DevBuild.isDevApp(tipsContext) && DevBuild.load(tipsContext) != null) ({ onClose(); DevBuild.reopen.intValue++ }) else null)
-                }
-                CustomizationPage.WHAT_TO_TEST -> WhatToTestPage(onOpenSetup = { onClose(); onShowWelcome() })
                 CustomizationPage.WALLPAPER -> {
                     val wallpaperContext = androidx.compose.ui.platform.LocalContext.current
                     // Home's background is a standing copy of Android's wallpaper (SystemWallpaperCopy.kt), read
@@ -516,7 +486,6 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                     }
                     // One page for the panels: the on/off switch and, when on, their options.
                     if (page == CustomizationPage.NOTIFICATIONS) {
-                    // The deeper Control Center settings, in short cards, for supporters and Twin Dev first (FeatureGate.CC_SETTINGS_V2).
                     val ccV2 = FeatureGate.CC_SETTINGS_V2.isOpen(androidx.compose.ui.platform.LocalContext.current)
                     SettingsCard(stringResource(R.string.panels)) {
                         SettingsSwitch(stringResource(R.string.iphone_style_control_center_and_notifica), state.twinPanels, model::setTwinPanels, "twin-panels-switch")
@@ -587,8 +556,7 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                             IosMenuRow(stringResource(trigger.label), TwinAction.entries.map { it to stringResource(it.label) }, current, { model.setTriggerAction(trigger, it) }, tag = "trigger-${trigger.name.lowercase()}")
                         }
                     }
-                    // Icon Actions, while its gate is open on this phone and Safe Mode is off (as on Home).
-                    if (page == CustomizationPage.GESTURES && FeatureGate.ICON_ACTIONS.isOpen(androidx.compose.ui.platform.LocalContext.current) && !SafeMode.active) SettingsCard(null) {
+                    if (page == CustomizationPage.GESTURES && FeatureGate.ICON_ACTIONS.isOpen(androidx.compose.ui.platform.LocalContext.current)) SettingsCard(null) {
                         IosNavRow(stringResource(R.string.icon_actions_title), state.iconActions.size.takeIf { it > 0 }?.toString(),
                             { onPage(CustomizationPage.ICON_ACTIONS) }, "icon-actions-settings-row")
                         CardNote(stringResource(R.string.icon_actions_settings_note))
@@ -663,7 +631,6 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                             IosMenuRow(stringResource(R.string.badge_look), BadgeLook.entries.map { it to stringResource(it.label) }, state.badgeLook, model::setBadgeLook, tag = "badge-look")
                             IosMenuRow(stringResource(R.string.badge_size), BadgeSize.entries.map { it to stringResource(it.label) }, state.badgeSize, model::setBadgeSize, tag = "badge-size")
                             BadgePreviewRow(state)
-                            // Clear Badges When Opened, for supporters until 0.6.8 (FeatureGate.BADGES_WHEN_OPENED).
                             val badgesWhenOpenedOpen = rememberGateOpen(FeatureGate.BADGES_WHEN_OPENED)
                             if (badgesWhenOpenedOpen) {
                                 SettingsSwitch(stringResource(R.string.clear_badges_when_opened), state.badgesWhenOpened,
@@ -764,7 +731,6 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                             stringResource(R.string.restore_shows_a_review_before_changing_h),
                         Modifier.padding(horizontal = TwinSpace.TINY.dp),
                     )
-                    LayoutHistoryCard(state, model, onClose)
                 }
                 CustomizationPage.ACCESSIBILITY -> {
                     SimpleExperienceCard(state, model)
@@ -808,36 +774,12 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                     }
                 }
                 CustomizationPage.SIDE_KEY -> SideKeyPage()
-                CustomizationPage.CREDITS -> CreditsPage()
-                CustomizationPage.STORAGE -> StoragePage()
-                CustomizationPage.SUPPORTERS -> SupportersPage()
                 CustomizationPage.GENERAL -> {
-                    val generalContext = androidx.compose.ui.platform.LocalContext.current
                     SheetGroup {
                         val updateStatus by SoftwareUpdate.status.collectAsStateWithLifecycle()
                         TweakRow(Icons.Rounded.SystemUpdate, TwinColors.Value.Gray, stringResource(R.string.software_update), "customization-software-update",
                             if (updateStatus is SoftwareUpdate.Status.Available) "1" else null) { onPage(CustomizationPage.SOFTWARE_UPDATE) }
                         MenuDivider()
-                        // What's New, This build and every earlier feature live on the Tips page, one row here.
-                        TweakRow(Icons.Rounded.Lightbulb, TwinColors.Value.Green, stringResource(R.string.tips), "customization-tips",
-                            "v" + WhatsNew.currentVersion(generalContext)) { onPage(CustomizationPage.TIPS) }
-                    }
-
-                    SheetGroup {
-                        // Android's own per-app language screen (13+), which lists every language Twin ships, as iOS does.
-                        if (android.os.Build.VERSION.SDK_INT >= 33) {
-                            TweakRow(Icons.Rounded.Translate, TwinColors.Value.Blue, stringResource(R.string.language), "customization-language",
-                                generalContext.resources.configuration.locales[0].let { it.getDisplayLanguage(it).replaceFirstChar { c -> c.titlecase(it) } }) {
-                                runCatching { generalContext.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_LOCALE_SETTINGS,
-                                    android.net.Uri.parse("package:${generalContext.packageName}")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                            }
-                            MenuDivider()
-                        }
-                        // Storage: supporters and Twin Dev first (FeatureGate.STORAGE).
-                        if (remember { FeatureGate.STORAGE.isOpen(generalContext) }) {
-                            TweakRow(Icons.Rounded.Storage, TwinColors.Value.Gray, stringResource(R.string.storage), "customization-storage") { onPage(CustomizationPage.STORAGE) }
-                            MenuDivider()
-                        }
                         TweakRow(Icons.Rounded.Save, TwinColors.Value.Gray, stringResource(R.string.backup), "customization-backup") { onPage(CustomizationPage.BACKUP) }
                         MenuDivider()
                         TweakRow(Icons.Rounded.Tune, TwinColors.Value.Gray, stringResource(R.string.advanced), "customization-advanced") { onPage(CustomizationPage.ADVANCED) }
@@ -845,41 +787,11 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                     SheetGroup {
                         TweakRow(Icons.Rounded.HelpOutline, TwinColors.Value.Blue, stringResource(R.string.help), "customization-help") { onPage(CustomizationPage.HELP) }
                         MenuDivider()
-                        TweakRow(Icons.Rounded.Map, TwinColors.Value.Indigo, stringResource(R.string.roadmap), "customization-coming-soon") { onPage(CustomizationPage.COMING_SOON) }
-                        MenuDivider()
-                        TweakRow(Icons.Rounded.Favorite, TwinColors.Value.Red, stringResource(R.string.credits), "customization-credits") { onPage(CustomizationPage.CREDITS) }
-                    }
-                    // Moved here from the top of Settings (the supporter's idea): what Twin may use, and how to support it.
-                    SheetGroup {
                         TweakRow(Icons.Rounded.PanTool, TwinColors.Value.Blue, stringResource(R.string.privacy_permissions), "customization-permissions") { onPage(CustomizationPage.PERMISSIONS) }
-                        MenuDivider()
-                        TweakRow(Icons.Rounded.LocalCafe, 0xFFFF5E5B, stringResource(R.string.support_twin), "customization-support-twin") { onPage(CustomizationPage.SUPPORT) }
                     }
-                }
-                CustomizationPage.SUPPORT -> {
-                    val supportContext = androidx.compose.ui.platform.LocalContext.current
-                    SheetGroup {
-                        // "Ko-fi", not "Support Twin" again: the page already says that.
-                        TweakRow(Icons.Rounded.LocalCafe, 0xFFFF5E5B, stringResource(R.string.ko_fi), "customization-support") {
-                            runCatching { supportContext.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://ko-fi.com/mccal"))) }
-                        }
-                        if (Supporter.available(supportContext)) {
-                            MenuDivider()
-                            TweakRow(Icons.Rounded.Redeem, TwinColors.Value.Purple, stringResource(R.string.supporter), "customization-supporter",
-                                remember(supportContext) { Supporter.code(supportContext) }?.let { stringResource(R.string.code_added) }) { onPage(CustomizationPage.SUPPORTER) }
-                        }
-                    }
-                    SheetGroup {
-                        // The people who backed Twin.
-                        TweakRow(Icons.Rounded.Star, TwinColors.Value.Pink, stringResource(R.string.supporters), "customization-supporters") { onPage(CustomizationPage.SUPPORTERS) }
-                    }
-                    CardNote(stringResource(R.string.twin_is_free_and_always_will_be_if_it_m), Modifier.padding(horizontal = TwinSpace.LARGE.dp))
                 }
                 CustomizationPage.HELP -> {
-                    // Getting help lives here rather than as more rows in the main list (fewer choices there).
                     val helpContext = androidx.compose.ui.platform.LocalContext.current
-                    fun openHelpLink(url: String) { runCatching { helpContext.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) } }
-                    SheetGroupLabel(stringResource(R.string.help_tell_us))
                     SheetGroup {
                         var askDiagnostics by remember { mutableStateOf(false) }
                         // Outside the dialog on purpose: closing the dialog is the first thing either button does, and
@@ -902,59 +814,9 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                                     reportScope.launch { Diagnostics.copy(helpContext); openForm() } },
                                     modifier = Modifier.testTag("report-copy-diagnostics")) { Text(stringResource(R.string.use_github_instead)) } })
                         }
-                        MenuDivider()
-                        TweakRow(Icons.Rounded.Lightbulb, TwinColors.Value.Yellow, stringResource(R.string.suggest_a_feature), "customization-suggest-feature") { openHelpLink(BugReport.SUGGEST_FEATURE_URL) }
-                        MenuDivider()
-                        TweakRow(Icons.Rounded.Translate, TwinColors.Value.Blue, stringResource(R.string.help_translate), "customization-help-translate") { openHelpLink(BugReport.HELP_TRANSLATE_URL) }
                     }
-                    SheetGroupLabel(stringResource(R.string.help_look_around))
-                    SheetGroup {
-                        // The testers' checklist: only on a beta build and Twin Dev.
-                        if (WhatToTest.available(SoftwareUpdate.installedVersion(helpContext), helpContext.packageName)) {
-                            TweakRow(Icons.Rounded.Checklist, TwinColors.Value.Green, stringResource(R.string.what_to_test), "customization-what-to-test") { onPage(CustomizationPage.WHAT_TO_TEST) }
-                            MenuDivider()
-                        }
-                        TweakRow(Icons.Rounded.ErrorOutline, TwinColors.Value.Red, stringResource(R.string.known_issues), "customization-known-issues") { openHelpLink(BugReport.KNOWN_ISSUES_URL) }
-                        MenuDivider()
-                        TweakRow(Icons.Rounded.Article, TwinColors.Value.Purple, stringResource(R.string.release_notes), "customization-release-notes") { onClose(); onShowWhatsNew() }
-                    }
-                    SheetGroup {
-                        TweakRow(Icons.Rounded.WavingHand, TwinColors.Value.Orange, stringResource(R.string.show_welcome_again), "customization-onboarding") { onClose(); onShowWelcome() }
-                    }
-                    CardNote(stringResource(R.string.report_a_bug_opens_github_in_your_browse), Modifier.padding(horizontal = TwinSpace.LARGE.dp))
-                    LauncherHelp(
-                        isDefaultHome = isDefaultHome,
-                        onHomeSettings = onMakeDefault,
-                        onAddWidget = { onAddWidget(homePage) },
-                        onShadeSetup = onShadeSetup,
-                    )
                 }
                 CustomizationPage.ADVANCED -> {
-                    SettingsCard(stringResource(R.string.screenshot_mode)) {
-                        val screenshot by ScreenshotMode.on.collectAsStateWithLifecycle()
-                        SettingsSwitch(stringResource(R.string.screenshot_mode), screenshot, ScreenshotMode::set, "screenshot-mode-switch")
-                        CardNote(stringResource(R.string.for_sharing_your_setup_twin_shows_9_41))
-                        IosNavRow(stringResource(R.string.screenshot_swap_apps), null, { onPage(CustomizationPage.SCREENSHOT_SWAP) }, "screenshot-swap-row")
-                    }
-                    // Android 15 added the recording callback this needs; on older Android the card is not offered.
-                    if (PrivateRecording.supported && remember { FeatureGate.PRIVATE_RECORDING.isOpen(sheetContext) }) SettingsCard(stringResource(R.string.private_while_recording)) {
-                        val privateWhileRecording by PrivateRecording.enabled.collectAsStateWithLifecycle()
-                        SettingsSwitch(stringResource(R.string.private_while_recording), privateWhileRecording, { PrivateRecording.setEnabled(sheetContext, it) }, "private-while-recording-switch")
-                        CardNote(stringResource(R.string.while_twin_s_screen_is_recorded_or_shared))
-                    }
-                    SettingsCard(stringResource(R.string.safe_mode)) {
-                        CardNote(if (SafeMode.active) stringResource(R.string.twin_is_running_in_safe_mode_optional_f)
-                            else stringResource(R.string.if_twin_closes_unexpectedly_twice_right))
-                    }
-                    SettingsCard(null) {
-                        IosNavRow(stringResource(R.string.system_bridge), null, { onPage(CustomizationPage.SYSTEM_BRIDGE) }, "system-bridge-row")
-                    }
-                    CapabilitiesCard()
-                    RecentActivityCard()
-                    // Twin Dev only: the passphrase-locked developer actions. A release build never shows this row.
-                    if (DevBuild.isDevApp(androidx.compose.ui.platform.LocalContext.current)) SettingsCard(null) {
-                        IosNavRow(DevBuild.DEVELOPER_LABEL, null, { onPage(CustomizationPage.DEVELOPER) }, "developer-row")
-                    }
                     CrashReportsCard()
                     PerformanceCard()
                 }
@@ -977,14 +839,8 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                     }
                 }
                 CustomizationPage.TWEAK_LIBRARY -> TweakLibraryPage(state, model) { tweakId = it.id; onPage(CustomizationPage.LIBRARY_TWEAK) }
-                CustomizationPage.SOFTWARE_UPDATE -> SoftwareUpdatePage(onBackup = onSaveLayoutToFolder) { onPage(CustomizationPage.SUPPORTER) }
-                CustomizationPage.SUPPORTER -> SupporterPage(onSoftwareUpdate = { onPage(CustomizationPage.SOFTWARE_UPDATE) })
-                CustomizationPage.SYSTEM_BRIDGE -> SystemBridgePage()
-                // The model's apps, not the sheet's state: Home's state is disguised while Screenshot Mode is on.
-                CustomizationPage.SCREENSHOT_SWAP -> ScreenshotSwapPage(model.state.collectAsStateWithLifecycle().value.apps)
-                // The real apps for the same reason: in Screenshot Mode the editor should name the apps it changes.
-                CustomizationPage.ICON_ACTIONS -> IconActionsSettingsPage(model.state.collectAsStateWithLifecycle().value.apps, state.iconActions, model::setIconActions, model::setAllIconActions)
-                CustomizationPage.DEVELOPER -> DeveloperPage(onShowBuild = { onClose(); DevBuild.reopen.intValue++ }, onClose = onClose)
+                CustomizationPage.SOFTWARE_UPDATE -> SoftwareUpdatePage()
+                CustomizationPage.ICON_ACTIONS -> IconActionsSettingsPage(state.apps, state.iconActions, model::setIconActions, model::setAllIconActions)
                 CustomizationPage.PERMISSIONS -> PermissionsPage(isDefaultHome, onMakeDefault, onShadeSetup)
                 CustomizationPage.THEMES -> ThemesPage(state, model)
                 CustomizationPage.FOCUS -> FocusListPage(state, model) { focusId = it; onPage(CustomizationPage.FOCUS_MODE) }
@@ -1156,53 +1012,6 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
     }
 }
 
-@Composable
-private fun LauncherHelp(
-    isDefaultHome: Boolean,
-    onHomeSettings: () -> Unit,
-    onAddWidget: () -> Unit,
-    onShadeSetup: () -> Unit,
-) {
-    SheetGroup {
-        HelpTip(Icons.Rounded.Home, TwinColors.Value.Blue, stringResource(R.string.edit_home), stringResource(R.string.hold_an_app_for_its_menu_or_move_while_h))
-        MenuDivider()
-        HelpTip(Icons.Rounded.Widgets, TwinColors.Value.Indigo, stringResource(R.string.widgets_smart_stacks), stringResource(R.string.hold_a_widget_and_let_go_for_sizes_stack))
-        MenuDivider()
-        HelpTip(Icons.Rounded.SwipeDown, TwinColors.Value.RedLight, stringResource(R.string.notifications_control_center), stringResource(R.string.pull_down_from_the_top_left_or_top_right))
-        MenuDivider()
-        MenuDivider()
-        HelpTip(Icons.Rounded.Devices, TwinColors.Value.Pink, stringResource(R.string.folding), stringResource(R.string.twin_fades_between_screens_and_keeps_th))
-    }
-    SheetGroup {
-        IosActionRow(stringResource(R.string.add_widget_to_this_page_2), "help-add-widget", onClick = onAddWidget)
-    }
-    // The person behind Twin, for anything a bug report doesn't cover.
-    val helpContext = androidx.compose.ui.platform.LocalContext.current
-    SheetGroup {
-        IosActionRow(stringResource(R.string.email_the_developer), "help-contact-email") {
-            runCatching { helpContext.startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:contact@mcc-cal.com"))
-                .putExtra(android.content.Intent.EXTRA_SUBJECT, "Twin").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        }
-    }
-}
-
-@Composable
-private fun HelpTip(icon: ImageVector, color: Long, title: String, detail: String) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = TwinSpace.COMFY.dp, vertical = TwinSpace.COMPACT.dp), verticalAlignment = Alignment.Top) {
-        Box(Modifier.size(30.dp).clip(RoundedCornerShape(7.dp)).background(androidx.compose.ui.graphics.Color(color)), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(19.dp))
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, color = androidx.compose.ui.graphics.Color.White, fontSize = TwinType.BODY.sp)
-            Text(detail, color = androidx.compose.ui.graphics.Color.White.copy(alpha = .55f), fontSize = TwinType.COMPACT.sp)
-        }
-    }
-}
-
-
-
-
 /** Tweak-style header: Twin's icon, name and version, like a jailbreak tweak's preference banner. */
 @Composable private fun TweakBanner(compact: Boolean = false) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -1366,21 +1175,10 @@ internal val SettingsIndex: List<Triple<Int, Int, CustomizationPage>> = listOf(
     Triple(R.string.focus, R.string.settings_keywords_focus, CustomizationPage.FOCUS),
     Triple(R.string.tweaks, R.string.settings_keywords_tweaks, CustomizationPage.TWEAKS),
     Triple(R.string.general, R.string.settings_keywords_general, CustomizationPage.GENERAL),
-    Triple(R.string.language, R.string.settings_keywords_language, CustomizationPage.GENERAL),
     Triple(R.string.privacy_permissions, R.string.settings_keywords_privacy_permissions, CustomizationPage.PERMISSIONS),
-    Triple(R.string.settings_safe_mode_crash_reports, R.string.settings_keywords_safe_mode_crash_reports, CustomizationPage.ADVANCED),
-    Triple(R.string.screenshot_mode, R.string.settings_keywords_screenshot_mode, CustomizationPage.ADVANCED),
-    Triple(R.string.system_bridge, R.string.settings_keywords_system_bridge, CustomizationPage.SYSTEM_BRIDGE),
-    Triple(R.string.screenshot_swap_apps, R.string.settings_keywords_screenshot_swap, CustomizationPage.SCREENSHOT_SWAP),
-    Triple(R.string.storage, R.string.settings_keywords_storage, CustomizationPage.STORAGE),
+    Triple(R.string.advanced, R.string.settings_keywords_advanced, CustomizationPage.ADVANCED),
     Triple(R.string.settings_backup_restore, R.string.settings_keywords_backup_restore, CustomizationPage.BACKUP),
-    Triple(R.string.settings_supporter_code, R.string.settings_keywords_supporter_code, CustomizationPage.SUPPORTER),
-    Triple(R.string.roadmap, R.string.settings_keywords_roadmap, CustomizationPage.COMING_SOON),
-    Triple(R.string.what_to_test, R.string.settings_keywords_what_to_test, CustomizationPage.WHAT_TO_TEST),
-    Triple(R.string.tips, R.string.settings_keywords_tips, CustomizationPage.TIPS),
     Triple(R.string.help, R.string.settings_keywords_help, CustomizationPage.HELP),
-    Triple(R.string.credits, R.string.settings_keywords_credits, CustomizationPage.CREDITS),
-    Triple(R.string.supporters, R.string.settings_keywords_supporters, CustomizationPage.SUPPORTERS),
 )
 
 /**
@@ -1399,8 +1197,6 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.unfolded_seamless_spacing to CustomizationPage.HOME,
     R.string.space_between_rows to CustomizationPage.HOME,
     R.string.status_height to CustomizationPage.HOME,
-    R.string.automatic_updates to CustomizationPage.SOFTWARE_UPDATE,
-    R.string.beta_updates to CustomizationPage.SOFTWARE_UPDATE,
     R.string.background_blur to CustomizationPage.NOTIFICATIONS,
     R.string.iphone_style_control_center_and_notifica to CustomizationPage.NOTIFICATIONS,
     R.string.shade_over_apps to CustomizationPage.NOTIFICATIONS,
@@ -1465,7 +1261,6 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.icons_side_bar to CustomizationPage.STATUS,
     R.string.search to CustomizationPage.SEARCH,
     R.string.clear_suggestions_history to CustomizationPage.SEARCH,
-    R.string.support_twin to CustomizationPage.SUPPORT,
     R.string.animation_speed to CustomizationPage.GESTURES,
     R.string.haptic_feedback to CustomizationPage.GESTURES,
     R.string.swipe_down_on_home to CustomizationPage.GESTURES,
@@ -1495,13 +1290,11 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.cc_wifi_name to CustomizationPage.NOTIFICATIONS,
     R.string.edit_controls to CustomizationPage.NOTIFICATIONS,
     R.string.cc_reset to CustomizationPage.NOTIFICATIONS,
-    R.string.private_while_recording to CustomizationPage.ADVANCED,
     R.string.suggestions to CustomizationPage.TODAY,
     R.string.rounded_corners to CustomizationPage.WALLPAPER,
     R.string.outline to CustomizationPage.WALLPAPER,
     R.string.style to CustomizationPage.WALLPAPER,
     R.string.wallpaper_tint to CustomizationPage.WALLPAPER,
-    R.string.restore to CustomizationPage.BACKUP,
     R.string.dark_appearance to CustomizationPage.FOCUS,
     R.string.dim_wallpaper to CustomizationPage.FOCUS,
     R.string.grayscale to CustomizationPage.FOCUS,
@@ -1510,16 +1303,8 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.arrange_like_iphone to CustomizationPage.HOME,
     R.string.choose_home_apps to CustomizationPage.HOME,
     R.string.reset_this_layout to CustomizationPage.HOME,
-    R.string.save_current_layout to CustomizationPage.BACKUP,
-    R.string.email_the_developer to CustomizationPage.HELP,
-    R.string.show_welcome_again to CustomizationPage.HELP,
-    R.string.help_translate to CustomizationPage.HELP,
-    R.string.known_issues to CustomizationPage.HELP,
-    R.string.release_notes to CustomizationPage.HELP,
     R.string.allow_do_not_disturb_access to CustomizationPage.FOCUS,
     R.string.check_for_updates to CustomizationPage.SOFTWARE_UPDATE,
-    R.string.rollback_show to CustomizationPage.SOFTWARE_UPDATE,
-    R.string.rollback_try_again to CustomizationPage.SOFTWARE_UPDATE,
     R.string.import_theme to CustomizationPage.THEMES,
     R.string.save_current_look_as_theme to CustomizationPage.THEMES,
     R.string.put_the_buttons_back_at_the_bottom to CustomizationPage.ACCESSIBILITY,
@@ -1528,10 +1313,9 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.restore_from_backup to CustomizationPage.BACKUP,
     R.string.save_backup to CustomizationPage.BACKUP,
     R.string.save_backup_to_files to CustomizationPage.BACKUP,
+    R.string.report_a_bug to CustomizationPage.HELP,
+    R.string.crash_reports to CustomizationPage.ADVANCED,
     R.string.share_diagnostics to CustomizationPage.ADVANCED,
-    R.string.capability_open_settings to CustomizationPage.ADVANCED,
-    R.string.allow_system_access to CustomizationPage.SYSTEM_BRIDGE,
-    R.string.screenshot_swap_all_third_party to CustomizationPage.SCREENSHOT_SWAP,
     R.string.fold_motion_ripple to CustomizationPage.FOLD_TWEAK,
     R.string.fold_motion_depth to CustomizationPage.FOLD_TWEAK,
     R.string.fold_motion_light to CustomizationPage.FOLD_TWEAK,
@@ -1539,32 +1323,14 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.crackgate_show_me to CustomizationPage.FOLD_TWEAK,
     R.string.crackgate_glitchy to CustomizationPage.FOLD_TWEAK,
     R.string.hinge_detents to CustomizationPage.FOLD_TWEAK,
-    R.string.bridge_root_test to CustomizationPage.SYSTEM_BRIDGE,
-    R.string.bridge_root_copy to CustomizationPage.SYSTEM_BRIDGE,
-    R.string.bridge_root_use to CustomizationPage.SYSTEM_BRIDGE,
-    R.string.bridge_root_share to CustomizationPage.SYSTEM_BRIDGE,
-    R.string.bridge_details to CustomizationPage.SYSTEM_BRIDGE,
-    R.string.bridge_root_report to CustomizationPage.SYSTEM_BRIDGE,
-    R.string.bridge_advanced to CustomizationPage.SYSTEM_BRIDGE,
-    R.string.bridge_rootgrant_allow to CustomizationPage.SYSTEM_BRIDGE,
-    R.string.bridge_rootgrant_do to CustomizationPage.SYSTEM_BRIDGE,
-    R.string.bridge_rootgrant_undo to CustomizationPage.SYSTEM_BRIDGE,
-    R.string.bridge_grant_copy to CustomizationPage.SYSTEM_BRIDGE,
-    R.string.bridge_grant_copy_revoke to CustomizationPage.SYSTEM_BRIDGE,
     R.string.copy_diagnostics to CustomizationPage.ADVANCED,
     R.string.share_latest to CustomizationPage.ADVANCED,
-    R.string.storage_free_up_space to CustomizationPage.STORAGE,
-    R.string.storage_settings to CustomizationPage.STORAGE,
-    R.string.storage_files to CustomizationPage.STORAGE,
-    R.string.storage_downloads to CustomizationPage.STORAGE,
-    R.string.storage_show_app_sizes to CustomizationPage.STORAGE,
     R.string.performance_log to CustomizationPage.ADVANCED,
     R.string.performance_start to CustomizationPage.ADVANCED,
     R.string.performance_stop to CustomizationPage.ADVANCED,
     R.string.motion_pass to CustomizationPage.ACCESSIBILITY,
     R.string.performance_copy to CustomizationPage.ADVANCED,
     R.string.performance_share to CustomizationPage.ADVANCED,
-    R.string.suggest_a_feature to CustomizationPage.COMING_SOON,
 )
 
 /**
@@ -1590,10 +1356,6 @@ internal val SettingsEntries: List<Triple<Int, Int?, CustomizationPage>> = Setti
 internal fun availableSettingsEntries(context: android.content.Context): List<Triple<Int, Int?, CustomizationPage>> {
     // Widget Size is gone from Settings while widgets fill exactly two rows (WIDGETS_FILL_ROWS), so it isn't offered as a result.
     return SettingsEntries.filter { it.first != R.string.widget_size || !FeatureGate.WIDGETS_FILL_ROWS.isOpen(context) }
-            // Storage is held back for supporters and Twin Dev (FeatureGate.STORAGE), so search doesn't offer it to anyone else.
-            .filter { it.third != CustomizationPage.STORAGE || FeatureGate.STORAGE.isOpen(context) }
-            // Private While Recording is held back for supporters and Twin Dev (FeatureGate.PRIVATE_RECORDING).
-            .filter { it.first != R.string.private_while_recording || FeatureGate.PRIVATE_RECORDING.isOpen(context) }
             // Hinge detents are on the Fold page only while their gate is open, so search only finds them then.
             .filter { it.first != R.string.hinge_detents || FeatureGate.HINGE_DETENTS.isOpen(context) }
             // The deeper Control Center rows are on the page only while their gate is open, so search only finds them then.
@@ -1694,21 +1456,20 @@ internal fun searchableTweaks(context: android.content.Context): List<Pair<Tweak
     data class Perm(val name: String, val usedBy: String, val allowed: Boolean, val action: () -> Unit)
     val perms = remember(tick, isDefaultHome) { listOf(
         Perm(context.getString(R.string.home_app), context.getString(R.string.home_button_folding_gestures), isDefaultHome, onMakeDefault),
-        Perm(context.getString(R.string.notification_access), context.getString(R.string.dynamic_island_notification_center_quick),
+        Perm(context.getString(R.string.notification_access), context.getString(R.string.notification_badges_usage),
             IslandListenerService.hasAccess(context)) { open(IslandListenerService.accessSettingsIntent(context)) },
-        Perm(context.getString(R.string.gestures_service_accessibility), context.getString(R.string.pull_down_panels_island_and_dock_in_othe),
+        Perm(context.getString(R.string.gestures_service_accessibility), context.getString(R.string.gesture_service_usage),
             SystemShadeAccessibilityService.isConnected(), onShadeSetup),
         Perm(context.getString(R.string.do_not_disturb_access), context.getString(R.string.focus_control_center_actions),
             context.getSystemService(android.app.NotificationManager::class.java).isNotificationPolicyAccessGranted) {
             open(android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) },
         Perm(context.getString(R.string.modify_system_settings), context.getString(R.string.control_center_brightness_and_rotation_l), android.provider.Settings.System.canWrite(context)) {
             open(android.content.Intent(android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS, android.net.Uri.parse("package:${context.packageName}"))) },
-        Perm(context.getString(R.string.usage_access_optional), context.getString(R.string.better_suggestions_counts_apps_you_open), Suggestions.hasUsageAccess(context)) {
+        Perm(context.getString(R.string.usage_access_optional), context.getString(R.string.usage_access_features), Suggestions.hasUsageAccess(context)) {
             open(Suggestions.usageAccessIntent(context)) },
         Perm(context.getString(R.string.contacts), context.getString(R.string.spotlight_contact_search), context.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) == android.content.pm.PackageManager.PERMISSION_GRANTED) { open(appSettings) },
         Perm(context.getString(R.string.digital_assistant), context.getString(R.string.side_key_picker), AssistPickerActivity.isDefaultAssistant(context)) { open(AssistPickerActivity.settingsIntent()) },
     ) }
-    CardNote(stringResource(R.string.everything_stays_on_your_phone_twin_has), Modifier.padding(horizontal = TwinSpace.TINY.dp))
     SheetGroup {
         perms.forEachIndexed { index, perm ->
             if (index > 0) MenuDivider()
@@ -1722,9 +1483,6 @@ internal fun searchableTweaks(context: android.content.Context): List<Pair<Tweak
                 Icon(Icons.Rounded.ChevronRight, null, tint = androidx.compose.ui.graphics.Color.White.copy(alpha = .3f), modifier = Modifier.mirroredForRtl())
             }
         }
-        // Some banking apps refuse to run while any accessibility service is on, Twin's included (reported on
-        // r/GalaxyFold, 18 Sep 2026). Nothing Twin can do from its side, so say so before someone is caught out.
-        CardNote(stringResource(R.string.banking_apps_note))
     }
 }
 
@@ -1968,7 +1726,6 @@ internal fun focusRowStatus(context: android.content.Context, mode: FocusMode, o
             CardNote(stringResource(R.string.focus_schedule_note, mode.name))
         }
     }
-    // Supporters and Twin Dev first (FeatureGate.FOCUS_TRIGGERS); everyone from 0.6.9.
     val triggersOpen = rememberGateOpen(FeatureGate.FOCUS_TRIGGERS)
     if (triggersOpen) SettingsCard(stringResource(R.string.focus_also_turn_on_when)) {
         val triggers = mode.triggers
@@ -2020,70 +1777,6 @@ internal fun focusRowStatus(context: android.content.Context, mode: FocusMode, o
     }
 }
 
-private fun riskLabel(risk: OperationRisk) = when (risk) {
-    OperationRisk.OBSERVE -> R.string.risk_observe
-    OperationRisk.REVERSIBLE -> R.string.risk_reversible
-    OperationRisk.STATEFUL -> R.string.risk_stateful
-    OperationRisk.DISRUPTIVE -> R.string.risk_disruptive
-    OperationRisk.CRITICAL -> R.string.risk_critical
-    OperationRisk.EXPERIMENTAL -> R.string.risk_experimental
-}
-
-/** Advanced › Diagnostics: what this phone and your permissions allow, and why a feature might be off (A0 to A2, see Capabilities). */
-@Composable private fun CapabilitiesCard() {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    fun read() = Capabilities.rows(IslandListenerService.hasAccess(context), SystemShadeAccessibilityService.isConnected())
-    var rows by remember { mutableStateOf(read()) }
-    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lifecycle) { lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) { rows = read() } }
-    SettingsCard(stringResource(R.string.capabilities)) {
-        rows.forEach { row ->
-            val (name, uses) = when (row.tier) {
-                CapabilityTier.STANDARD -> R.string.capability_standard to R.string.capability_standard_uses
-                CapabilityTier.NOTIFICATIONS -> R.string.capability_notifications to R.string.capability_notifications_uses
-                CapabilityTier.ACCESSIBILITY -> R.string.capability_accessibility to R.string.capability_accessibility_uses
-            }
-            Row(Modifier.fillMaxWidth().padding(vertical = TwinSpace.SMALL.dp).testTag("capability-${row.tier.code}"), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("${row.tier.code} · ${stringResource(name)}", style = MaterialTheme.typography.bodyLarge)
-                    Text(stringResource(uses), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(stringResource(R.string.capability_risk_line, stringResource(riskLabel(row.risk))), style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("capability-risk-${row.tier.code}"))
-                }
-                Text(stringResource(if (row.on) R.string.on else R.string.capability_off), style = MaterialTheme.typography.bodyMedium)
-            }
-        }
-        if (Capabilities.needsPermission(rows).isNotEmpty()) CardAction(stringResource(R.string.capability_open_settings), onClick = {
-            val tier = Capabilities.needsPermission(rows).first()
-            val intent = if (tier == CapabilityTier.NOTIFICATIONS) IslandListenerService.accessSettingsIntent(context)
-                else android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-            runCatching { context.startActivity(intent) }
-        }, modifier = Modifier.testTag("capability-open-settings"))
-        CardNote(stringResource(R.string.capabilities_note))
-    }
-}
-
-/** Advanced › Diagnostics: Twin's own recent activity, newest first, with the failures it carried on from. Kept only on the phone. */
-@Composable private fun RecentActivityCard() {
-    var failedOnly by remember { mutableStateOf(false) }
-    val entries = remember { Inspector.entries(Diagnostics.trailText()) }
-    val shown = Inspector.filter(entries, failedOnly).take(15)
-    SettingsCard(stringResource(R.string.recent_activity)) {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(TwinSpace.SMALL.dp)) {
-            IosChip(!failedOnly, { failedOnly = false }, label = { Text(stringResource(R.string.all)) }, modifier = Modifier.testTag("activity-all"))
-            IosChip(failedOnly, { failedOnly = true }, label = { Text(stringResource(R.string.activity_failed)) }, modifier = Modifier.testTag("activity-failed"))
-        }
-        if (shown.isEmpty()) Text(stringResource(R.string.no_activity_to_show), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = TwinSpace.SMALL.dp))
-        shown.forEach { e ->
-            Column(Modifier.fillMaxWidth().padding(vertical = TwinSpace.TINY.dp)) {
-                Text(e.text, style = MaterialTheme.typography.bodyMedium, color = if (e.failed) TwinColors.Red else androidx.compose.ui.graphics.Color.Unspecified)
-                if (e.time.isNotEmpty()) Text(e.time, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        CardNote(stringResource(R.string.recent_activity_note))
-    }
-}
-
 @Composable private fun CrashReportsCard() {
     val context = androidx.compose.ui.platform.LocalContext.current
     var reports by remember { mutableStateOf(CrashLog.reports(context)) }
@@ -2108,45 +1801,6 @@ private fun riskLabel(risk: OperationRisk) = when (risk) {
         }, modifier = Modifier.testTag("copy-diagnostics"))
         CardNote(stringResource(R.string.diagnostics_file_note))
     }
-}
-
-@Composable private fun CreditsPage() {
-    val credits = listOf(
-        stringResource(R.string.duolauncher) to "jakesgoodapps (github.com/jakesgoodapps/DuoLauncher) · MIT · Twin’s starting codebase: iPhone Duo-style Home layouts for both screens, widgets, folders, work profile, wallpapers and Discover",
-        "iphone-duo" to "chuspeeism · MIT · fold blur and darkening model",
-        "Duo Fold Live" to stringResource(R.string.credit_duo_fold_live), // english-only
-        "hingewave" to stringResource(R.string.credit_hingewave), // english-only
-        "FoldFX (iamkeeler)" to stringResource(R.string.credit_foldfx_keeler), // english-only
-        "Duo Open" to stringResource(R.string.credit_duo_open), // english-only
-        "iPhone Duo on Galaxy Z Fold 8 demo" to "u/moomanjohnny · screenshot + shader idea (no code)",
-        stringResource(R.string.quicklaunch) to stringResource(R.string.ahmedthegeek_spotlight_ideas_no_code),
-        stringResource(R.string.foldfx) to "u/FixHour8452 · fold transition ideas: halfway haptic tick, light sweep, slight scale, following a smooth hinge angle (no code)",
-        stringResource(R.string.zfoldduo) to "nnnnnnn0090 · MIT · showed a Fold7/Fold8 can read Samsung's internal hinge angle without root; research for Enhanced Fold Tracking",
-        stringResource(R.string.velox) to stringResource(R.string.phillip_tennen_app_panels_idea),
-        stringResource(R.string.activator) to stringResource(R.string.ryan_petrich_gestures_and_events_idea),
-        stringResource(R.string.axon) to stringResource(R.string.nepeta_notification_app_row_idea),
-        stringResource(R.string.velvet) to stringResource(R.string.noisyflake_himynameisubik_tinted_notific),
-        stringResource(R.string.colorflow) to stringResource(R.string.david_goldman_album_art_colors_idea),
-        stringResource(R.string.harbor) to stringResource(R.string.evan_swick_dock_magnification_idea),
-        stringResource(R.string.snowboard) to stringResource(R.string.sparkdev_themes_idea_no_code),
-        stringResource(R.string.apex) to stringResource(R.string.sticktron_icon_stacks_idea_no_code),
-        stringResource(R.string.icon_restore) to stringResource(R.string.layout_history_idea_no_code),
-        stringResource(R.string.lynx_2) to "recent-app dots idea (no code)",
-        stringResource(R.string.colorbadges) to "badges that match the app idea (no code)",
-        stringResource(R.string.barrel) to stringResource(R.string.flipbook_idea_no_code),
-        stringResource(R.string.cylinder) to stringResource(R.string.reed_weichler_flipbook_add_ons_and_inside_cube),
-        stringResource(R.string.page_squeeze) to stringResource(R.string.beta382_flipbook_stack_idea_no_code),
-        stringResource(R.string.contributor_covenant_3_0) to stringResource(R.string.organization_for_ethical_source_cc_by_sa),
-    )
-    SettingsCard(stringResource(R.string.thanks_to)) {
-        credits.forEach { (name, detail) ->
-            Column(Modifier.fillMaxWidth().padding(vertical = TwinSpace.SNUG.dp)) {
-                Text(name)
-                CardNote(detail)
-            }
-        }
-    }
-    CardNote(stringResource(R.string.tweak_ideas_were_re_created_from_scratch), Modifier.padding(horizontal = TwinSpace.TINY.dp))
 }
 
 @Composable private fun CustomizationDestination(icon: ImageVector, title: String, detail: String, tag: String,
@@ -2441,10 +2095,7 @@ private class DuetHome(val layer: androidx.compose.ui.graphics.layer.GraphicsLay
     val context = androidx.compose.ui.platform.LocalContext.current
     val hidden = state.apps.filter { it.id in state.hiddenApps }.sortedBy { it.label.lowercase() }
     var unlocked by remember { mutableStateOf(false) }
-    // Private While Recording: the row and its count go, and the list relocks.
-    val recording by PrivateRecording.on.collectAsStateWithLifecycle()
-    androidx.compose.runtime.LaunchedEffect(recording) { if (recording) unlocked = false }
-    if (hidden.isEmpty() || recording) return
+    if (hidden.isEmpty()) return
     if (!unlocked) {
         IosActionRow(stringResource(R.string.hidden_apps_count, hidden.size), "hidden-apps") {
             val authenticators = android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK or
@@ -2687,53 +2338,6 @@ internal fun twinIconBitmap(context: android.content.Context, size: Int = 216): 
             .padding(horizontal = 5.dp, vertical = 1.dp))
 }
 
-/** Whether Layout History lists its saved layouts: when it's on, and always while the saved layout is damaged. */
-internal fun layoutSnapshotsShown(layoutHistory: Boolean, layoutDamaged: Boolean) = layoutHistory || layoutDamaged
-
-/** Layout History: automatic snapshots of Home before big changes, each restorable. */
-@Composable internal fun LayoutHistoryCard(state: LauncherState, model: LauncherModel, onClose: () -> Unit) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    LaunchedEffect(Unit) { LayoutHistory.load(context) }
-    val snapshots by LayoutHistory.snapshots.collectAsStateWithLifecycle()
-    var confirm by remember { mutableStateOf<LayoutSnapshot?>(null) }
-    SettingsCard(stringResource(R.string.layout_history)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) { Text(stringResource(R.string.save_home_before_big_changes), Modifier.weight(1f, fill = false)) }
-            IosSwitch(state.layoutHistory, model::setLayoutHistory, Modifier.testTag("layout-history-switch"))
-        }
-        // While the layout is damaged the setting reads off (Home shows a stand-in), but the damaged-layout notice sends
-        // people here to put an earlier layout back, so the saved ones are listed anyway. There's nothing to save then.
-        val damaged = model.layoutDamaged
-        if (layoutSnapshotsShown(state.layoutHistory, damaged)) {
-            // Read here rather than in the click: the name is what the snapshot is called in the list below it.
-            val savedByYou = stringResource(R.string.saved_by_you)
-            if (!damaged) CardAction(stringResource(R.string.save_current_layout), onClick = { model.saveLayoutSnapshot(savedByYou, force = true) }, modifier = Modifier.testTag("layout-history-save"))
-            snapshots.forEach { snapshot ->
-                // Merged, like the switch row above: without it every saved layout offers a button TalkBack reads as
-                // just "Restore", and there is no way to hear which layout it would put back. Merged, the row is one
-                // thing to land on - "Before restoring a backup, 19 Sep 2026 8:14 PM, Restore" - carrying the button's
-                // own action, and it is a bigger target besides.
-                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).semantics(mergeDescendants = true) {},
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(snapshot.reason, fontSize = TwinType.CALLOUT.sp)
-                        CardNote(java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(snapshot.time)))
-                    }
-                    CardAction(stringResource(R.string.restore), onClick = { confirm = snapshot })
-                }
-            }
-        }
-        CardNote(stringResource(R.string.before_restoring_a_backup_arrange_like_i, LayoutHistory.MAX))
-    }
-    confirm?.let { snapshot ->
-        AlertDialog(onDismissRequest = { confirm = null },
-            title = { Text(stringResource(R.string.restore_this_layout)) },
-            text = { Text(stringResource(R.string.home_goes_back_to_how_it_was_1, snapshot.reason.lowercase())) },
-            confirmButton = { TextButton(onClick = { model.restoreLayoutSnapshot(snapshot); confirm = null; onClose() }) { Text(stringResource(R.string.restore)) } },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.cancel)) } })
-    }
-}
-
 /** Recent-app dots (Beta): needs Usage Access, asked for right here when it's turned on. */
 @Composable private fun RecentDotsCard(state: LauncherState, model: LauncherModel) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -2846,15 +2450,11 @@ internal fun layoutSnapshotsShown(layoutHistory: Boolean, layoutDamaged: Boolean
     }
 }
 
-/** Settings › Software Update, laid out like iOS: the version, one clear action, and automatic updates. */
-@Composable private fun SoftwareUpdatePage(onBackup: (String) -> Unit = {}, onSupporter: () -> Unit = {}) {
+@Composable private fun SoftwareUpdatePage() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val status by SoftwareUpdate.status.collectAsStateWithLifecycle()
-    val betaNote by SoftwareUpdate.betaNote.collectAsStateWithLifecycle()
     val installed = remember { SoftwareUpdate.installedVersion(context) }
     val supported = SoftwareUpdate.supported(context)
-    // Like iOS: the page checks when you open it, unless a check already ran this session.
-    LaunchedEffect(Unit) { if (supported && status == SoftwareUpdate.Status.Idle) SoftwareUpdate.startCheck(context) }
     val icon = remember { twinIconBitmap(context) }
     SheetGroup {
         Row(Modifier.fillMaxWidth().padding(TwinSpace.LARGE.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -2865,8 +2465,7 @@ internal fun layoutSnapshotsShown(layoutHistory: Boolean, layoutDamaged: Boolean
                 Text(when {
                     !supported -> stringResource(R.string.twin_dev_a_test_build_it_updates_from_n)
                     status == SoftwareUpdate.Status.Checking -> stringResource(R.string.checking_for_updates)
-                    status == SoftwareUpdate.Status.UpToDate -> stringResource(R.string.twin_is_up_to_date) +
-                        (betaNote?.let { "\n" + stringResource(it) } ?: "")
+                    status == SoftwareUpdate.Status.UpToDate -> stringResource(R.string.twin_is_up_to_date)
                     status is SoftwareUpdate.Status.Failed -> (status as SoftwareUpdate.Status.Failed).message
                     else -> SoftwareUpdate.lastChecked(context).takeIf { it > 0 }?.let {
                         val ago = if (System.currentTimeMillis() - it < 60_000) stringResource(R.string.just_now)
@@ -2879,13 +2478,6 @@ internal fun layoutSnapshotsShown(layoutHistory: Boolean, layoutDamaged: Boolean
             }
         }
     }
-    // Where this phone stands on betas, with the way to the Supporter page, where every fix for it lives.
-    if (supported && Supporter.available(context)) {
-        val access = remember(status, betaNote) { betaAccessNow(context) }
-        SheetGroup {
-            TweakRow(Icons.Rounded.Redeem, TwinColors.Value.Purple, stringResource(R.string.supporter), "update-open-supporter", stringResource(access.short)) { onSupporter() }
-        }
-    }
     if (!supported) return
     val release = when (val s = status) {
         is SoftwareUpdate.Status.Available -> s.release
@@ -2894,84 +2486,12 @@ internal fun layoutSnapshotsShown(layoutHistory: Boolean, layoutDamaged: Boolean
         else -> null
     }
     if (release != null) UpdateCard(release, status)
-    else SheetGroup {
-        IosActionRow(stringResource(R.string.check_for_updates), "update-check", enabled = status !is SoftwareUpdate.Status.Checking && status != SoftwareUpdate.Status.Installing) {
+    SheetGroup {
+        IosActionRow(stringResource(R.string.check_for_updates), "update-check",
+            enabled = status !is SoftwareUpdate.Status.Checking && status !is SoftwareUpdate.Status.Downloading &&
+                status != SoftwareUpdate.Status.Installing) {
             SoftwareUpdate.startCheck(context)
         }
-    }
-    var mode by remember { mutableStateOf(SoftwareUpdate.mode(context)) }
-    val notifyPermission = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
-    var beta by remember { mutableStateOf(SoftwareUpdate.beta(context)) }
-    SettingsCard(stringResource(R.string.updates)) {
-        IosMenuRow(stringResource(R.string.automatic_updates), SoftwareUpdate.Mode.entries.map { it to stringResource(it.label) }, mode, {
-            mode = it; SoftwareUpdate.setMode(context, it)
-            if (it != SoftwareUpdate.Mode.MANUAL && !SoftwareUpdate.canPostNotifications(context))
-                notifyPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-        }, tag = "update-mode")
-        CardNote(when (mode) {
-            SoftwareUpdate.Mode.AUTOMATIC -> stringResource(R.string.twin_checks_once_a_day_downloads_new_ve)
-            SoftwareUpdate.Mode.NOTIFY -> stringResource(R.string.twin_checks_once_a_day_and_sends_a_noti)
-            SoftwareUpdate.Mode.MANUAL -> stringResource(R.string.twin_only_checks_when_you_open_this_pag)
-        })
-        IosMenuRow(stringResource(R.string.beta_updates), listOf(false to stringResource(R.string.off), true to stringResource(R.string.twin_beta)), beta, { beta = it; SoftwareUpdate.setBeta(context, it) }, tag = "update-beta")
-        CardNote(if (beta) stringResource(R.string.you_ll_get_twin_betas_as_well_as_public)
-            else stringResource(R.string.turn_on_to_try_new_features_before_they))
-        // A supporter's code turns this on by itself, so say where it came from rather than leaving them to wonder.
-        if (beta && Supporter.has(context, BetaCodes.SCOPE_BETA)) CardNote(stringResource(R.string.a_supporter_code_turned_this_on_you_can))
-        // Betas come through the supporter worker. Without a code Twin only sees public releases, and "up to date" would
-        // read as if no beta existed (#239).
-        // A code that ran out leaves the same silence as no code, so say it ran out and how to renew.
-        if (!SoftwareUpdate.betaSourceReady(context)) {
-            val standing = remember { Supporter.state(context) }
-            if (standing is SupporterState.Expired) SupporterExpiredNote(standing, onBetaPage = true)
-            else CardNote(stringResource(R.string.betas_are_for_supporters))
-            // The beta shows even without a code: what it adds, and a coffee on Ko-fi to get it.
-            BetaTeaserCard()
-        }
-    }
-    OlderVersions(onBackup)
-    CardNote(stringResource(R.string.every_update_is_checked_against_its_publ), Modifier.padding(horizontal = TwinSpace.LARGE.dp))
-}
-
-/** Software Update › Older versions: going back is a rollback build under a higher versionCode, after an offer to back up. */
-@Composable private fun OlderVersions(onBackup: (String) -> Unit) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val found by SoftwareUpdate.rollbacks.collectAsStateWithLifecycle()
-    val failed by SoftwareUpdate.rollbackLookupFailed.collectAsStateWithLifecycle()
-    val status by SoftwareUpdate.status.collectAsStateWithLifecycle()
-    var confirming by remember { mutableStateOf<SoftwareUpdate.Release?>(null) }
-    SettingsCard(stringResource(R.string.rollback_card)) {
-        val list = found
-        if (failed) {
-            CardNote(stringResource(R.string.rollback_lookup_failed))
-            IosActionRow(stringResource(R.string.rollback_try_again), "update-older-retry") { SoftwareUpdate.startRollbackList(context) }
-        }
-        else if (list == null) IosActionRow(stringResource(R.string.rollback_show), "update-older-show") { SoftwareUpdate.startRollbackList(context) }
-        else if (list.isEmpty()) CardNote(stringResource(R.string.rollback_none))
-        else list.forEach { r ->
-            IosActionRow(stringResource(R.string.twin_version, SoftwareUpdate.rollbackBase(r.version)), "update-older-${SoftwareUpdate.rollbackBase(r.version)}",
-                enabled = status !is SoftwareUpdate.Status.Downloading && status != SoftwareUpdate.Status.Installing) { confirming = r }
-        }
-        CardNote(stringResource(R.string.rollback_note))
-    }
-    confirming?.let { r ->
-        val version = SoftwareUpdate.rollbackBase(r.version)
-        androidx.compose.material3.AlertDialog(onDismissRequest = { confirming = null },
-            title = { Text(stringResource(R.string.rollback_title, version)) },
-            text = { Text(stringResource(R.string.rollback_body)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    onBackup(context.getString(R.string.rollback_backup_name, SoftwareUpdate.installedVersion(context)))
-                    SoftwareUpdate.startRollback(context, r); confirming = null
-                }) { Text(stringResource(R.string.rollback_backup_go)) }
-            },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = { confirming = null }) { Text(stringResource(R.string.cancel)) }
-                    TextButton(onClick = { SoftwareUpdate.startRollback(context, r); confirming = null }) { Text(stringResource(R.string.rollback_go)) }
-                }
-            })
     }
 }
 
@@ -2980,6 +2500,10 @@ internal fun layoutSnapshotsShown(layoutHistory: Boolean, layoutDamaged: Boolean
     val context = androidx.compose.ui.platform.LocalContext.current
     var expanded by remember(release.version) { mutableStateOf(false) }
     val notes = remember(release.notes) { releaseNoteLines(release.notes) }
+    // Android may need to ask for confirmation when the scheduled install runs off screen.
+    val notifyPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { SoftwareUpdate.startInstall(context, release, tonight = true) }
     SheetGroup {
         Column(Modifier.fillMaxWidth().padding(TwinSpace.LARGE.dp), verticalArrangement = Arrangement.spacedBy(TwinSpace.COMPACT.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2987,21 +2511,18 @@ internal fun layoutSnapshotsShown(layoutHistory: Boolean, layoutDamaged: Boolean
                 icon?.let { Image(it, null, Modifier.size(44.dp).clip(RoundedCornerShape(TwinRadius.CONTROL.dp))) }
                 Spacer(Modifier.width(12.dp))
                 Column {
-                    Text(stringResource(if (release.prerelease) R.string.twin_version_beta else R.string.twin_version, release.version), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.twin_version, release.version), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     CardNote(listOfNotNull(stringResource(R.string.mccal_codes), release.size.takeIf { it > 0 }?.let { android.text.format.Formatter.formatShortFileSize(context, it) })
                         .joinToString(" · "))
                 }
             }
-            if (notes.isNotEmpty()) {
-                (if (expanded) notes else notes.take(6)).forEach { line -> Text(line, style = MaterialTheme.typography.bodyMedium) }
-                // A beta's notes have no page to open (its repository is private), so once they're expanded there's no link.
-                if ((!expanded && notes.size > 6) || release.notesUrl.isNotBlank()) Text(if (!expanded && notes.size > 6) stringResource(R.string.more) else stringResource(R.string.full_release_notes),
-                    color = LocalAccent.current.ink, style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
-                        if (!expanded && notes.size > 6) expanded = true
-                        else runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(release.notesUrl))) }
-                    }.padding(vertical = TwinSpace.TINY.dp))
-            }
+            (if (expanded) notes else notes.take(6)).forEach { line -> Text(line, style = MaterialTheme.typography.bodyMedium) }
+            Text(if (!expanded && notes.size > 6) stringResource(R.string.more) else stringResource(R.string.full_release_notes),
+                color = LocalAccent.current.ink, style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
+                    if (!expanded && notes.size > 6) expanded = true
+                    else runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(release.notesUrl))) }
+                }.padding(vertical = TwinSpace.TINY.dp))
             when (status) {
                 is SoftwareUpdate.Status.Downloading -> {
                     val fraction = status.fraction
@@ -3015,10 +2536,14 @@ internal fun layoutSnapshotsShown(layoutHistory: Boolean, layoutDamaged: Boolean
             }
             if (status !is SoftwareUpdate.Status.Downloading) Row(horizontalArrangement = Arrangement.spacedBy(TwinSpace.COMPACT.dp)) {
                 TwinButton(stringResource(R.string.update_now), {
-                    if (status is SoftwareUpdate.Status.Ready) SoftwareUpdate.installReadyNow(context) else SoftwareUpdate.startInstall(context, release)
+                    SoftwareUpdate.startInstall(context, release)
                 }, Modifier.weight(1f), tag = "update-install")
                 if (!(status is SoftwareUpdate.Status.Ready && status.tonight)) TwinButton(stringResource(R.string.update_tonight),
-                    { SoftwareUpdate.startUpdateTonight(context, release) }, Modifier.weight(1f), style = TwinButtonStyle.TONAL, tag = "update-tonight")
+                    {
+                        if (android.os.Build.VERSION.SDK_INT >= 33 && !SoftwareUpdate.canPostNotifications(context)) {
+                            notifyPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                        } else SoftwareUpdate.startInstall(context, release, tonight = true)
+                    }, Modifier.weight(1f), style = TwinButtonStyle.TONAL, tag = "update-tonight")
             }
             CardNote(stringResource(R.string.updating_restarts_home_for_a_moment))
         }
@@ -3102,237 +2627,3 @@ internal fun readCapped(input: java.io.InputStream, limit: Int): ByteArray? {
     }
     return out.toByteArray()
 }
-
-/** Advanced › System Bridge (ADR 0011): the ways Twin can reach more of the system, what each lets it do, and the one switch that turns the extra ones off. */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-@Composable private fun SystemBridgePage() {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    var off by remember { mutableStateOf(SystemBridge.isOff(context)) }
-    val safe = SafeMode.active
-    val broker = remember { SystemBridge.broker(context) }
-    fun read() = SystemBridge.visibleStates(broker.states())
-    var states by remember { mutableStateOf(read()) }
-    var rootState by remember { mutableStateOf(RootHingeStore.state(context)) }
-    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lifecycle, off) { lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) { states = read() } }
-    LaunchedEffect(off) { states = read() }
-    Text(stringResource(R.string.system_bridge_intro), style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = TwinSpace.TINY.dp))
-    if (safe) CardNote(stringResource(R.string.system_bridge_safe_mode), Modifier.testTag("bridge-safe-mode"))
-    SettingsCard(null) {
-        SettingsSwitch(stringResource(R.string.allow_system_access), !off, { on -> off = !on; SystemBridge.setOff(context, off) }, "bridge-allow-switch")
-        CardNote(stringResource(R.string.allow_system_access_note))
-    }
-    SettingsCard(stringResource(R.string.bridge_ways)) {
-        val gated = SystemBridge.wayLabel(off, safe)
-        val ways = listOf(
-            BridgeWayRow(PrivilegeTier.STANDARD, R.string.bridge_way_standard, R.string.bridge_way_standard_uses, R.string.bridge_state_always, "A0 to A2", "bridge-way-standard"),
-            BridgeWayRow(PrivilegeTier.SHIZUKU, R.string.bridge_way_shizuku, R.string.bridge_way_shizuku_uses, gated, "A3", "bridge-way-shizuku"),
-            BridgeWayRow(PrivilegeTier.ROOT, R.string.bridge_way_root, R.string.bridge_way_root_uses, SystemBridge.rootWayLabel(rootState, off, safe), "A4", "bridge-way-root"),
-            BridgeWayRow(PrivilegeTier.HOOKS, R.string.bridge_way_system, R.string.bridge_way_system_uses, gated, "A5", "bridge-way-system"),
-            BridgeWayRow(null, R.string.bridge_way_device, R.string.bridge_way_device_uses, gated, "", "bridge-way-device"),
-        )
-        val (now, later) = SystemBridge.splitNotYet(ways) { it.state }
-        now.forEach { BridgeWay(it.tier, it.name, it.uses, it.state, it.code, it.tag) }
-        if (later.isNotEmpty()) BridgeNotYet(later.size, R.string.bridge_not_yet_ways_cd, "bridge-ways-later") {
-            later.forEach { BridgeWay(it.tier, it.name, it.uses, it.state, it.code, it.tag) }
-        }
-    }
-    BridgeWarning(stringResource(R.string.bridge_knox))
-    // Root and computer commands sit behind one switch and a short warning. Details open the full disclosure.
-    var advanced by remember { mutableStateOf(RootHingeStore.advanced(context)) }
-    var dialog by remember { mutableStateOf<String?>(null) }
-    SettingsCard(null) {
-        SettingsSwitch(stringResource(R.string.bridge_advanced), advanced,
-            { on -> if (on) dialog = "adv" else { advanced = false; RootHingeStore.setAdvanced(context, false) } }, "bridge-advanced")
-        CardNote(stringResource(R.string.bridge_advanced_note))
-        val cd = stringResource(R.string.bridge_details_adv_cd)
-        CardAction(stringResource(R.string.bridge_details), Modifier.fillMaxWidth().semantics { contentDescription = cd }.testTag("bridge-details-adv"), onClick = { dialog = "details-adv" })
-    }
-    if (advanced) {
-        SettingsCard(stringResource(R.string.bridge_root_title)) {
-            CardNote(stringResource(R.string.bridge_root_note))
-            SystemBridge.pausedNote(off, safe)?.let { CardNote(stringResource(it), Modifier.testTag("bridge-root-paused")) }
-            val status by RootHingeTester.status.collectAsStateWithLifecycle()
-            val testing = status is RootHingeTester.Status.Running
-            val found = (status as? RootHingeTester.Status.Done)?.report
-            // The result lands whichever screen is showing (the Fold swaps displays mid-test), so the saved state is read again when it does.
-            LaunchedEffect(status) { rootState = RootHingeStore.state(context); states = read() }
-            DisposableEffect(Unit) { onDispose { RootHingeTester.dismiss() } }
-            // Before the first test the owner sees a short note about what runs as root; after that, a test just starts.
-            CardPrimaryAction(stringResource(R.string.bridge_root_test), Modifier.testTag("bridge-root-test"), enabled = !testing && !off && !safe,
-                onClick = { if (RootHingeStore.explained(context)) RootHingeTester.start(context) else dialog = "first" })
-            found?.let { Text(SystemBridge.rootResult(context, it), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = TwinSpace.SMALL.dp).testTag("bridge-root-result")) }
-            if (testing) Text(stringResource(R.string.bridge_root_testing), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = TwinSpace.SMALL.dp).testTag("bridge-root-testing"))
-            if (rootState == RootState.READY) {
-                var use by remember { mutableStateOf(RootHingeStore.useInFold(context)) }
-                SettingsSwitch(stringResource(R.string.bridge_root_use), use, { on -> use = on; RootHingeStore.setUseInFold(context, on) }, "bridge-root-use")
-                CardNote(stringResource(R.string.bridge_root_use_note))
-            }
-            if (RootHingeStore.lastReport(context) != null) {
-                // Copy and Share live under one row, so the card has one main action and a few quiet ones.
-                var reportMenu by remember { mutableStateOf(false) }
-                Box {
-                    CardAction(stringResource(R.string.bridge_root_report), Modifier.fillMaxWidth().testTag("bridge-root-report"), onClick = { reportMenu = true })
-                    DropdownMenu(expanded = reportMenu, onDismissRequest = { reportMenu = false }) {
-                        DropdownMenuItem(text = { Text(stringResource(R.string.bridge_root_copy)) }, modifier = Modifier.testTag("bridge-root-copy"), onClick = {
-                            reportMenu = false
-                            context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("Twin root test", RootHingeStore.lastReport(context)))
-                        })
-                        DropdownMenuItem(text = { Text(stringResource(R.string.bridge_root_share)) }, modifier = Modifier.testTag("bridge-root-share"), onClick = {
-                            reportMenu = false
-                            RootHingeStore.shareIntent(context)?.let { runCatching { context.startActivity(it) } }
-                        })
-                    }
-                }
-            }
-            val cdRoot = stringResource(R.string.bridge_details_root_cd)
-            CardAction(stringResource(R.string.bridge_details), Modifier.fillMaxWidth().semantics { contentDescription = cdRoot }.testTag("bridge-details-root"), onClick = { dialog = "details-root" })
-        }
-        SettingsCard(stringResource(R.string.bridge_grant_title)) {
-            CardNote(stringResource(R.string.bridge_grant_note))
-            SystemBridge.pausedNote(off, safe)?.let { CardNote(stringResource(it), Modifier.testTag("bridge-grant-paused")) }
-            var granted by remember { mutableStateOf(SecureSettingsGrant.isGranted(context)) }
-            // Checked again whenever the page comes back, since the owner may grant it on a computer.
-            LaunchedEffect(lifecycle) { lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) { granted = SecureSettingsGrant.isGranted(context); states = read() } }
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("bridge-grant-state"), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.bridge_grant_permission), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                Text(stringResource(if (granted) R.string.bridge_grant_yes else R.string.bridge_grant_no), style = MaterialTheme.typography.bodyMedium,
-                    color = if (granted) TwinColors.Green else MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            val command = if (granted) SecureSettingsGrant.revokeCommand(context.packageName) else SecureSettingsGrant.grantCommand(context.packageName)
-            if (!granted) { CardNote(stringResource(R.string.bridge_grant_step_1)); CardNote(stringResource(R.string.bridge_grant_step_2)) }
-            if (command != null) {
-                androidx.compose.foundation.text.selection.SelectionContainer {
-                    Text(command, Modifier.fillMaxWidth().padding(vertical = TwinSpace.SMALL.dp).clip(RoundedCornerShape(TwinRadius.CONTROL.dp))
-                        .background(androidx.compose.ui.graphics.Color.White.copy(alpha = .08f)).padding(horizontal = 12.dp, vertical = 10.dp).testTag("bridge-grant-command"),
-                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace))
-                }
-                CardNote(stringResource(if (granted) R.string.bridge_grant_revoke_note else R.string.bridge_grant_step_3))
-                CardAction(stringResource(if (granted) R.string.bridge_grant_copy_revoke else R.string.bridge_grant_copy), Modifier.fillMaxWidth().testTag("bridge-grant-copy"), onClick = {
-                    context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("Twin command", command))
-                })
-            }
-            // With root working, the owner may let Twin do the same command itself. Off until they turn it on, and only a button press runs it.
-            if (rootState == RootState.READY) {
-                var allow by remember { mutableStateOf(RootHingeStore.allowRootGrant(context)) }
-                SettingsSwitch(stringResource(R.string.bridge_rootgrant_allow), allow, { on -> allow = on; RootHingeStore.setAllowRootGrant(context, on) }, "bridge-rootgrant-allow")
-                CardNote(stringResource(R.string.bridge_rootgrant_note))
-                if (allow && !off && !safe) {
-                    val gs by RootSettingsGrantTester.status.collectAsStateWithLifecycle()
-                    val working = gs is RootSettingsGrantTester.Status.Running
-                    LaunchedEffect(gs) { granted = SecureSettingsGrant.isGranted(context); states = read() }
-                    DisposableEffect(Unit) { onDispose { RootSettingsGrantTester.dismiss() } }
-                    (gs as? RootSettingsGrantTester.Status.Done)?.let { d ->
-                        Text(stringResource(when {
-                            d.outcome == RootSettingsGrantRunner.Outcome.DONE && d.granted -> R.string.bridge_rootgrant_granted
-                            d.outcome == RootSettingsGrantRunner.Outcome.DONE -> R.string.bridge_rootgrant_removed
-                            d.outcome == RootSettingsGrantRunner.Outcome.DENIED -> R.string.bridge_rootgrant_denied
-                            else -> R.string.bridge_rootgrant_failed }),
-                            style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = TwinSpace.SMALL.dp).testTag("bridge-rootgrant-result"))
-                    }
-                    if (working) Text(stringResource(R.string.bridge_rootgrant_working), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = TwinSpace.SMALL.dp))
-                    CardAction(stringResource(if (granted) R.string.bridge_rootgrant_undo else R.string.bridge_rootgrant_do), Modifier.fillMaxWidth().testTag("bridge-rootgrant-do"),
-                        enabled = !working, onClick = { RootSettingsGrantTester.start(context, grant = !granted) })
-                }
-            }
-            val cdGrant = stringResource(R.string.bridge_details_grant_cd)
-            CardAction(stringResource(R.string.bridge_details), Modifier.fillMaxWidth().semantics { contentDescription = cdGrant }.testTag("bridge-details-grant"), onClick = { dialog = "details-grant" })
-        }
-    }
-    dialog?.let { d ->
-        val details = d.startsWith("details-")
-        val title = when (d) { "adv" -> R.string.bridge_adv_title; "first" -> R.string.bridge_root_explain_title; "details-adv" -> R.string.bridge_detail_adv_title
-            "details-root" -> R.string.bridge_root_about; else -> R.string.bridge_detail_grant_title }
-        if (details) {
-            // The full disclosure is a Twin sheet (a handle on the cover, a form sheet on the open screen), not a cramped alert.
-            val body = when (d) {
-                "details-adv" -> listOf(R.string.bridge_detail_adv_1, R.string.bridge_detail_adv_2, R.string.bridge_detail_adv_3)
-                "details-root" -> listOf(R.string.bridge_root_explain_1, R.string.bridge_root_explain_2, R.string.bridge_root_explain_3)
-                else -> listOf(R.string.bridge_detail_grant_1, R.string.bridge_detail_grant_2, R.string.bridge_detail_grant_3) }
-            ModalBottomSheet(onDismissRequest = { dialog = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = TwinSpace.XXL.dp).padding(bottom = TwinSpace.XXL.dp),
-                    verticalArrangement = Arrangement.spacedBy(TwinSpace.MEDIUM.dp)) {
-                    Text(stringResource(title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-                    body.forEach { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) }
-                    CardPrimaryAction(stringResource(R.string.done), Modifier.testTag("bridge-dialog-go"), onClick = { dialog = null })
-                }
-            }
-        } else {
-            // The short warnings are alerts: the preferred action first and bold, then Details, then the way out.
-            val message = if (d == "adv") R.string.bridge_adv_text else R.string.bridge_root_first_text
-            AlertDialog(onDismissRequest = { dialog = null },
-                title = { Text(stringResource(title)) },
-                text = { Text(stringResource(message)) },
-                confirmButton = { TextButton(onClick = {
-                    when (d) {
-                        "adv" -> { advanced = true; RootHingeStore.setAdvanced(context, true) }
-                        "first" -> { RootHingeStore.setExplained(context); RootHingeTester.start(context) }
-                    }
-                    dialog = null }, modifier = Modifier.testTag("bridge-dialog-go")) { Text(stringResource(if (d == "adv") R.string.bridge_adv_know else R.string.bridge_root_explain_continue)) } },
-                neutralButton = { TextButton(onClick = { dialog = if (d == "adv") "details-adv" else "details-root" }, modifier = Modifier.testTag("bridge-dialog-details")) { Text(stringResource(R.string.bridge_details)) } },
-                dismissButton = { TextButton(onClick = { dialog = null }, modifier = Modifier.testTag("bridge-dialog-no")) { Text(stringResource(R.string.not_now)) } })
-        }
-    }
-    SettingsCard(stringResource(R.string.bridge_does)) {
-        val (now, later) = SystemBridge.splitNotYet(states) { SystemBridge.stateLabel(it) }
-        @Composable fun CapRow(s: CapabilityState) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("bridge-cap-${s.capability.id}"), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(SystemBridge.capabilityName(s.capability)), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                Text(stringResource(SystemBridge.stateLabel(s)), style = MaterialTheme.typography.bodyMedium,
-                    color = if (s.available) TwinColors.Green else MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        now.forEach { CapRow(it) }
-        if (later.isNotEmpty()) BridgeNotYet(later.size, R.string.bridge_not_yet_caps_cd, "bridge-caps-later") { later.forEach { CapRow(it) } }
-        CardNote(stringResource(R.string.bridge_if_stops))
-    }
-    SettingsCard(stringResource(R.string.bridge_recent)) {
-        val calls = remember { SystemBridge.recentCalls() }
-        if (calls.isEmpty()) Text(stringResource(R.string.bridge_recent_none), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = TwinSpace.SMALL.dp))
-        calls.forEach { e ->
-            Column(Modifier.fillMaxWidth().padding(vertical = TwinSpace.TINY.dp)) {
-                Text(stringResource(SystemBridge.capabilityName(e.capability)), style = MaterialTheme.typography.bodyMedium)
-                Text("${e.via?.code ?: "-"} · ${stringResource(SystemBridge.outcomeLabel(e.outcome))}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        CardNote(stringResource(R.string.bridge_recent_note))
-    }
-}
-
-/** One way of getting access: its tier code, what it is for and the state in words (never color alone). */
-private data class BridgeWayRow(val tier: PrivilegeTier?, @androidx.annotation.StringRes val name: Int, @androidx.annotation.StringRes val uses: Int,
-    @androidx.annotation.StringRes val state: Int, val code: String, val tag: String)
-
-/** One row that stands for the things that are not available yet; it opens to list them. */
-@Composable private fun BridgeNotYet(count: Int, @androidx.annotation.StringRes description: Int, tag: String, content: @Composable () -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    val spoken = stringResource(description, count)
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = androidx.compose.ui.semantics.Role.Button) { open = !open }
-        .semantics { contentDescription = spoken; stateDescription = if (open) "expanded" else "collapsed" }.testTag(tag), verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.bridge_not_yet_group, count), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        Icon(if (open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-    if (open) content()
-}
-
-/** The Knox note: the most important sentence on the page, so it gets a card of its own instead of small print. */
-@Composable private fun BridgeWarning(text: String) {
-    val shape = RoundedCornerShape(TwinRadius.CARD.dp)
-    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.fillMaxWidth().clip(shape).background(TwinColors.Orange.copy(alpha = .14f)).border(1.dp, TwinColors.Orange.copy(alpha = .45f), shape)
-            .padding(12.dp).testTag("bridge-knox"))
-}
-
-@Composable private fun BridgeWay(tier: PrivilegeTier?, @androidx.annotation.StringRes name: Int, @androidx.annotation.StringRes uses: Int,
-    @androidx.annotation.StringRes state: Int, code: String, tag: String) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(vertical = TwinSpace.SMALL.dp).semantics(mergeDescendants = true) {}.testTag(tag), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(if (code.isEmpty()) stringResource(name) else "$code · ${stringResource(name)}", style = MaterialTheme.typography.bodyLarge)
-            Text(stringResource(uses), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Text(stringResource(state), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = TwinSpace.SMALL.dp),
-            color = if (tier == PrivilegeTier.STANDARD) TwinColors.Green else MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-

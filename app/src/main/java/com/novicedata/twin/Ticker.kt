@@ -2,6 +2,7 @@ package com.novicedata.twin
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -11,6 +12,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
+import java.time.LocalDateTime
 
 /**
  * One shared wall clock for every live icon, chronometer and clock, instead of one loop each.
@@ -33,3 +35,5 @@ internal object Ticker {
 
 @Composable internal fun rememberSecondTick(): State<Long> = Ticker.seconds.collectAsStateWithLifecycle()
 @Composable internal fun rememberMinuteTick(): State<Long> = Ticker.minutes.collectAsStateWithLifecycle()
+
+@Composable internal fun displayNow(tick: Long): LocalDateTime = remember(tick) { LocalDateTime.now() }

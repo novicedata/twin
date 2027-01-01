@@ -11,8 +11,8 @@ import java.nio.file.StandardCopyOption
 /**
  * Simple Mode (roadmap 0.7.2, previewed in 0.6.9 beta 4 behind [FeatureGate.SIMPLE_MODE]): a calm Home of a few big,
  * labeled apps that a helper sets up, styled after Apple's Assistive Access. This file is the part with no UI: what
- * Simple Home shows ([SimpleSetup]), which settings Simple changes ([SimpleChanges]) and the copy of Home and those
- * settings taken when it is turned on ([SimpleRestore]), so turning it off puts everything back exactly, as Pixel's
+ * Simple Home shows ([SimpleSetup]), which settings Simple changes ([SimpleChanges]) and the copy of those settings
+ * taken when it is turned on ([SimpleRestore]), so turning it off puts everything back exactly, as Pixel's
  * Simple View does.
  *
  * Helper powers are layout only: which apps, their order, the Home style and Twin's own text size. Nothing here reads
@@ -91,16 +91,16 @@ internal data class SimpleChanges(
     }
 }
 
-/** Home and the settings Simple changes, as they were just before Simple was turned on. */
-internal data class SimpleRestore(val layout: HomeLayout, val settings: SimpleChanges) {
-    fun toJson(): JSONObject = JSONObject().put("version", VERSION).put("layout", LayoutHistory.encodeLayout(layout)).put("settings", settings.toJson())
+/** The settings Simple changes, as they were just before Simple was turned on. */
+internal data class SimpleRestore(val settings: SimpleChanges) {
+    fun toJson(): JSONObject = JSONObject().put("version", VERSION).put("settings", settings.toJson())
 
     companion object {
         private const val VERSION = 1
-        fun of(s: LauncherState) = SimpleRestore(s.layout, SimpleChanges.of(s))
+        fun of(s: LauncherState) = SimpleRestore(SimpleChanges.of(s))
         fun fromJson(o: JSONObject): SimpleRestore {
             require(o.optInt("version") == VERSION) { "Unknown Simple Mode snapshot" }
-            return SimpleRestore(LayoutHistory.decodeLayout(o.getJSONObject("layout")), SimpleChanges.fromJson(o.getJSONObject("settings")))
+            return SimpleRestore(SimpleChanges.fromJson(o.getJSONObject("settings")))
         }
     }
 }
@@ -143,24 +143,12 @@ internal fun LauncherState.turnedSimple(apps: List<String>, style: SimpleStyle =
  * Simple turned off: [restore]'s settings back exactly, and Simple's Home gone. Twin's own Home is the live one.
  * Simple never edits it (its Home is locked and separate), so it changes only when an app leaves the phone or a helper
  * changes it on purpose from All Settings, a restored backup for one; either way the live Home is the newer truth.
- * The Home from before Simple is kept too, in Layout History, whenever it differs ([homeToKeep]), so nothing is lost.
  * Without a copy (it couldn't be read), the Twin profile is put back.
  */
 internal fun LauncherState.leftSimple(restore: SimpleRestore?): LauncherState =
     (restore?.settings?.applyTo(this) ?: withProfile(ExperienceProfile.TWIN)).copy(simple = null)
 
-/** Layout History's name for the Home from before Simple, like its other reasons ("Before restoring"). */
-internal const val SIMPLE_HISTORY_REASON = "Before Simple Mode"
-
-/** The Home from before Simple, when it isn't the one [live] shows, to keep in Layout History on leaving. */
-internal fun SimpleRestore.homeToKeep(live: LauncherState): HomeLayout? = layout.takeIf { it != live.layout }
-
-/**
- * Simple is on: nothing that Twin would show by itself may appear over Simple Home (What's New, the Twin Dev page,
- * hints, island notices and toasts, setup and supporter prompts). They are only held back, not marked as seen, so each
- * still shows once Simple is off if it is still due. [allSettings] is set while a helper has Twin's full Settings open
- * from Helper Settings.
- */
+/** Keep notices and hints quiet on Simple Home. [allSettings] marks a helper visiting the full Settings. */
 internal object SimpleQuiet {
     @Volatile var active = false
     val allSettings = androidx.compose.runtime.mutableStateOf(false)

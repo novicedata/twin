@@ -2,8 +2,6 @@ package com.novicedata.twin
 
 import android.content.pm.PackageInstaller
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class InstallOutcomeTest {
@@ -19,9 +17,4 @@ class InstallOutcomeTest {
             assertEquals(InstallOutcome.FAILED, installOutcome(failure))
         }
     }
-
-    @Test fun aLinkAddsACodeWhenNothingIsHeld() = assertTrue(canRedeemFromLink(null, false, "AAA"))
-    @Test fun aLinkMaySayTheSameCodeAgain() = assertTrue(canRedeemFromLink("AAA", true, "AAA"))
-    @Test fun aLinkCannotReplaceACodeThatStillWorks() = assertFalse(canRedeemFromLink("AAA", true, "BBB"))
-    @Test fun aLinkCanReplaceACodeThatHasRunOut() = assertTrue(canRedeemFromLink("AAA", false, "BBB"))
 }

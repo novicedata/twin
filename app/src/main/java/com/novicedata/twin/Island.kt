@@ -146,8 +146,8 @@ class IslandListenerService : NotificationListenerService() {
 
     companion object {
         internal val notificationsMutable = MutableStateFlow<List<NotificationItem>>(emptyList())
-        /** The active notifications, badge material only. Screenshot Mode hides the list whole, as it always did. */
-        val notifications: StateFlow<List<NotificationItem>> = ScreenshotMode.hide(notificationsMutable.asStateFlow(), emptyList())
+        /** The active notifications, badge material only. */
+        val notifications: StateFlow<List<NotificationItem>> = notificationsMutable.asStateFlow()
 
         val connected = MutableStateFlow(false)
         /** Don't keep counts once access is gone or the service ends. */

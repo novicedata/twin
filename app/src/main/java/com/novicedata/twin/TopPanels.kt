@@ -486,7 +486,7 @@ private fun ControlCenter(modifier: Modifier, status: DeviceStatus, controlNames
             CcControl.VPN -> open(Intent(Settings.ACTION_VPN_SETTINGS))
             CcControl.SOUND_MODE -> if (!controls.cycleRinger()) open(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
             CcControl.SCREEN_TIMEOUT -> if (!controls.cycleScreenTimeout()) open(controls.writeSettingsIntent())
-            // Switches Night Light itself when Twin has been given the secure-settings permission (one adb grant, as the System Bridge does); otherwise opens its page.
+            // Without the secure-settings permission the tile opens Android’s Night Light settings.
             CcControl.NIGHT_LIGHT -> if (!controls.toggleNightLight()) openFirst(R.string.night_light, listOf(Intent("android.settings.NIGHT_DISPLAY_SETTINGS"), Intent(Settings.ACTION_DISPLAY_SETTINGS)))
         }
     }

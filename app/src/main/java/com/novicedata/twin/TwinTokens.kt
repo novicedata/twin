@@ -325,7 +325,7 @@ internal object TwinMotion {
 
     /**
      * True while the 0.6.9 motion pass is on for this phone. It follows [FeatureGate.MOTION_V2] when the app starts, and
-     * on a beta or Twin Dev build a switch in Settings › Advanced can override it, to compare the old motion with the
+     * on Twin Dev a switch in Settings › Accessibility can override it, to compare the old motion with the
      * new. It is Compose state, so a screen that reads it redraws the moment the switch is flipped.
      */
     private val v2State = androidx.compose.runtime.mutableStateOf(false)
@@ -350,7 +350,7 @@ internal object TwinMotion {
         use(resolve(overrideInEffect(override, FeatureGate.MOTION_V2.open), FeatureGate.MOTION_V2.isOpen(context)))
     }
 
-    /** The switch in Settings › Advanced. Takes effect at once for what is on screen and for everything opened after. */
+    /** The switch in Settings › Accessibility. Takes effect at once for what is on screen and for everything opened after. */
     fun setEnabled(context: android.content.Context, on: Boolean) {
         context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).edit().putBoolean(OVERRIDE, on).apply()
         use(on)
@@ -359,7 +359,7 @@ internal object TwinMotion {
     /** Turns the pass on or off in memory only. The switch and the tests both go through here. */
     internal fun use(on: Boolean) { v2State.value = on }
 
-    /** Whether the switch is shown: only while the pass is still on trial, on a beta or Twin Dev build. */
+    /** Whether the switch is shown: only while the pass is still on trial in Twin Dev. */
     fun switchVisible(context: android.content.Context) = !FeatureGate.MOTION_V2.open && FeatureGate.MOTION_V2.isOpen(context)
 
     /** The new spring when the motion pass is on, and the numbers the caller used before it when it is not. */

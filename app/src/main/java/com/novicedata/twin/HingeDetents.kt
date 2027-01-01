@@ -22,8 +22,8 @@ import kotlin.math.abs
 
 /**
  * Hinge detents: feel the Fold click as it opens and closes, as if the hinge had stops. Soft ticks at 45, 90 and 135 degrees, a soft tick
- * as it closes, and a firmer click at flat. With a continuous hinge angle (the optional root feed) all of them play; with the public
- * sensor, which only reports 0, 90 and 180, Twin ticks once per position the Fold lands on. It replaces the single tick Twin plays
+ * as it closes, and a firmer click at flat. A continuous hinge sensor can play every stop. With a stepped
+ * sensor that only reports 0, 90 and 180, Twin ticks once per position the Fold lands on. It replaces the single tick Twin plays
  * as the hinge passes halfway, so there is never a double tick at 90. Uses Twin's own haptics, so it is silent when Android's touch
  * feedback or Twin's Haptics switch is off. Mocked in the Lab (scene hinge-detents) on 8 Oct 2026.
  */
@@ -150,7 +150,6 @@ internal fun HingeDetentsCard(twinHaptics: Boolean) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val options by rememberHingeDetentOptions(context)
     val prefs = remember { FoldMotionOptions.prefs(context) }
-    val onRoot = remember { RootHingeStore.useInFold(context) && hingeSource(SystemBridge.broker(context)) == HingeSource.ROOT_HELPER }
     val active = options.on && twinHaptics
     var angle by remember { androidx.compose.runtime.mutableFloatStateOf(100f) }
     SettingsCard(androidx.compose.ui.res.stringResource(R.string.hinge_detents)) {
@@ -159,7 +158,7 @@ internal fun HingeDetentsCard(twinHaptics: Boolean) {
         IosSegmented(DetentStrength.entries.map { it to androidx.compose.ui.res.stringResource(it.label) }, options.strength,
             { if (active) HingeDetentOptions.write(prefs, options.copy(strength = it)) }, Modifier.padding(vertical = TwinSpace.SNUG.dp), tag = "hinge-detents-strength")
         val degrees = angle.toInt()
-        val felt = if (!onRoot) HingeDetents.feltAt(angle)?.takeIf { it.labelDegrees == 0 || it.labelDegrees == 180 || it.labelDegrees == 90 } else HingeDetents.feltAt(angle)
+        val felt = HingeDetents.feltAt(angle)?.takeIf { it.labelDegrees == 0 || it.labelDegrees == 180 || it.labelDegrees == 90 }
         androidx.compose.material3.Slider(angle, { angle = it }, valueRange = 0f..180f, enabled = active,
             modifier = Modifier.semantics { contentDescription = context.getString(R.string.detent_angle, degrees) }.testTag("hinge-detents-angle"))
         androidx.compose.material3.Text(
@@ -173,7 +172,7 @@ internal fun HingeDetentsCard(twinHaptics: Boolean) {
             Modifier.padding(horizontal = TwinSpace.MEDIUM.dp, vertical = TwinSpace.SNUG.dp).testTag("hinge-detents-felt"), fontSize = TwinType.BODY.sp,
             color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
         CardNote(androidx.compose.ui.res.stringResource(
-            if (!twinHaptics) R.string.detent_haptics_off else if (onRoot) R.string.detent_way_root else R.string.detent_way_steps))
+            if (!twinHaptics) R.string.detent_haptics_off else R.string.detent_way_steps))
         CardNote(androidx.compose.ui.res.stringResource(R.string.detent_footer))
     }
 }

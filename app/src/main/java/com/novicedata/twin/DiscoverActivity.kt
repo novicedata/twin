@@ -227,13 +227,12 @@ class DiscoverActivity : DiscoverPageActivity() {
         val startupApps = DiscoverSession.apps
         setContent {
             val state by model.state.collectAsStateWithLifecycle()
-            val status = ScreenshotMode.status(monitor.state.collectAsStateWithLifecycle().value, ScreenshotMode.on.collectAsStateWithLifecycle().value)
+            val status by monitor.state.collectAsStateWithLifecycle()
             DuoTheme(rememberSavedAppearance().dark) {
             // Discover is its own window, so it needs the Glass setting too (the Side Bar outline follows it).
             androidx.compose.runtime.CompositionLocalProvider(LocalGlassLook provides GlassLook(state.widgetGlass, state.glassOutline)) {
                 BackHandler { DiscoverSession.requestHome(this) }
-                // The same swap as Home: Discover collects its own state, so it applies it here too.
-                DiscoverDock(rememberDisguised(if (state.loading) state.copy(apps = startupApps) else state), status, fullSize.value, onLaunch = ::launchApp,
+                DiscoverDock(if (state.loading) state.copy(apps = startupApps) else state, status, fullSize.value, onLaunch = ::launchApp,
                     onHome = { DiscoverSession.requestHome(this) }, onSearch = { DiscoverSession.home(this, search = true) },
                     onReady = { viewportReady = true; openFeed() })
             }
@@ -248,11 +247,6 @@ class DiscoverActivity : DiscoverPageActivity() {
         startActivity(Intent(this, DiscoverFeedActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION), DiscoverBounds.launchOptions())
     }
     override fun onResume() { super.onResume(); model.refresh(); configureDiscoverWindow(model.state.value.verticalStatus) }
-    // Discover is its own opaque window with its own task and shows the dock, so it listens for a recording on a source of its
-    // own: Home stopping (and detaching its source) never clears what this window still reports (Private While Recording).
-    private val recordingWatch = RecordingWatch(PrivateViewState.DISCOVER)
-    override fun onStart() { super.onStart(); PrivateRecording.load(this); recordingWatch.start(windowManager, mainExecutor) }
-    override fun onStop() { recordingWatch.stop(windowManager); super.onStop() }
     override fun onDestroy() { if (DiscoverSession.host.get() === this) DiscoverSession.host.clear(); super.onDestroy() }
     private fun launchApp(app: AppEntry) {
         try {

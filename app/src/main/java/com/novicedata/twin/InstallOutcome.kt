@@ -12,10 +12,3 @@ internal fun installOutcome(status: Int): InstallOutcome = when (status) {
     PackageInstaller.STATUS_FAILURE_ABORTED -> InstallOutcome.CANCELLED
     else -> InstallOutcome.FAILED
 }
-
-/**
- * A link may add a supporter code but never replace one you hold, so a page offering a smaller code can't quietly take the
- * place of the one you paid for. A code that has run out holds nothing, though, so a fresh one is welcome.
- */
-internal fun canRedeemFromLink(heldGroup: String?, heldStillValid: Boolean, codeGroup: String): Boolean =
-    heldGroup == null || !heldStillValid || heldGroup == codeGroup

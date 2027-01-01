@@ -13,15 +13,28 @@ class SpotlightCapsuleTest {
     private fun progressAt(ms: Long) = spring.getValueFromNanos(ms * 1_000_000L, zero, one, zero).value
 
     @Test
-    fun `black holds until eighty percent and the glass stays clear on rebound and back preview`() {
+    fun `black holds through the first forty percent then clears by landing and stays clear on back preview`() {
         assertEquals(1f, spotlightBlackAlpha(1f / 12f), 0f)
-        assertEquals(1f, spotlightBlackAlpha(.65f), 0f)
-        assertEquals(1f, spotlightBlackAlpha(.8f), 0f)
-        assertTrue(spotlightBlackAlpha(.9f) in .2f..0.8f)
+        assertEquals(1f, spotlightBlackAlpha(.4f), 0f)
+        assertEquals(.891f, spotlightBlackAlpha(.55f), .001f)
+        assertEquals(.625f, spotlightBlackAlpha(.7f), .001f)
+        assertEquals(.297f, spotlightBlackAlpha(.85f), .001f)
         assertEquals(0f, spotlightBlackAlpha(1f), 0f)
         assertEquals(0f, spotlightBlackAlpha(progressAt(290)), 0f)
         val shown = OverlayBack.shown(1f, 1f)
         assertEquals(0f, spotlightBlackAlpha(OverlayBack.unpreviewed(shown, 1f)), 0f)
+    }
+
+    @Test
+    fun `the opening spring spreads the reveal across frames`() {
+        // Sample roughly one 60 Hz frame apart, including the fastest part of the fade.
+        var previous = 1f
+        for (ms in 17L..255L step 17L) {
+            val black = spotlightBlackAlpha(progressAt(ms))
+            assertTrue("black alpha at $ms ms", previous - black in 0f..0.22f)
+            previous = black
+        }
+        assertEquals(0f, previous, 0f)
     }
 
     @Test

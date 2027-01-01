@@ -103,14 +103,14 @@ internal fun spotlightPanelScale(p: Float) = 1f - .33f * (1f - p)
 internal fun spotlightWidthGrowth(p: Float) = p + .42f * kotlin.math.sqrt(p) * (1f - p) * (1f - p)
 internal fun spotlightHeightGrowth(p: Float) = p * (3f - 2f * p)
 
-// Keep the original short fade-in. The black fill then holds until 80% of
-// the descent and eases away over the last stretch, retracing on reversal.
 private const val PILL_FADE_IN_END = 1f / 12f
-private const val PILL_BLACK_HOLD_END = .8f
+private const val PILL_BLACK_HOLD_END = .4f
 
 internal fun spotlightBlackAlpha(progress: Float): Float {
+    // Ease out of black, then let the spring slow the reveal near landing.
+    // At standard speed the glass goes from 10% to 90% in about 95 ms.
     val t = ((progress - PILL_BLACK_HOLD_END) / (1f - PILL_BLACK_HOLD_END)).coerceIn(0f, 1f)
-    return 1f - t * t * (3f - 2f * t)
+    return 1f - t * t * (2f - t)
 }
 
 /** Below this much room above the keyboard Spotlight uses its compact chrome so the first result shows whole. */

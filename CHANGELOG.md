@@ -9,6 +9,11 @@ from 27.b.1.4.3 this fork numbered its builds IOS.b.MAJOR.MINOR.BUILD. This file
 release sorts correctly and installs over the one before it.
 Twin shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [1.0.22] - Unreleased
+
+### Added
+- **Search capsule · 검색 알약 · 搜索胶囊** The search capsule starts fading from black to glass earlier for a smoother reveal. 검색 알약이 내려올 때 유리 효과가 더 일찍, 부드럽게 나타납니다. 搜索胶囊下滑时更早开始从黑色渐变为玻璃，过渡更柔和。 <!-- beta 0 -->
+
 ## [1.0.21] - Unreleased
 
 ### Added

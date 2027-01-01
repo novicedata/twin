@@ -257,12 +257,14 @@ class HomeGlassTest {
         check(0f, 1f, 1f)
         check(1f / 24f, .5f, .5f)
         check(1f / 12f, 0f, 0f)
-        check(.5f, 0f, 0f)
-        check(.8f, 0f, 0f)
-        check(.9f, .02f, .5f)
+        check(.4f, 0f, 0f)
+        check(.55f, .004f, .11f)
+        check(.7f, .015f, .375f)
+        check(.85f, .028f, .70f)
         check(1f, .04f, 1f)
         check(1.02f, .04f, 1f)
-        check(.5f, 0f, 0f)
+        check(.7f, .015f, .375f)
+        check(.4f, 0f, 0f)
         check(1f / 12f, 0f, 0f)
     }
 

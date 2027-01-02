@@ -70,11 +70,6 @@ internal fun Onboarding(isDefaultHome: Boolean, onMakeDefault: () -> Unit, onSha
     // (contacts, Bluetooth, Do Not Disturb, brightness, the side key) is asked where it's used, and all of it is
     // listed in Settings › Privacy & Permissions.
     val androidStart = state?.startingPoint() == StartingPoint.ANDROID
-    // Simple Mode's branch (SimpleSetup.kt), only where its gate is open. A restart in the middle of it comes back into it.
-    val simpleOpen = remember { FeatureGate.SIMPLE_MODE.isOpen(context) }
-    var simpleBranch by rememberSaveable { mutableStateOf(simpleSetupBranch(simpleOpen,
-        runCatching { prefs.getString(STEP_KEY, null) }.getOrNull() in SimpleSetupPages.all)) }
-    val simpleChoices = remember { SimpleSetupChoices(prefs) }
     // First setup's Home apps page: this phone's own apps, ticked by what is on Home already or by the starter apps (StarterApps.kt).
     val homeApps = remember(state?.apps, state?.hiddenApps) { state?.let(::onboardingApps) ?: emptyList() }
     var pickedIds by rememberSaveable { mutableStateOf<List<String>?>(null) }
@@ -82,7 +77,7 @@ internal fun Onboarding(isDefaultHome: Boolean, onMakeDefault: () -> Unit, onSha
     val window = androidx.compose.ui.platform.LocalConfiguration.current
     val fitRows = remember(window.screenWidthDp, window.screenHeightDp) { estimatedHomeRows(window.screenWidthDp.toFloat(), window.screenHeightDp - 48f) }
     val picked = remember(pickedIds, homeApps, fitRows) { (pickedIds ?: state?.let { initialHomePicks(it, homeApps, rows = fitRows).toList() } ?: emptyList()).toSet() }
-    val all = remember(androidStart, simpleBranch, homeApps.isNotEmpty()) {
+    val all = remember(androidStart, homeApps.isNotEmpty()) {
         listOf(
             OnboardingPage("welcome", Icons.Rounded.WavingHand, 0xFF2E5E66, context.getString(R.string.welcome_to_twin),
                 context.getString(R.string.onboarding_welcome_detail),
@@ -98,14 +93,8 @@ internal fun Onboarding(isDefaultHome: Boolean, onMakeDefault: () -> Unit, onSha
                 action = context.getString(R.string.choose_home_app), done = { isDefaultHome }, onAction = onMakeDefault),
             OnboardingPage("done", Icons.Rounded.CheckCircle, TwinColors.Value.Green, context.getString(R.string.youre_all_set),
                 context.getString(R.string.a_few_things_to_try), action = context.getString(R.string.get_started), optional = false),
-            OnboardingPage(SimpleSetupPages.STYLE, Icons.Rounded.VolunteerActivism, TwinColors.Value.Blue, context.getString(R.string.simple_setup_style_title),
-                context.getString(R.string.simple_setup_style_body), optional = false),
-            OnboardingPage(SimpleSetupPages.APPS, Icons.Rounded.VolunteerActivism, TwinColors.Value.Blue, context.getString(R.string.simple_setup_apps_title),
-                context.getString(R.string.simple_setup_apps_body), optional = false),
-            OnboardingPage(SimpleSetupPages.READY, Icons.Rounded.VolunteerActivism, TwinColors.Value.Blue, context.getString(R.string.simple_setup_ready_title),
-                "", optional = false),
         ).associateBy { it.key }.let { pages ->
-            setupPageKeys(androidStart, homeDone = pages.getValue("home").done(), simpleBranch = simpleBranch,
+            setupPageKeys(androidStart, homeDone = pages.getValue("home").done(),
                 homeApps = homeApps.isNotEmpty()).map(pages::getValue)
         }
     }
@@ -113,29 +102,14 @@ internal fun Onboarding(isDefaultHome: Boolean, onMakeDefault: () -> Unit, onSha
     // saved by an older Twin could land on the wrong page.
     var index by rememberSaveable { mutableIntStateOf(onboardingResumeIndex(runCatching { prefs.getString(STEP_KEY, null) }.getOrNull(), all.map { it.key })) }
     fun go(to: Int) { index = to.coerceIn(0, all.lastIndex); prefs.edit().remove(STEP).putString(STEP_KEY, all[index].key).apply() }
-    fun finish() { prefs.edit().remove(STEP).remove(STEP_KEY).apply(); simpleChoices.clear(); FirstUseHints.arm(context); onFinish() }
-    // The branch: into it from the starting point page, out of it by going back there, and its end turns Simple on
-    // the same way Settings does, then arms Simple Home's one first-open line instead of Twin's hints.
-    fun startSimple() { simpleBranch = true; index = all.indexOfFirst { it.key == "feel" } + 1; prefs.edit().remove(STEP).putString(STEP_KEY, SimpleSetupPages.STYLE).apply() }
-    fun back() { if (all[index].key == SimpleSetupPages.STYLE) simpleBranch = false; go(index - 1) }
-    fun finishSimple() {
-        val style = simpleChoices.style
-        val apps = state?.apps.orEmpty()
-        val appContext = context.applicationContext
-        val choices = simpleChoices
-        prefs.edit().remove(STEP).remove(STEP_KEY).apply()
-        model?.turnOnSimple(style) { choices.apps(simpleRoleApps(appContext, apps).inOrder()) }
-        choices.clear()
-        SimpleFirstOpen.arm(context)
-        onFinish()
-    }
+    fun finish() { prefs.edit().remove(STEP).remove(STEP_KEY).apply(); FirstUseHints.arm(context); onFinish() }
+    fun back() = go(index - 1)
     BackHandler(index > 0) { back() }
     var navChoice by rememberSaveable { mutableStateOf(NavChoice.KEEP) }
     // The navigation page's choice takes effect when it is confirmed. Twin never changes how Android navigates.
     fun applyNavigation() {
         when (navChoice) {
             NavChoice.KEEP -> Unit
-            NavChoice.BIG -> { model?.setButtonBar(true); if (!SystemShadeAccessibilityService.isConnected()) onShadeSetup() }
             NavChoice.SYSTEM -> open(Intent(android.provider.Settings.ACTION_DISPLAY_SETTINGS))
         }
     }
@@ -146,7 +120,6 @@ internal fun Onboarding(isDefaultHome: Boolean, onMakeDefault: () -> Unit, onSha
         go(all.indexOfFirst { it.key == "home" }.takeIf { it >= 0 } ?: all.lastIndex)
     }
     val page = all[index]
-    val reduceMotion = LocalReduceMotion.current
     val done = remember(tick, page) { page.done() }
     // Granting something moves setup along by itself; a step that was already done when you got there waits for you.
     val doneOnArrival = remember(index) { all[index].done() }
@@ -165,12 +138,11 @@ internal fun Onboarding(isDefaultHome: Boolean, onMakeDefault: () -> Unit, onSha
                 }
                 Spacer(Modifier.weight(1f))
                 // Setup is optional: Home works without it, and everything is in Settings.
-                if (page.key != "done" && page.key !in SimpleSetupPages.all) Text(stringResource(R.string.skip), color = LocalAccent.current.ink, fontSize = TwinType.BODY.sp,
+                if (page.key != "done") Text(stringResource(R.string.skip), color = LocalAccent.current.ink, fontSize = TwinType.BODY.sp,
                     modifier = Modifier.clip(RoundedCornerShape(TwinRadius.CONTROL.dp)).clickable { finish() }.padding(TwinSpace.COMPACT.dp).testTag("onboarding-skip"))
             }
             AnimatedContent(index, Modifier.weight(1f), label = "onboarding page",
                 transitionSpec = {
-                    if (reduceMotion) return@AnimatedContent fadeIn() togetherWith fadeOut()
                     val forward = targetState > initialState
                     (slideInHorizontally { if (forward) it / 4 else -it / 4 } + fadeIn()) togetherWith
                         (slideOutHorizontally { if (forward) -it / 4 else it / 4 } + fadeOut())
@@ -181,18 +153,16 @@ internal fun Onboarding(isDefaultHome: Boolean, onMakeDefault: () -> Unit, onSha
                 Column(Modifier.fillMaxSize().fadingVerticalScroll().padding(top = if (compactHead) TwinSpace.MEDIUM.dp else TwinSpace.HUGE.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     val appIcon = if (p.appIcon) remember { twinIconBitmap(context) } else null
-                    // The Simple branch's pages are one question each, with no symbol on top (the Lab's journey 0).
-                    val simplePage = p.key in SimpleSetupPages.all
                     val headSize = if (compactHead) 56.dp else 96.dp
                     if (appIcon != null) androidx.compose.foundation.Image(appIcon, null, Modifier.size(headSize).clip(RoundedCornerShape(22.dp)))
-                    else if (!simplePage) Box(Modifier.size(headSize).clip(RoundedCornerShape(TwinRadius.PANEL.dp)).background(Color(p.color)), contentAlignment = Alignment.Center) {
+                    else Box(Modifier.size(headSize).clip(RoundedCornerShape(TwinRadius.PANEL.dp)).background(Color(p.color)), contentAlignment = Alignment.Center) {
                         Icon(p.icon, null, tint = Color.White, modifier = Modifier.size(if (compactHead) 32.dp else 56.dp))
                     }
                     // 200% is the largest size Android's own Settings offers; past it (adb can set 300%) a word like "Welcome"
                     // is wider than the screen and broke in the middle, so the headline stops growing there (the body keeps scaling).
                     Text(p.title, color = Color.White, fontSize = cappedSp(34, HEADLINE_TEXT_CAP), fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-                        lineHeight = cappedSp(40, HEADLINE_TEXT_CAP), modifier = Modifier.padding(top = if (simplePage) 0.dp else if (compactHead) TwinSpace.MEDIUM.dp else TwinSpace.XXL.dp))
-                    if (!simplePage || p.body.isNotEmpty()) Text(p.body, color = Color.White.copy(alpha = .7f), fontSize = TwinType.BODY.sp, textAlign = TextAlign.Center, lineHeight = 23.sp,
+                        lineHeight = cappedSp(40, HEADLINE_TEXT_CAP), modifier = Modifier.padding(top = if (compactHead) TwinSpace.MEDIUM.dp else TwinSpace.XXL.dp))
+                    Text(p.body, color = Color.White.copy(alpha = .7f), fontSize = TwinType.BODY.sp, textAlign = TextAlign.Center, lineHeight = 23.sp,
                         modifier = Modifier.padding(top = TwinSpace.MEDIUM.dp))
                     if (p.uses.isNotEmpty()) SheetGroup(Modifier.padding(top = TwinSpace.XXL.dp)) {
                         p.uses.forEachIndexed { n, use ->
@@ -207,7 +177,7 @@ internal fun Onboarding(isDefaultHome: Boolean, onMakeDefault: () -> Unit, onSha
                     if (p.key == "done") {
                         val tips = listOf(
                             Icons.Rounded.TouchApp to context.getString(R.string.onboarding_tip_hold_app),
-                            Icons.Rounded.Search to context.getString(R.string.swipe_down_on_home_for_spotlight),
+                            Icons.Rounded.Search to context.getString(R.string.tap_search_for_spotlight),
                             Icons.Rounded.Settings to context.getString(R.string.onboarding_tip_settings),
                             Icons.Rounded.SwipeUp to context.getString(
                                 if (NavigationTip.of(remember(tick) { gestureNavigation(context) }) == NavigationTip.GESTURES) R.string.onboarding_tip_nav_gestures
@@ -224,11 +194,7 @@ internal fun Onboarding(isDefaultHome: Boolean, onMakeDefault: () -> Unit, onSha
                             }
                         }
                     }
-                    if (p.key == "feel" && state != null && model != null) StartingPointPage(state, model, tick, onShadeSetup,
-                        onSimple = if (simpleOpen) ({ startSimple() }) else null)
-                    if (p.key == SimpleSetupPages.STYLE && state != null) SimpleSetupStyle(state, simpleChoices)
-                    if (p.key == SimpleSetupPages.APPS && state != null) SimpleSetupApps(state, simpleChoices)
-                    if (p.key == SimpleSetupPages.READY && state != null) SimpleSetupReady(state, simpleChoices, tick)
+                    if (p.key == "feel" && state != null && model != null) StartingPointPage(state, model, tick)
                     if (p.key == "apps") HomeAppsPage(homeApps, picked) { id -> pickedIds = (if (id in picked) picked - id else picked + id).toList() }
                     if (p.key == "nav") NavigationPage(navChoice, { navChoice = it }, tick)
                     if (p.key == "done") FinishSettingUp(tick, onShadeSetup, ::open)
@@ -246,14 +212,12 @@ internal fun Onboarding(isDefaultHome: Boolean, onMakeDefault: () -> Unit, onSha
                     ?: context.getString(R.string.onboarding_keep_things_as_they_are)
                 page.onAction != null && !done -> page.action ?: context.getString(R.string.continue_button)
                 page.key == "done" -> page.action ?: context.getString(R.string.get_started)
-                page.key == SimpleSetupPages.READY -> context.getString(R.string.get_started)
                 else -> context.getString(R.string.continue_button)
             }
             Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(TwinRadius.CARD.dp)).background(LocalAccent.current.fill)
                 .clickable {
                     when {
                         page.key == "done" -> finish()
-                        page.key == SimpleSetupPages.READY -> finishSimple()
                         page.key == "nav" -> { applyNavigation(); go(index + 1) }
                         page.key == "apps" -> { if (state != null && model != null) applyHomePicks(model, homeApps, picked); go(index + 1) }
                         page.onAction != null && !done -> page.onAction.invoke()
@@ -303,8 +267,7 @@ internal fun onboardingResumeIndex(savedKey: String?, keys: List<String>): Int {
  * shows both pictures side by side. Nothing here is locked in: it is a first set of ordinary settings, changed later in Settings.
  */
 @Composable
-private fun StartingPointPage(state: LauncherState, model: LauncherModel, tick: Int, onShadeSetup: () -> Unit,
-    onSimple: (() -> Unit)? = null) {
+private fun StartingPointPage(state: LauncherState, model: LauncherModel, tick: Int) {
     val context = LocalContext.current
     // Null on a phone set up some other way: nothing is selected until the person taps one, so setup can't pretend it knows.
     val chosen = state.startingPoint()
@@ -355,8 +318,6 @@ private fun StartingPointPage(state: LauncherState, model: LauncherModel, tick: 
         if (navOpen) {
             Row(Modifier.fillMaxWidth().padding(top = TwinSpace.SMALL.dp), horizontalArrangement = Arrangement.spacedBy(TwinSpace.SMALL.dp)) {
                 IosChip(selected = true, onClick = { navOpen = false }, label = { Text(stringResource(R.string.navigation_keep)) }, modifier = Modifier.weight(1f))
-                IosChip(selected = state.buttonBar, onClick = { model.setButtonBar(true); if (!SystemShadeAccessibilityService.isConnected()) onShadeSetup() },
-                    label = { Text(stringResource(R.string.navigation_big_buttons)) }, modifier = Modifier.weight(1f))
                 IosChip(selected = false, onClick = { runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_DISPLAY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
                     label = { Text(stringResource(R.string.navigation_android_settings)) }, modifier = Modifier.weight(1f))
             }
@@ -366,13 +327,11 @@ private fun StartingPointPage(state: LauncherState, model: LauncherModel, tick: 
     }
     Text(stringResource(if (both) R.string.starting_back else R.string.starting_show_both), color = LocalAccent.current.ink, fontSize = TwinType.BODY.sp,
         modifier = Modifier.padding(top = TwinSpace.LARGE.dp).clip(RoundedCornerShape(TwinRadius.CONTROL.dp)).clickable { both = !both }.padding(TwinSpace.COMPACT.dp).testTag("starting-both"))
-    // Simple Mode, quietly, for whoever is setting the phone up for someone else (only where its gate is open).
-    onSimple?.let { SimpleSetupRow(it) }
 }
 
 /**
  * What setup used to ask on pages of its own, now offered when it is done and asked again where it is used: notification
- * access for the island and the accessibility service for the pull-down panels, only while they are still off.
+ * access for badges and the accessibility service for the pull-down panels, only while they are still off.
  * Nothing is blocked on any of it.
  */
 @Composable
@@ -410,7 +369,7 @@ private fun FinishRow(icon: ImageVector, title: String, detail: String, tag: Str
     }
 }
 
-internal enum class NavChoice { KEEP, BIG, SYSTEM }
+internal enum class NavChoice { KEEP, SYSTEM }
 
 /**
  * Only for the Android starting point (McCal, 4 and 7 Oct 2026): Twin follows whatever navigation Android is on, and offers
@@ -425,7 +384,6 @@ private fun NavigationPage(choice: NavChoice, onChoice: (NavChoice) -> Unit, tic
     Column(Modifier.fillMaxWidth().padding(top = TwinSpace.XL.dp), verticalArrangement = Arrangement.spacedBy(TwinSpace.COMPACT.dp)) {
         listOf(
             Triple(NavChoice.KEEP, R.string.onboarding_nav_keep_title, R.string.onboarding_nav_keep_detail),
-            Triple(NavChoice.BIG, R.string.onboarding_nav_big_title, R.string.onboarding_nav_big_detail),
             Triple(NavChoice.SYSTEM, R.string.onboarding_nav_system_title, R.string.onboarding_nav_system_detail),
         ).forEach { (option, title, detail) ->
             val selected = choice == option
@@ -443,3 +401,6 @@ private fun NavigationPage(choice: NavChoice, onChoice: (NavChoice) -> Unit, tic
         }
     }
 }
+
+internal fun setupPageKeys(androidStart: Boolean, homeDone: Boolean, homeApps: Boolean = false): List<String> =
+    listOfNotNull("welcome", "feel", "apps".takeIf { homeApps }, "nav".takeIf { androidStart }, "home".takeUnless { homeDone }, "done")

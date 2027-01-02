@@ -1737,7 +1737,7 @@ internal fun normalizeGlowStops(stops: List<Pair<Float, Color>>): Array<Pair<Flo
     }
 }
 
-/** Shared capsule look for the side rail (status, dock, island). */
+/** Shared capsule look for the side rail (status, dock, notifications). */
 
 /**
  * The rail's bottom edge in window coordinates, published by the rail itself as it lays out.
@@ -1756,7 +1756,7 @@ fun StatusRail(
     modifier: Modifier = Modifier,
     compact: Boolean = false,
     iconSize: Dp = 40.dp,
-    island: (@Composable (Color) -> Unit)? = null,
+    notificationIcons: (@Composable (Color) -> Unit)? = null,
     /** The Focus that's on: its icon sits above the mode icon, as iPhone shows it beside the clock. */
     focus: FocusMode? = null,
     /** A tap on the rail, as on the iPhone Duo's status control: Home passes the one that opens the system shade. Null leaves the rail plain. */
@@ -1819,17 +1819,14 @@ fun StatusRail(
     val press = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by press.collectIsPressedAsState()
     val pressShade by animateFloatAsState(if (pressed && onOpen != null) .14f else 0f, androidx.compose.animation.core.tween(120), label = "rail press") // english-only
-    val still = LocalReduceMotion.current
     // Android 15+ files a layer with no motion hint as "normal", which many phones run at 60 Hz. The ring's one-off moves (the glide, the digit
     // roll) ask for the display's top rate for the second or so they take, then hand the choice back. The slow breath
     // doesn't: at three seconds a turn it looks the same at 60 Hz and costs far less.
     var burst by remember { mutableStateOf(false) }
     LaunchedEffect(status.battery, status.charging) {
-        if (!still) {
-            burst = true
-            delay(1_400)
-            burst = false
-        }
+        burst = true
+        delay(1_400)
+        burst = false
     }
     RequestFastFrames(burst)
     // The rail's own window rect. The rise it used to make while the library's search was
@@ -1862,7 +1859,7 @@ fun StatusRail(
         Column(Modifier.fillMaxWidth()
             .then(if (pressShade > 0f) Modifier.background(ink.copy(alpha = pressShade), stackShape) else Modifier)
             .graphicsLayer { translationY = risePx }.clip(stackShape), horizontalAlignment = Alignment.CenterHorizontally) {
-            val clock = if (island != null) Modifier.libraryStatusSource() else Modifier
+            val clock = if (notificationIcons != null) Modifier.libraryStatusSource() else Modifier
             Column(clock.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 focus?.let {
                     Icon(it.icon(), stringResource(R.string.focus_on_named, it.name), tint = androidx.compose.ui.graphics.Color(it.color).let { c ->
@@ -1887,7 +1884,7 @@ fun StatusRail(
                 // A change of mode is never a hard swap — the old mark fades and shrinks as the
                 // new one grows in.
                 Box(Modifier.fillMaxWidth().height(22.dp), contentAlignment = Alignment.Center) {
-                    AnimatedContent(targetState = status.ringerMode, transitionSpec = { statusGlyphTransition(still) },
+                    AnimatedContent(targetState = status.ringerMode, transitionSpec = { statusGlyphTransition() },
                         contentAlignment = Alignment.Center, label = "ringer mode") { mode -> // english-only
                         RingerModeIcon(mode, ink, Modifier.size(20.625.dp))
                     }
@@ -1898,11 +1895,9 @@ fun StatusRail(
                     maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
                 Spacer(Modifier.height(6.05.dp))
                 DuoRing(status = status, wifiVisual = wifiVisual, cellularVisual = cellularVisual,
-                    ink = ink, onLight = onLight, batteryColor = batteryColor, still = still)
+                    ink = ink, onLight = onLight, batteryColor = batteryColor)
             }
-            // The island is handed the stack's ink: only the rail knows what the ink is on this
-    // background, and the island's marks are tinted in it.
-    island?.let { Spacer(Modifier.height(8.8.dp)); it(ink) }
+    notificationIcons?.let { Spacer(Modifier.height(8.8.dp)); it(ink) }
         }
     }
 }
@@ -1985,7 +1980,6 @@ private fun DuoRing(
     ink: Color,
     onLight: Boolean,
     batteryColor: Color,
-    still: Boolean,
 ) {
     val look = RingLook.of(false, androidx.compose.ui.platform.LocalConfiguration.current.fontWeightAdjustment)
     fun faint(alpha: Float) = if (onLight) (alpha * 1.6f).coerceAtMost(.6f) else alpha
@@ -1993,13 +1987,13 @@ private fun DuoRing(
     // The charge as the ring draws it: it glides to a new reading instead of jumping.
     val rawLevel = ((status.battery ?: 0).coerceIn(0, 100)) / 100f
     val level by animateFloatAsState(rawLevel,
-        if (still) snap() else TwinMotion.spring<Float>(TwinMotion.Glide),
+        TwinMotion.spring<Float>(TwinMotion.Glide),
         label = "ring level") // english-only
     val arcColor by animateColorAsState(batteryColor,
-        if (still) snap() else tween(TwinMotion.GAUGE_MS), label = "ring color") // english-only
-    val breath = rememberRingBreath(status.charging, status.battery, still)
+        tween(TwinMotion.GAUGE_MS), label = "ring color") // english-only
+    val breath = rememberRingBreath(status.charging, status.battery)
     val searching = !status.wifiConnected && cellularVisual !is CellularSignalVisual.Available && !status.airplane
-    val sweep = if (searching && !still) rememberInfiniteTransition(label = "no connection") // english-only
+    val sweep = if (searching) rememberInfiniteTransition(label = "no connection") // english-only
         .animateFloat(0f, 1f, infiniteRepeatable(tween(2_400, easing = LinearEasing)), label = "sweep") else null // english-only
     val showsDots = !status.airplane && cellularVisual is CellularSignalVisual.Available
     val litDots = (status.cellularLevel ?: 0).coerceIn(0, 4)
@@ -2080,7 +2074,7 @@ private fun DuoRing(
         // platform's beside them), the airplane at the seat it always held, and the drawn
         // searching fan while there is no connection. A change of mark crossfades: the old
         // one shrinks away as the new one grows in, never a hard swap.
-        AnimatedContent(targetState = glyph, transitionSpec = { statusGlyphTransition(still) },
+        AnimatedContent(targetState = glyph, transitionSpec = { statusGlyphTransition() },
             contentAlignment = Alignment.Center,
             modifier = Modifier.size(DUO_RING_DIAMETER * DUO_RING_GLYPH_FRACTION), label = "ring glyph") { kind -> // english-only
             when (kind) {
@@ -2141,7 +2135,7 @@ private fun DuoRing(
             when {
                 status.charging -> BatterySeatGlyph(bolt = true, tint = ink)
                 status.powerSave -> BatterySeatGlyph(bolt = false, tint = batteryColor)
-                else -> RollingNumber(status.battery, batteryColor, 13.2.sp, still, FontWeight.SemiBold, lineHeight = 13.2.sp, halo = true)
+                else -> RollingNumber(status.battery, batteryColor, 13.2.sp, FontWeight.SemiBold, lineHeight = 13.2.sp, halo = true)
             }
         }
     }
@@ -2201,7 +2195,7 @@ private fun DrawScope.clearGlyphHoles(androidPath: android.graphics.Path) {
  * with something in the shade, two across, tinted in the stack's ink the way the status bar
  * tints its own — the marks are white templates — four at most, and a "+N" cell in the
  * fourth place when more than four apps have something. A tap anywhere on the 2-by-2
- * block opens the phone's Notification Center; the marks themselves open nothing.
+ * block opens the phone's notification panel; the marks themselves open nothing.
  * Nothing shows when the shade is empty, and nothing taps then either. The population is
  * the badge's own (see [IslandListenerService.currentNotifications]) with the running
  * kind cut out (27.b.8.11.30): an ongoing one — charging, a call, a download, media
@@ -2331,9 +2325,8 @@ private enum class RingGlyph { Wifi, Cellular, Airplane, Searching, None }
  * away as the new one fades and grows into its place, briefly and softly. A plain crossfade
  * at once when motion is reduced.
  */
-private fun statusGlyphTransition(still: Boolean): ContentTransform =
-    if (still) fadeIn(snap()) togetherWith fadeOut(snap())
-    else (fadeIn(tween(160)) + scaleIn(initialScale = .72f, animationSpec = tween(160))) togetherWith
+private fun statusGlyphTransition(): ContentTransform =
+    (fadeIn(tween(160)) + scaleIn(initialScale = .72f, animationSpec = tween(160))) togetherWith
         (fadeOut(tween(110)) + scaleOut(targetScale = .72f, animationSpec = tween(110)))
 
 /** The battery's state colours, in the system's own values: charging green, Low Power Mode orange, low red. */
@@ -2407,7 +2400,7 @@ private fun seatDigitHalo(digit: String, measurer: androidx.compose.ui.text.Text
  * clock wears the same face for the same reason (see [TwinFonts.Rounded]).
  */
 @Composable
-private fun RollingNumber(value: Int?, color: Color, fontSize: androidx.compose.ui.unit.TextUnit, still: Boolean, weight: FontWeight = FontWeight.SemiBold,
+private fun RollingNumber(value: Int?, color: Color, fontSize: androidx.compose.ui.unit.TextUnit, weight: FontWeight = FontWeight.SemiBold,
     lineHeight: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified, halo: Boolean = false) {
     val textStyle = TextStyle(fontFamily = TwinFonts.Rounded, fontFeatureSettings = "tnum", lineHeight = lineHeight)
     // The halo, when the seat asks for it (27.b.8.11.27): each figure clears its own path
@@ -2450,12 +2443,9 @@ private fun RollingNumber(value: Int?, color: Color, fontSize: androidx.compose.
                 key(text.length - 1 - index) {
                     androidx.compose.animation.AnimatedContent(digit, label = "ring digit", // english-only
                         transitionSpec = {
-                            if (still) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
-                            else {
-                                val ease = androidx.compose.animation.core.FastOutSlowInEasing
-                                (androidx.compose.animation.slideInVertically(tween(320, easing = ease)) { if (rising) it else -it } + androidx.compose.animation.fadeIn(tween(200))) togetherWith
-                                    (androidx.compose.animation.slideOutVertically(tween(320, easing = ease)) { if (rising) -it else it } + androidx.compose.animation.fadeOut(tween(140)))
-                            }
+                            val ease = androidx.compose.animation.core.FastOutSlowInEasing
+                            (androidx.compose.animation.slideInVertically(tween(320, easing = ease)) { if (rising) it else -it } + androidx.compose.animation.fadeIn(tween(200))) togetherWith
+                                (androidx.compose.animation.slideOutVertically(tween(320, easing = ease)) { if (rising) -it else it } + androidx.compose.animation.fadeOut(tween(140)))
                         }) { d ->
                         Text(d.toString(), color = color, fontSize = fontSize, fontWeight = weight, style = textStyle, maxLines = 1, softWrap = false,
                             modifier = if (withHalo && haloPaint != null) seatDigitHalo(d.toString(), haloMeasurer, haloPaint, haloStyle) else Modifier)
@@ -2509,7 +2499,6 @@ private fun setFrameRate(view: android.view.View, rate: Float?) {
  * reduced. The drift the charge used to ride is gone with the comet (27.b.8.7.65): charging draws plain now.
  */
 @Composable
-private fun rememberRingBreath(charging: Boolean, level: Int?, still: Boolean): State<Float>? =
-    if (!charging && (level ?: 100) < 10 && !still) rememberInfiniteTransition(label = "low breath")
+private fun rememberRingBreath(charging: Boolean, level: Int?): State<Float>? =
+    if (!charging && (level ?: 100) < 10) rememberInfiniteTransition(label = "low breath")
         .animateFloat(.5f, 1f, infiniteRepeatable(tween(1_600, easing = androidx.compose.animation.core.FastOutSlowInEasing), androidx.compose.animation.core.RepeatMode.Reverse), label = "breath") else null // english-only
-

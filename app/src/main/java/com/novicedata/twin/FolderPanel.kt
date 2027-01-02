@@ -91,7 +91,6 @@ internal fun FolderPanel(
     // The 0.6.9 motion pass (MO5, the Lab's "Grow from the icon"): the apps arrive together with the
     // panel and leave with it — the one-after-another settle the pass first struck is gone (27.b.8.7.71).
     val pass = TwinMotion.v2
-    val still = pass && LocalReduceMotion.current
     // Where along its grow's road the panel steps in (27.b.8.10.8): the lab's folder
     // knob while the lab is on — read here, in composition, so the panel takes a
     // slider's new word the next time it stands — and its baked measure otherwise,
@@ -162,8 +161,8 @@ internal fun FolderPanel(
         )
         .testTag("folder-panel"),
         contentAlignment = Alignment.Center) {
-        // The ground above stays full-bleed under the island/camera; only the centered content needs to clear it -
-        // same split TopPanels.kt uses. Without this, a short folder centers high enough to land under the island.
+        // Keep the background full-bleed and the content clear of the camera.
+        // A short folder can otherwise overlap the cutout.
         // No imePadding any more (27.b.8.7.78): renaming the folder raised the keyboard and the padding
         // carried the whole panel up the screen with it, the Duo's panel never moving. In the panel's own
         // window the system was told to do nothing for the keyboard (ADJUST_NOTHING), so the panel kept
@@ -266,38 +265,33 @@ internal fun FolderPanel(
                 val p = appear.value
                 val opacity = p.coerceIn(0f, 1f) * carryFade
                 alpha = opacity
-                if (still) {
-                    // Reduce Motion with the pass: the folder fades in where it opens; nothing scales or moves.
-                    alpha = opacity * p.coerceIn(0f, 1f)
-                } else {
-                    // The grow is one road (27.b.8.10.8): the scale runs from the tile's
-                    // own share of the panel to the whole while the centre rides from
-                    // the tile's centre to the panel's seat, and both read the one
-                    // measure q — where the panel stands along the road. The lab's
-                    // folder knob names where the panel steps in on that road: q
-                    // starts at the knob's word and runs to the road's end from there,
-                    // so at every setting the panel stands on the grow's own path,
-                    // never in the blend of a slide and a swell the starting-scale
-                    // word of 27.b.8.10.7 made — a deep setting stood a near-whole
-                    // panel pinned to its tile's centre and let it slide, and at an
-                    // edge tile that panel began past the screen's edge, as the owner
-                    // saw it. Closing and the predictive swipe run the same q
-                    // backwards whole. Where no tile stands there is no road to read:
-                    // the scale takes the struck nominal share (the tile's own .2 of
-                    // the panel) and the panel grows where it stands, as it did. The
-                    // baked picture moves with the grid in both directions.
-                    val q = FolderOpening.growProgress(p, growPathStart)
-                    val tileShare = if (tile != null && panelBounds.width > 0f)
-                        (tile.width().toFloat() / panelBounds.width).coerceIn(0f, 1f) else .2f
-                    scaleX = FolderOpening.growScale(q, tileShare)
-                    scaleY = scaleX
-                    if (tile != null && panelBounds.width > 0f) {
-                        translationX = (tile.exactCenterX() - panelBounds.center.x) * (1f - q)
-                        translationY = (tile.exactCenterY() - panelBounds.center.y) * (1f - q)
-                        // Hand off the tile to the grid first. The plate and title have independent fades.
-                        alpha = if (pass) carryFade * FolderOpening.panelAlpha(p)
-                            else opacity * (p * 1.8f).coerceIn(0f, 1f)
-                    }
+                // The grow is one road (27.b.8.10.8): the scale runs from the tile's
+                // own share of the panel to the whole while the centre rides from
+                // the tile's centre to the panel's seat, and both read the one
+                // measure q — where the panel stands along the road. The lab's
+                // folder knob names where the panel steps in on that road: q
+                // starts at the knob's word and runs to the road's end from there,
+                // so at every setting the panel stands on the grow's own path,
+                // never in the blend of a slide and a swell the starting-scale
+                // word of 27.b.8.10.7 made — a deep setting stood a near-whole
+                // panel pinned to its tile's centre and let it slide, and at an
+                // edge tile that panel began past the screen's edge, as the owner
+                // saw it. Closing and the predictive swipe run the same q
+                // backwards whole. Where no tile stands there is no road to read:
+                // the scale takes the struck nominal share (the tile's own .2 of
+                // the panel) and the panel grows where it stands, as it did. The
+                // baked picture moves with the grid in both directions.
+                val q = FolderOpening.growProgress(p, growPathStart)
+                val tileShare = if (tile != null && panelBounds.width > 0f)
+                    (tile.width().toFloat() / panelBounds.width).coerceIn(0f, 1f) else .2f
+                scaleX = FolderOpening.growScale(q, tileShare)
+                scaleY = scaleX
+                if (tile != null && panelBounds.width > 0f) {
+                    translationX = (tile.exactCenterX() - panelBounds.center.x) * (1f - q)
+                    translationY = (tile.exactCenterY() - panelBounds.center.y) * (1f - q)
+                    // Hand off the tile to the grid first. The plate and title have independent fades.
+                    alpha = if (pass) carryFade * FolderOpening.panelAlpha(p)
+                        else opacity * (p * 1.8f).coerceIn(0f, 1f)
                 }
             }) {
         // Just the title now (27.b.8.7.78): the options button that kept the row's right end — and
@@ -324,8 +318,8 @@ internal fun FolderPanel(
             .graphicsLayer {
                 if (!pass) return@graphicsLayer
                 val p = appear.value
-                alpha = FolderOpening.contentAlpha(p, still)
-                if (still || alpha == 0f || p >= 1f || panelBounds.width <= 0f || this.size.height <= 0f)
+                alpha = FolderOpening.contentAlpha(p)
+                if (alpha == 0f || p >= 1f || panelBounds.width <= 0f || this.size.height <= 0f)
                     return@graphicsLayer
 
                 // The header starts at the top of the column. Undo most of the
@@ -481,7 +475,6 @@ internal fun FolderPanel(
                         return@Box
                     }
                     val app = members.getOrNull(member) ?: return@Box
-                    val reduceMotion = LocalReduceMotion.current
                     val destinationIndex = if (incoming == null && pickup != null && target != null)
                         folderInsertionIndex(index, pickup.index, target) else index
                     val shift = if (destinationIndex == index) Offset.Zero else {
@@ -495,7 +488,7 @@ internal fun FolderPanel(
                     // animation states and layers on both sides of the slide.
                     val preview = if (incoming != null) Modifier else {
                         val previewOffset by key(app.id) {
-                            animateOffsetAsState(shift, if (reduceMotion) snap() else TwinMotion.spring(TwinMotion.Snap),
+                            animateOffsetAsState(shift, TwinMotion.spring(TwinMotion.Snap),
                                 label = "folder reorder")
                         }
                         Modifier.graphicsLayer {
@@ -565,7 +558,7 @@ internal fun FolderPanel(
             held?.let { pickup ->
                 if (!carrying) Box(Modifier.fillMaxSize(), contentAlignment = AbsoluteAlignment.TopLeft) {
                     val width = with(LocalDensity.current) { pickup.cell.width.toDp() }
-                    val lift = if (LocalReduceMotion.current) 1f else PressFeedback.LIFT
+                    val lift = PressFeedback.LIFT
                     FolderChild(pickup.app, onLaunch, folderIconDp, launchBounds = { null },
                         onIconPositioned = null, onMenu = null, editing = true, onRemove = {},
                         reorderModifier = Modifier.width(width).graphicsLayer {
@@ -860,8 +853,7 @@ internal object FolderOpening {
     }
 
     /** The title settles late and disappears early on the reverse path. Keep the still fade in place. */
-    fun contentAlpha(progress: Float, still: Boolean = false): Float {
-        if (still) return ((progress - .35f) / .5f).coerceIn(0f, 1f)
+    fun contentAlpha(progress: Float): Float {
         val t = ((progress - .60f) / .35f).coerceIn(0f, 1f)
         return t * t * (3f - 2f * t)
     }

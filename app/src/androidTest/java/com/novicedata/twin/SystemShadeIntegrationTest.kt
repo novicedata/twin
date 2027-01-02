@@ -134,7 +134,7 @@ class SystemShadeIntegrationTest {
             put("accessibility_enabled", if (withoutDuo(saved.services) == null) "0" else "1")
             await { !SystemShadeAccessibilityService.isConnected() }
 
-            assertTrue("No setup prompt may appear at startup", findText("Turn on shade gestures") == null)
+            assertTrue("No setup prompt may appear at startup", findText(compose.activity.getString(R.string.turn_on_twin_gestures)) == null)
             compose.onNodeWithTag("launcher-root").performTouchInput {
                 swipe(
                     start = Offset(width * .5f, height * .2f),
@@ -142,18 +142,18 @@ class SystemShadeIntegrationTest {
                     durationMillis = 300,
                 )
             }
-            await { findText("Turn on shade gestures") != null }
+            await { findText(compose.activity.getString(R.string.turn_on_twin_gestures)) != null }
             assertEquals("Opening setup must not edit Home", layout, model.state.value.layout)
             assertTrue("The native setup dialog must own Discover before Settings is opened",
                 LiveDiscover.hasExternalResultPending("main", "shade-service-setup"))
 
             compose.activityRule.scenario.recreate()
-            await { findText("Turn on shade gestures") != null }
+            await { findText(compose.activity.getString(R.string.turn_on_twin_gestures)) != null }
             assertTrue("Recreated setup must retain Discover ownership",
                 LiveDiscover.hasExternalResultPending("main", "shade-service-setup"))
 
             clickSystemText("Not now")
-            await { findText("Turn on shade gestures") == null }
+            await { findText(compose.activity.getString(R.string.turn_on_twin_gestures)) == null }
             await { !LiveDiscover.hasExternalResultPending("main", "shade-service-setup") }
             val recreatedModel = ViewModelProvider(compose.activity)[LauncherModel::class.java]
             compose.waitUntil(5_000) { !recreatedModel.state.value.loading }

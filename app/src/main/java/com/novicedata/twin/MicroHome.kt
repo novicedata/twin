@@ -80,9 +80,9 @@ internal fun MicroHome(apps: List<AppEntry>, status: DeviceStatus, width: Dp, he
     val shown = apps.take(microAppCount(width.value))
     Column(Modifier.fillMaxSize().padding(horizontal = MICRO_SIDE.dp, vertical = TwinSpace.COMFY.dp).testTagMicro(),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
-        // Tap the time for Notification Center; hold it for Twin's settings.
+        // Tap the time for system notifications; hold it for Twin's settings.
         Column(Modifier.clip(RoundedCornerShape(TwinRadius.GROUP.dp))
-            .combinedClickable(onClickLabel = stringResource(R.string.notification_center), onLongClickLabel = stringResource(R.string.twin_settings),
+            .combinedClickable(onClickLabel = stringResource(R.string.action_a11y_shade), onLongClickLabel = stringResource(R.string.twin_settings),
                 onLongClick = onSettings, onClick = onNotifications)
             .padding(horizontal = TwinSpace.COMPACT.dp, vertical = TwinSpace.HAIR.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(time, color = Color.White, fontSize = timeSize.sp, fontWeight = FontWeight.SemiBold,

@@ -145,7 +145,6 @@ class FolderOpeningTest {
         assertEquals(0f, FolderOpening.contentAlpha(.6f), 0f)
         assertEquals(.5f, FolderOpening.contentAlpha(.775f), .001f)
         assertEquals(1f, FolderOpening.contentAlpha(1f), 0f)
-        assertEquals(.5f, FolderOpening.contentAlpha(.6f, still = true), .001f)
         assertEquals(1f, FolderOpening.panelAlpha(.6f), 0f)
     }
 

@@ -83,7 +83,6 @@ internal fun BoxScope.DockSection(
     nativePager: androidx.compose.foundation.pager.PagerState,
     dockScroll: ScrollState,
     dockShake: Animatable<Float, AnimationVector1D>,
-    dockReduceMotion: Boolean,
     wide: Boolean,
     dockAwayForToday: Boolean,
     dockStepsAsideForToday: Boolean,
@@ -101,11 +100,11 @@ internal fun BoxScope.DockSection(
     val dockBarScrolls = dockBarFull > dockBarWidth
     val dockBarScroll = rememberScrollState()
     // A place opening or closing in the dock moves the bar and the icons with a spring; a change of window (fold,
-    // rotate) still lands at once, so the dock never lags behind the rest of Home. Reduce Motion lands at once too.
+    // rotate) still lands at once, so the dock never lags behind the rest of Home.
     var settledDockSlots by remember { mutableIntStateOf(shownDock.size) }
     val dockResizes = settledDockSlots != shownDock.size
     SideEffect { settledDockSlots = shownDock.size }
-    val dockSpec: AnimationSpec<Float> = if (dockResizes && !dockReduceMotion) TwinMotion.spring(TwinMotion.Settle) else snap()
+    val dockSpec: AnimationSpec<Float> = if (dockResizes) TwinMotion.spring(TwinMotion.Settle) else snap()
     val dockPitchShown by animateFloatAsState(if (geometry.horizontalDock) dockPitch else geometry.dockRowHeight, dockSpec, label = "dock pitch")
     val dockRailHeightShown by animateFloatAsState(dockHeightShown, dockSpec, label = "dock height")
     val dockBarWidthShown = animateFloatAsState(dockBarWidth.value, dockSpec, label = "dock width").value.dp
@@ -198,8 +197,7 @@ internal fun BoxScope.DockSection(
                 geometry.dockIcon, dockDrag, insertionTarget,
                 onLaunch = onLaunchFrom, onChoose = onChooseDockSlot,
                 folders = state.folders.associateBy { it.id }, onFolder = onFolder,
-                magnify = FeatureScopes.on(state.featureScopes, "dockMagnify", state.dockMagnify, screenFor(wide)) &&
-                    !LocalReduceMotion.current, leftHanded = state.leftHanded, horizontal = geometry.horizontalDock,
+                magnify = FeatureScopes.on(state.featureScopes, "dockMagnify", state.dockMagnify, screenFor(wide)), leftHanded = state.leftHanded, horizontal = geometry.horizontalDock,
                 magnifyAmount = TweakOptions.magnifyAmount(state.tweakOptions), magnifyTick = TweakOptions.on(state.tweakOptions, "dockMagnify", "tick"),
                 backdrop = dockGround)
         }

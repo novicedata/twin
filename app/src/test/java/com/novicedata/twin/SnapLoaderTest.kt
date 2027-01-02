@@ -49,10 +49,8 @@ class SnapLoaderTest {
         assertTrue("no plain spinner left on Home", "CircularProgressIndicator(" !in home)
     }
 
-    @Test fun `motion off keeps the halves still and only fades them`() {
+    @Test fun `animation speed scales the loading loop`() {
         val loader = source("SnapLoader.kt")
-        assertTrue("if (still) SnapPose(gap = 20f" in loader)
-        assertTrue("LocalReduceMotion.current" in loader)
         assertTrue("MotionSpeed.current.factor" in loader)
     }
 }

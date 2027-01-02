@@ -8,7 +8,7 @@ import androidx.annotation.StringRes
  * category (a test holds that), so a new action can't be left out of the picker by accident.
  */
 internal enum class ActionCategory(@StringRes val title: Int, val ids: List<String>) {
-    TWIN(R.string.action_category_twin, listOf("SPOTLIGHT", "CONTROL_CENTER", "FOCUS_SLEEP", "FOCUS_WORK", "FOCUS_PERSONAL", "FOCUS_OFF")),
+    TWIN(R.string.action_category_twin, listOf("SPOTLIGHT", "FOCUS_SLEEP", "FOCUS_WORK", "FOCUS_PERSONAL", "FOCUS_OFF")),
     APPS(R.string.action_category_apps, listOf("app.open", "shortcut.open")),
     PHONE(R.string.action_category_phone, listOf("TORCH", "DND_ON", "DND_OFF", "volume.up", "volume.down", "volume.mute",
         "media.playpause", "media.next", "media.prev")),
@@ -34,7 +34,7 @@ internal data class ActionRow(
 
 internal object ActionCatalog {
     /** Actions people reach for first, none needing a permission, so the first pick always works. */
-    val suggested = listOf("TORCH", "CONTROL_CENTER", "shortcut.open", "media.playpause", "SPOTLIGHT")
+    val suggested = listOf("TORCH", "shortcut.open", "media.playpause", "SPOTLIGHT")
 
     fun row(spec: ActionSpec, verdict: ActionVerdict) = ActionRow(
         spec = spec,

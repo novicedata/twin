@@ -160,17 +160,16 @@ internal fun LibrarySearch(anchor: Offset, width: Dp, height: Dp, hintWidthPx: I
     val results = remember(catalog, words) {
         catalog?.apps?.let { list -> if (words.isEmpty()) list else list.filter { appMatches(it, words) } }
     }
-    val reduce = LocalReduceMotion.current
-    val appear = remember { Animatable(if (reduce) 1f else 0f) }
+    val appear = remember { Animatable(0f) }
     val keyboard = LocalSoftwareKeyboardController.current
     var closing by remember { mutableStateOf(false) }
     val dismiss = { keyboard?.hide(); query = ""; closing = true }
     BackHandler { dismiss() }
     LaunchedEffect(closing) {
         if (closing) {
-            if (!reduce) appear.animateTo(0f, tween(170))
+            appear.animateTo(0f, tween(170))
             close()
-        } else if (!reduce) appear.animateTo(1f, tween(240))
+        } else appear.animateTo(1f, tween(240))
     }
     // Block touches to Home even in the empty margins of the search results.
     BoxWithConstraints(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope {

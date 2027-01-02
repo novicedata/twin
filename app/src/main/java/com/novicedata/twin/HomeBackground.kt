@@ -61,9 +61,8 @@ internal fun HomeBackground(
     // Android's wallpaper is the background: drawn from Twin's kept copy of it, or showing through the
     // window itself. A see-through window with nothing behind it shows every earlier frame (#12, #35), so
     // the worst case is a plain surface, never a smear. Only the original drifts, and the system is what
-    // moves it (DYN-11: Reduce Motion leaves it still); the copy is a picture with no spare width to slide,
+    // moves it; the copy is a picture with no spare width to slide,
     // so it stays where it is.
-    val backgroundMoves = !LocalReduceMotion.current
     val field = LocalWallpaperField.current
     val original = field?.originalLayer ?: rememberLayerBackdrop(onDraw = TwinRecWallpaperOnDraw)
     val wallpaperBackdrop = field?.selectedLayer ?: original
@@ -94,7 +93,7 @@ internal fun HomeBackground(
                 if (shown) WallpaperFieldImage(field.image, Modifier.foldMotionWallpaper(), opacity = frostAlpha)
             }
         }
-    } else if (backgroundMoves) SystemWallpaperParallax(nativePager)
+    } else SystemWallpaperParallax(nativePager)
     if (dim > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dim)))
     // Behind the grid: a removed icon's copy plays out in the cell that was just emptied.
     RemovedIconsHost(removedIcons)

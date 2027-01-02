@@ -394,7 +394,6 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
             val startOffset = if (cover) with(density) { (rightInset - leftInset).toPx() / 2 } else 0f
             val dotPx = with(density) { 24.dp.toPx() }
             val travel = with(density) { (pillTop + pillHeight).toPx() }
-            val still = LocalReduceMotion.current
             Box(Modifier.fillMaxWidth().height(pillHeight)) {
                 // Sample at the resting bounds, outside the drop transform. Typing, the
                 // keyboard and animation progress must never invalidate the picture.
@@ -410,10 +409,6 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
                         val p = progress().coerceAtLeast(0f)
                         shape = pillShape
                         clip = true
-                        if (still) {
-                            alpha = OverlayBack.unpreviewed(p)
-                            return@graphicsLayer
-                        }
                         val growth = spotlightWidthGrowth(p)
                         val dotScaleX = (dotPx / size.width).coerceAtMost(1f)
                         val dotScaleY = (dotPx / size.height).coerceAtMost(1f)
@@ -423,7 +418,7 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
                         scaleX = dotScaleX + (1f - dotScaleX) * growth
                         scaleY = dotScaleY + (1f - dotScaleY) * spotlightHeightGrowth(p)
                     }.testTag("spotlight-pill")
-                    .spotlightCapsuleGlass(baked, solidGlass, still, active, progress)
+                    .spotlightCapsuleGlass(baked, solidGlass, active, progress)
                     .then(if (solidGlass) Modifier.border(TwinGlass.edge, pillShape) else Modifier)
                     // The whole capsule is the tap target, not just the text line.
                     .clickable(remember { MutableInteractionSource() }, null) { fieldScope.launch { raiseKeyboard() } }
@@ -487,8 +482,7 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
                     .graphicsLayer {
                         val p = progress().coerceAtLeast(0f)
                         val fade = OverlayBack.unpreviewed(p)
-                        alpha = if (still) fade else ((fade - .05f) / .78f).coerceIn(0f, 1f)
-                        if (still) return@graphicsLayer
+                        alpha = ((fade - .05f) / .78f).coerceIn(0f, 1f)
                         transformOrigin = TransformOrigin(.5f, 0f)
                         translationY = spotlightOffsetY(p, travel)
                         scaleX = spotlightPanelScale(p)

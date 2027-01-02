@@ -50,11 +50,7 @@ internal object TweakOptions {
                 "subtle" to R.string.tweak_opt_subtle, "standard" to R.string.standard, "strong" to R.string.tweak_opt_strong), "standard"),
             TweakOption.Toggle("tick", R.string.tweak_opt_tick, on = true),
         ),
-        // ColorFlow's place: the Now Playing card. On is what it always did.
-        "tintMedia" to listOf(
-            TweakOption.Toggle("card", R.string.tweak_opt_music_card, on = true),
-        ),
-        // Palette: notification card colors and the app shortcut menu.
+        // Palette colors the app shortcut menu.
         "tintNotifications" to listOf(
             TweakOption.Toggle("appMenu", R.string.tweak_opt_app_menu, on = true),
         ),

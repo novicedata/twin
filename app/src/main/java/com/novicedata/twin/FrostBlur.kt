@@ -2,21 +2,7 @@ package com.novicedata.twin
 
 import android.graphics.Bitmap
 
-/**
- * The blur behind Twin's panels over another app, on a phone whose system will not blur windows. The screen picture is taken once, before the
- * panel exists, shrunk at once (so the full-size picture is dropped), blurred with a few cheap box passes off the main thread, and then drawn as an ordinary
- * image that the panel fades in: nothing is blurred per frame, so nothing can stutter. Small enough to be a few hundred kilobytes, never saved or sent.
- */
 internal object FrostBlur {
-    /** The longest side of the blurred picture, in pixels: the panel stretches it to the screen, and the stretch is part of the softness. */
-    const val MAX_SIDE = 160
-    const val RADIUS = 3
-    const val PASSES = 3
-
-    /** [source] shrunk by halves (which averages, so the picture stays clean) until its longest side is at most [maxSide], then blurred. [source] must be a software bitmap. */
-    fun blurred(source: Bitmap, maxSide: Int = MAX_SIDE, radius: Int = RADIUS, passes: Int = PASSES): Bitmap =
-        filtered(source, maxSide) { pixels, w, h -> boxBlur(pixels, w, h, radius, passes) }
-
     internal inline fun filtered(source: Bitmap, maxSide: Int, filter: (IntArray, Int, Int) -> Unit): Bitmap {
         var current = source
         while (maxOf(current.width, current.height) > maxSide * 2) {

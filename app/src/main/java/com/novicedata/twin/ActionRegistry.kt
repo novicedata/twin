@@ -113,7 +113,7 @@ internal class ActionRegistry(specs: List<ActionSpec>) {
             label = action.label,
             risk = when (action) {
                 TwinAction.LOCK, TwinAction.SCREENSHOT -> OperationRisk.DISRUPTIVE
-                TwinAction.SPOTLIGHT, TwinAction.CONTROL_CENTER -> OperationRisk.OBSERVE
+                TwinAction.SPOTLIGHT -> OperationRisk.OBSERVE
                 else -> OperationRisk.REVERSIBLE
             },
             needs = when (action) {

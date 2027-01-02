@@ -20,28 +20,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 
-/**
- * Where a person is coming from, which is how setup starts Twin: it sets the experience profile (what Twin does) and
- * the icon shape (how it looks) and nothing else, every one an ordinary setting that stays changeable. It is not a mode
- * and not saved on its own: [LauncherState.startingPoint] reads it back from the settings, so Settings can never disagree.
- */
 internal enum class StartingPoint(
-    val profile: ExperienceProfile,
     val shape: IconShape,
     @androidx.annotation.StringRes val label: Int,
     @androidx.annotation.StringRes val detail: Int,
 ) {
-    IPHONE(ExperienceProfile.TWIN, IconShape.DEFAULT, R.string.starting_iphone, R.string.starting_iphone_detail),
-    ANDROID(ExperienceProfile.ANDROID_STYLE, IconShape.CIRCLE, R.string.starting_android, R.string.starting_android_detail),
+    IPHONE(IconShape.DEFAULT, R.string.starting_iphone, R.string.starting_iphone_detail),
+    ANDROID(IconShape.CIRCLE, R.string.starting_android, R.string.starting_android_detail),
 }
 
-/** [point]'s settings applied: its profile, then its icon shape. Everything else is left alone. */
+/** Only the icon shape changes. */
 internal fun LauncherState.withStartingPoint(point: StartingPoint): LauncherState =
-    withProfile(point.profile).copy(iconShape = point.shape)
+    copy(iconShape = point.shape)
 
 /** The starting point these settings match, or null when they were changed to something else (the person's own mix). */
 internal fun LauncherState.startingPoint(): StartingPoint? =
-    StartingPoint.entries.firstOrNull { profile() == it.profile && iconShape == it.shape }
+    StartingPoint.entries.firstOrNull { iconShape == it.shape }
 
 /** What setup tells the person about getting around, from how Android is set up. */
 internal enum class NavigationTip { GESTURES, BUTTONS;

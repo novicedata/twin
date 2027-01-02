@@ -26,7 +26,6 @@ class SettingsBackupTest {
             context.getSharedPreferences(file, Context.MODE_PRIVATE).edit().clear().commit()
         }
         File(context.filesDir, "app-icons").deleteRecursively()
-        File(context.filesDir, "simple_restore.json").delete()
     }
 
     private fun prefs(file: String) = context.getSharedPreferences(file, Context.MODE_PRIVATE)
@@ -136,25 +135,16 @@ class SettingsBackupTest {
         assertTrue(prefs("appearance").all.isEmpty())
     }
 
-    @Test fun `custom icon pictures and the Simple settings travel without the obsolete layout`() {
+    @Test fun `custom icon pictures travel with settings`() {
         val name = "0123456789abcdef0123456789abcdef01234567.png"
         val dir = File(context.filesDir, "app-icons").apply { mkdirs() }
         File(dir, name).writeBytes(byteArrayOf(1, 2, 3, 4))
-        val old = """{"version":1,"layout":{"dock":["app"]},"settings":{}}"""
-        File(context.filesDir, "simple_restore.json").writeText(old)
         val settings = encodeFullSettings(context)
-        assertFalse(JSONObject(settings.getString("simpleRestore")).has("layout"))
-        settings.put("simpleRestore", old)
         File(dir, name).delete()
-        File(context.filesDir, "simple_restore.json").delete()
 
         restoreFullSettings(context, settings)
 
         assertEquals(listOf<Byte>(1, 2, 3, 4), File(dir, name).readBytes().toList())
-        val restored = JSONObject(File(context.filesDir, "simple_restore.json").readText())
-        assertEquals(1, restored.getInt("version"))
-        assertTrue(restored.has("settings"))
-        assertFalse(restored.has("layout"))
     }
 
     @Test fun `an unknown store or picture name is refused, not written`() {
@@ -189,7 +179,7 @@ class SettingsBackupTest {
             .put("prefs", JSONObject()
                 .put("folio", JSONObject().put("fold_open_ms", encodeSettingsValue(480f))
                     .put("supporter_code", encodeSettingsValue("SECRET")))
-                .put("folio_motion", JSONObject().put("reduce", encodeSettingsValue(true)))
+                .put("folio_motion", JSONObject()).put("twin_motion", JSONObject()).put("simple_mode", JSONObject())
                 .put("appearance", JSONObject().put("accent", encodeSettingsValue("FOLIO_TEAL"))))
             .put("launcherState", JSONObject()
                 .put("folioPanels", false)
@@ -200,12 +190,11 @@ class SettingsBackupTest {
 
         assertEquals(480f, prefs("twin").getFloat("fold_open_ms", 0f))
         assertNull(prefs("twin").getString("supporter_code", null))
-        assertTrue(prefs("twin_motion").getBoolean("reduce", false))
+        assertTrue(prefs("twin_motion").all.isEmpty())
         assertEquals("TWIN_TEAL", prefs("appearance").getString("accent", null))
         assertTrue(prefs("folio").all.isEmpty())
         assertTrue(prefs("folio_motion").all.isEmpty())
         val state = JSONObject(prefs("launcher").getString("state", "{}"))
-        assertEquals(false, state.getBoolean("twinPanels"))
         assertFalse(state.has("folioPanels"))
         // `pinned` is a layout key: the layout half restores it, so the settings overlay leaves it alone.
         assertFalse(state.has("pinned"))

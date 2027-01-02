@@ -25,7 +25,7 @@ enum class TwinTrigger(@androidx.annotation.StringRes val label: Int, val gestur
 }
 
 enum class TwinAction(@androidx.annotation.StringRes val label: Int) {
-    NONE(R.string.nothing), SPOTLIGHT(R.string.spotlight), CONTROL_CENTER(R.string.control_center),
+    NONE(R.string.nothing), SPOTLIGHT(R.string.spotlight),
     LOCK(R.string.lock_screen), SCREENSHOT(R.string.screenshot), TORCH(R.string.flashlight), DND_ON(R.string.do_not_disturb_on), DND_OFF(R.string.do_not_disturb_off),
     FOCUS_SLEEP(R.string.sleep_focus_on_off), FOCUS_WORK(R.string.work_focus_on_off), FOCUS_PERSONAL(R.string.personal_focus_on_off), FOCUS_OFF(R.string.turn_off_focus),
 }
@@ -33,8 +33,6 @@ enum class TwinAction(@androidx.annotation.StringRes val label: Int) {
 internal object TwinActions {
     /** The launcher activity while it exists, so on-screen actions open in place. */
     @Volatile var home: WeakReference<MainActivity>? = null
-    /** A panel to open when Home next resumes (for actions run while another app is in front). */
-    @Volatile var pendingPanel: ShadePanel? = null
 
     fun actionFor(context: Context, trigger: TwinTrigger): TwinAction = runCatching {
         val saved = JSONObject(context.getSharedPreferences(SettingKeys.PREFS, 0).getString(SettingKeys.STATE, "{}") ?: "{}")
@@ -59,8 +57,7 @@ internal object TwinActions {
     fun perform(context: Context, action: TwinAction): Boolean {
         when (action) {
             TwinAction.NONE -> Unit
-            TwinAction.SPOTLIGHT -> showOnHome(context, ShadePanel.SEARCH)
-            TwinAction.CONTROL_CENTER -> showOnHome(context, ShadePanel.QUICK_SETTINGS)
+            TwinAction.SPOTLIGHT -> showSpotlight(context)
             TwinAction.LOCK -> return SystemShadeAccessibilityService.global(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
             TwinAction.SCREENSHOT -> return SystemShadeAccessibilityService.global(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT)
             TwinAction.TORCH -> return runCatching {
@@ -90,10 +87,10 @@ internal object TwinActions {
         return true
     }
 
-    private fun showOnHome(context: Context, panel: ShadePanel) {
+    private fun showSpotlight(context: Context) {
         val activity = home?.get()
-        if (activity != null && TwinForeground.visible.value) { activity.showPanel(panel); return }
-        pendingPanel = panel
+        if (activity != null && TwinForeground.visible.value) { activity.openSpotlight(); return }
+        SpotlightRequest.request()
         runCatching { context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 }

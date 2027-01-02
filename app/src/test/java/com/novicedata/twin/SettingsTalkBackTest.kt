@@ -53,7 +53,7 @@ class SettingsTalkBackTest {
         compose.setContent {
             Column {
                 TweakRow(Icons.Rounded.Settings, TwinColors.Value.Gray, "General", "open", selected = true, chevron = false) {}
-                TweakRow(Icons.Rounded.Settings, TwinColors.Value.Gray, "Accessibility", "other", selected = false, chevron = false) {}
+                TweakRow(Icons.Rounded.Settings, TwinColors.Value.Gray, "Wallpaper", "other", selected = false, chevron = false) {}
             }
         }
         compose.onNodeWithTag("open").assertIsSelected()

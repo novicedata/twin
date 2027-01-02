@@ -1,17 +1,9 @@
 package com.novicedata.twin
 
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.lifecycle.ViewModelProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -95,6 +87,14 @@ class RailPagerGestureIntegrationTest {
         assertEquals(beforeWidgetBindings, model.state.value.widgetPlacements.map { it.slot to it.id })
     }
 
+    @Test fun homeSwipeDownOpensSpotlight() {
+        readyOnLastHomePage()
+        compose.onNodeWithTag("app-pager").performTouchInput {
+            swipe(center, center + Offset(0f, height * .3f))
+        }
+        compose.runOnIdle { assertTrue(compose.activity.spotlightVisible.value) }
+    }
+
     @Test fun googleSearchSettingStaysAndNoRailSearchButtonStands() {
         readyOnLastHomePage()
         compose.onNodeWithTag("settings").assertDoesNotExist()
@@ -108,37 +108,5 @@ class RailPagerGestureIntegrationTest {
         // The rail's Search button is gone (27.b.8.7.1) — the setting above now serves only the
         // page strip's search pill, and no "search" node stands at the rail's foot any more.
         compose.onNodeWithTag("search").assertDoesNotExist()
-    }
-}
-
-class DownwardRailGestureIntegrationTest {
-    @get:Rule val compose = createComposeRule()
-
-    @Test fun physicalDownSwipesUseTheInitialSeventyThirtySplit() {
-        val opened = mutableStateListOf<ShadePanel>()
-        compose.setContent {
-            val pager = rememberPagerState(pageCount = { 2 })
-            val limits = androidx.compose.runtime.remember(pager) { PageGestureLimits(pager) }
-            Box(Modifier.fillMaxSize().onePageGestures(pager, limits, onDownwardSwipe = opened::add)
-                .testTag("shade-gesture-harness")) {
-                HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = false) { }
-            }
-        }
-        fun swipeDownAt(startX: (Float) -> Float) {
-            compose.onNodeWithTag("shade-gesture-harness").performTouchInput {
-                val start = Offset(startX(width.toFloat()), height * .2f)
-                down(start)
-                moveTo(start + Offset(0f, height * .3f), 180)
-                up()
-            }
-            compose.waitForIdle()
-        }
-
-        swipeDownAt { it * .69f }
-        swipeDownAt { kotlin.math.ceil(it * .7f) + 1f }
-        assertEquals(listOf(ShadePanel.NOTIFICATIONS, ShadePanel.QUICK_SETTINGS), opened.toList())
-        assertEquals(ShadePanel.NOTIFICATIONS, shadePanelForStart(49.9f, 10f, 100f, 20f))
-        assertEquals(ShadePanel.QUICK_SETTINGS, shadePanelForStart(50f, 10f, 100f, 20f))
-        assertEquals(ShadePanel.SEARCH, shadePanelForStart(10f, 20f, 100f, 20f))
     }
 }

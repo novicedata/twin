@@ -106,7 +106,7 @@ internal class SettingsScroll(private var page: CustomizationPage, offset: Int) 
     }
 }
 
-internal enum class CustomizationPage { OVERVIEW, WALLPAPER, HOME, STATUS, GESTURES, FOLD, BACKUP, HELP, SIDE_KEY, TWEAKS, TWEAK, ADVANCED, NOTIFICATIONS, SEARCH, TODAY, PERMISSIONS, FOCUS, FOCUS_MODE, THEMES, TWEAK_LIBRARY, SOFTWARE_UPDATE, LIBRARY_TWEAK, GENERAL, FOLD_TWEAK, ACCESSIBILITY, ICON_ACTIONS;
+internal enum class CustomizationPage { OVERVIEW, WALLPAPER, HOME, STATUS, GESTURES, FOLD, BACKUP, HELP, SIDE_KEY, TWEAKS, TWEAK, ADVANCED, SEARCH, TODAY, PERMISSIONS, FOCUS, FOCUS_MODE, THEMES, TWEAK_LIBRARY, SOFTWARE_UPDATE, LIBRARY_TWEAK, GENERAL, FOLD_TWEAK, ICON_ACTIONS;
 
     /** The page Back returns to: the nav bar button and the system Back gesture both use it. */
     val parent: CustomizationPage get() = when (this) {
@@ -140,14 +140,12 @@ internal enum class CustomizationPage { OVERVIEW, WALLPAPER, HOME, STATUS, GESTU
         THEMES -> R.string.themes
         TWEAK, LIBRARY_TWEAK, FOLD_TWEAK -> R.string.tweak
         ADVANCED -> R.string.advanced
-        NOTIFICATIONS -> R.string.notifications_control_center
         SEARCH -> R.string.search
         TODAY -> R.string.today_view
         PERMISSIONS -> R.string.privacy_permissions
         TWEAK_LIBRARY -> R.string.tweak_library
         SOFTWARE_UPDATE -> R.string.software_update
         GENERAL -> R.string.general
-        ACCESSIBILITY -> R.string.accessibility
     }
 }
 
@@ -179,7 +177,6 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
     onAppearanceManual: (String, Double, Double) -> Unit, onAppearanceDeviceLocation: () -> Unit,
     onAppearanceClear: () -> Unit, homePage: Int = 0,
     onShadeSetup: () -> Unit = {},
-    onEditControlCenter: () -> Unit = {},
 ) {
     var wide by rememberSaveable { mutableStateOf(initiallyWide) }
     // Which inner layout the layout sliders edit, when the upright one is separate.
@@ -227,8 +224,6 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                         val updateWaiting by SoftwareUpdate.status.collectAsStateWithLifecycle()
                         TweakRow(Icons.Rounded.Settings, TwinColors.Value.Gray, stringResource(R.string.general), "customization-general",
                             if (updateWaiting is SoftwareUpdate.Status.Available) "1" else null, selected = pick(CustomizationPage.GENERAL), chevron = !sidebar) { onPage(CustomizationPage.GENERAL) }
-                        MenuDivider()
-                        TweakRow(Icons.Rounded.Accessibility, TwinColors.Value.Blue, stringResource(R.string.accessibility), "customization-accessibility", selected = pick(CustomizationPage.ACCESSIBILITY), chevron = !sidebar) { onPage(CustomizationPage.ACCESSIBILITY) }
                     }
                     SheetGroupLabel(stringResource(R.string.settings_group_launcher))
                     SheetGroup {
@@ -247,8 +242,6 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                     }
                     SheetGroupLabel(stringResource(R.string.settings_group_extensions))
                     SheetGroup {
-                        TweakRow(Icons.Rounded.Notifications, TwinColors.Value.RedLight, stringResource(R.string.notifications_control_center), "customization-notifications", selected = pick(CustomizationPage.NOTIFICATIONS), chevron = !sidebar) { onPage(CustomizationPage.NOTIFICATIONS) }
-                        MenuDivider()
                         TweakRow(Icons.Rounded.DarkMode, TwinColors.Value.Indigo, stringResource(R.string.focus), "customization-focus",
                             state.focusModes.firstOrNull { it.id == state.activeFocus }?.name, selected = pick(CustomizationPage.FOCUS), chevron = !sidebar) { onPage(CustomizationPage.FOCUS) }
                         MenuDivider()
@@ -473,52 +466,14 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                     }
                     RecentDotsCard(state, model)
                 }
-                CustomizationPage.GESTURES, CustomizationPage.NOTIFICATIONS, CustomizationPage.SEARCH, CustomizationPage.TODAY -> {
+                CustomizationPage.GESTURES, CustomizationPage.SEARCH, CustomizationPage.TODAY -> {
                     if (page == CustomizationPage.GESTURES) SettingsCard(stringResource(R.string.gestures)) {
                         IosMenuRow(stringResource(R.string.animation_speed), MotionSpeed.entries.map { it to stringResource(it.label) }, state.motionSpeed, model::setMotionSpeed, tag = "motion-speed")
-                        IosMenuRow(stringResource(R.string.swipe_down_on_home), listOf("SPOTLIGHT" to stringResource(R.string.spotlight), "NOTIFICATIONS" to stringResource(R.string.notification_center), "OFF" to stringResource(R.string.nothing)),
-                            state.swipeDownHome, model::setSwipeDownHome, tag = "swipe-down-home")
                         IosMenuRow(stringResource(R.string.touch_and_hold), HoldDelay.entries.map { it to stringResource(it.label) }, state.holdDelay, model::setHoldDelay, tag = "hold-delay")
                         SettingsSwitch(stringResource(R.string.drag_page_dots_to_flip_pages), state.pageScrub, model::setPageScrub, "page-scrub-switch")
                         SettingsSwitch(stringResource(R.string.haptic_feedback), state.haptics, model::setHaptics, "haptics-switch")
-                        CardNote(stringResource(R.string.pull_down_from_the_top_left_for_notifica))
+                        CardNote(stringResource(R.string.home_swipe_hint))
                         CardNote(stringResource(R.string.touch_and_hold_note))
-                    }
-                    // One page for the panels: the on/off switch and, when on, their options.
-                    if (page == CustomizationPage.NOTIFICATIONS) {
-                    val ccV2 = FeatureGate.CC_SETTINGS_V2.isOpen(androidx.compose.ui.platform.LocalContext.current)
-                    SettingsCard(stringResource(R.string.panels)) {
-                        SettingsSwitch(stringResource(R.string.iphone_style_control_center_and_notifica), state.twinPanels, model::setTwinPanels, "twin-panels-switch")
-                        if (state.twinPanels) {
-                        CustomizationSlider(stringResource(R.string.background_blur), "${(state.panelBlur * 100).toInt()}%", state.panelBlur, 0f..1f) { model.setPanelBlur(it) }
-                        SettingsSwitch(stringResource(R.string.shade_over_apps), state.shadeOverApps, model::setShadeOverApps, "shade-over-apps-switch")
-                        CardNote(stringResource(R.string.shade_over_apps_note))
-                        if (state.shadeOverApps) {
-                            SettingsSwitch(stringResource(R.string.shade_pull), state.shadePull, model::setShadePull, "shade-pull-switch")
-                            CardNote(stringResource(R.string.shade_pull_note))
-                            if (state.shadePull) {
-                                SettingsSwitch(stringResource(R.string.pull_tab), state.shadePullTab, model::setShadePullTab, "pull-tab-switch")
-                                CardNote(stringResource(R.string.pull_tab_note))
-                                val pullChoices = listOf(PullTarget.BOTH to stringResource(R.string.pull_target_both),
-                                    PullTarget.TWIN_NOTIFICATIONS to stringResource(R.string.pull_target_notifications),
-                                    PullTarget.TWIN_CONTROL_CENTER to stringResource(R.string.pull_target_control_center))
-                                IosMenuRow(stringResource(R.string.pull_target_title), pullChoices, state.pullTarget, model::setPullTarget, tag = "pull-target")
-                                CardNote(stringResource(R.string.pull_target_note))
-                            }
-                        }
-                        if (!ccV2) {
-                        IosMenuRow(stringResource(R.string.control_center_size), PanelSize.entries.map { it to stringResource(it.label) }, state.ccSize, model::setCcSize, tag = "cc-size")
-                        CcSizeNote()
-                        IosMenuRow(stringResource(R.string.control_center_look), CcLook.entries.map { it to stringResource(it.label) }, state.ccLook, model::setCcLook, tag = "cc-look")
-                        CardNote(stringResource(R.string.cc_look_note))
-                        // Side by side puts Control Center on the right itself, and a card sits under its own corner, so only Full screen can centre it.
-                        CcSideChoice(state, model)
-                        CardNote(stringResource(R.string.tip_tap_at_the_top_of_control_center_to))
-                        CardNote(stringResource(R.string.to_restyle_samsungs_own_pull_down_colors))
-                        }
-                        }
-                    }
-                    if (ccV2 && state.twinPanels) ControlCenterSettingsCards(state, model, onEditControlCenter)
                     }
                     if (page == CustomizationPage.SEARCH) SettingsCard(stringResource(R.string.spotlight)) {
                         IosMenuRow(stringResource(R.string.search_with_enter),
@@ -732,47 +687,6 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                         Modifier.padding(horizontal = TwinSpace.TINY.dp),
                     )
                 }
-                CustomizationPage.ACCESSIBILITY -> {
-                    SimpleExperienceCard(state, model)
-                    SettingsCard(null) {
-                        // Android's Remove animations already means no motion at all, so the switch shows on and waits.
-                        val removed = reduceMotionEnabled(androidx.compose.ui.platform.LocalContext.current)
-                        SettingsSwitch(stringResource(R.string.reduce_motion), state.reduceMotion || removed, model::setReduceMotion, "reduce-motion-switch", enabled = !removed)
-                        CardNote(stringResource(if (removed) R.string.reduce_motion_note_removed else R.string.reduce_motion_note))
-                        // The other half of "make Twin calmer": glass turns nearly solid. Android's high contrast does it too.
-                        SettingsSwitch(stringResource(R.string.reduce_transparency), state.reduceTransparency, model::setReduceTransparency, "reduce-transparency-switch")
-                        CardNote(stringResource(R.string.reduce_transparency_note))
-                    }
-                    // How Twin moves belongs with Reduce Motion: this one chooses the newer motion, that one calms it.
-                    if (TwinMotion.switchVisible(sheetContext)) SettingsCard(stringResource(R.string.motion_pass)) {
-                        SettingsSwitch(stringResource(R.string.motion_pass), TwinMotion.v2, { TwinMotion.setEnabled(sheetContext, it) }, "motion-pass-switch")
-                        CardNote(stringResource(R.string.motion_pass_note))
-                    }
-                    SettingsCard(null) {
-                        // For people who find the system's buttons too small, especially on the inner screen.
-                        SettingsSwitch(stringResource(R.string.big_buttons), state.buttonBar, { on ->
-                            model.setButtonBar(on); if (on && !SystemShadeAccessibilityService.isConnected()) onShadeSetup()
-                        }, "button-bar-switch")
-                        // The footer says what the switch does, so it shows while the switch is off too.
-                        CardNote(stringResource(R.string.big_back_home_and_recents_buttons_float))
-                        if (state.buttonBar) {
-                            IosMenuRow(stringResource(R.string.size), listOf(44f to stringResource(R.string.standard), 52f to stringResource(R.string.large), 60f to stringResource(R.string.extra_large)), state.buttonBarHeight,
-                                model::setButtonBarHeight, tag = "button-bar-size")
-                            IosMenuRow(stringResource(R.string.width), listOf(.36f to stringResource(R.string.compact), .5f to stringResource(R.string.half_the_screen), .7f to stringResource(R.string.wide)), state.buttonBarWidth,
-                                model::setButtonBarWidth, tag = "button-bar-width")
-                            IosMenuRow(stringResource(R.string.order), listOf(false to stringResource(R.string.recents_home_back), true to stringResource(R.string.back_home_recents)), state.buttonBarAndroidOrder,
-                                model::setButtonBarAndroidOrder, tag = "button-bar-order")
-                            IosMenuRow(stringResource(R.string.look), listOf(false to stringResource(R.string.dark_glass), true to stringResource(R.string.light_glass)), state.buttonBarLight,
-                                model::setButtonBarLight, tag = "button-bar-look")
-                            SettingsSwitch(stringResource(R.string.fade_when_idle), state.buttonBarFade, model::setButtonBarFade, "button-bar-fade-switch")
-                            val buttonContext = androidx.compose.ui.platform.LocalContext.current
-                            CardAction(stringResource(R.string.put_the_buttons_back_at_the_bottom), onClick = { ButtonBarPosition.reset(buttonContext) })
-                            CardNote(stringResource(R.string.long_press_and_drag_the_bar_to_move_it_u))
-                            if (!gestureNavigation(androidx.compose.ui.platform.LocalContext.current))
-                                CardNote(stringResource(R.string.android_s_three_buttons_are_on_so_you_ll))
-                        }
-                    }
-                }
                 CustomizationPage.SIDE_KEY -> SideKeyPage()
                 CustomizationPage.GENERAL -> {
                     SheetGroup {
@@ -936,14 +850,13 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
             }
         }
         if (!tiled) {
-            val reduceMotion = LocalReduceMotion.current
             androidx.compose.animation.AnimatedVisibility(sidebarOpen, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
                 Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = .4f))
                     .clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { sidebarOpen = false })
             }
             androidx.compose.animation.AnimatedVisibility(sidebarOpen,
-                enter = if (reduceMotion) androidx.compose.animation.fadeIn() else androidx.compose.animation.slideInHorizontally { -it },
-                exit = if (reduceMotion) androidx.compose.animation.fadeOut() else androidx.compose.animation.slideOutHorizontally { -it }) {
+                enter = androidx.compose.animation.slideInHorizontally { -it },
+                exit = androidx.compose.animation.slideOutHorizontally { -it }) {
                 Box(Modifier.fillMaxHeight().background(TwinColors.SecondaryBackground)) { sidebar() }
             }
         }
@@ -1006,7 +919,7 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.twin), color = androidx.compose.ui.graphics.Color.White, fontSize = TwinType.TITLE3.sp, fontWeight = FontWeight.SemiBold)
-            Text(if (setupLeft > 0) pluralStringResource(R.plurals.setup_steps_left, setupLeft, setupLeft) else stringResource(R.string.home_panels_and_tweaks),
+            Text(if (setupLeft > 0) pluralStringResource(R.plurals.setup_steps_left, setupLeft, setupLeft) else stringResource(R.string.home_and_tweaks),
                 color = androidx.compose.ui.graphics.Color.White.copy(alpha = if (selected) .85f else .55f), fontSize = TwinType.COMPACT.sp)
         }
     }
@@ -1136,7 +1049,6 @@ internal val SettingsIndex: List<Triple<Int, Int, CustomizationPage>> = listOf(
     Triple(R.string.settings_background_wallpaper, R.string.settings_keywords_background_wallpaper, CustomizationPage.WALLPAPER),
     Triple(R.string.text_on_home, R.string.settings_keywords_text_on_home, CustomizationPage.WALLPAPER),
     Triple(R.string.status_ring_color, R.string.settings_keywords_status_ring_color, CustomizationPage.WALLPAPER),
-    Triple(R.string.settings_big_buttons_in_every_app, R.string.settings_keywords_big_buttons_in_every_app, CustomizationPage.ACCESSIBILITY),
     Triple(R.string.settings_dock_and_status_position, R.string.settings_keywords_dock_and_status_position, CustomizationPage.HOME),
     Triple(R.string.settings_rounded_screen_corners, R.string.settings_keywords_rounded_screen_corners, CustomizationPage.WALLPAPER),
     Triple(R.string.glass, R.string.settings_keywords_glass, CustomizationPage.WALLPAPER),
@@ -1144,7 +1056,6 @@ internal val SettingsIndex: List<Triple<Int, Int, CustomizationPage>> = listOf(
     Triple(R.string.software_update, R.string.settings_keywords_software_update, CustomizationPage.SOFTWARE_UPDATE),
     Triple(R.string.tweak_library, R.string.settings_keywords_tweak_library, CustomizationPage.TWEAK_LIBRARY),
     Triple(R.string.settings_animation_speed, R.string.settings_keywords_animation_speed, CustomizationPage.GESTURES),
-    Triple(R.string.reduce_motion, R.string.settings_keywords_reduce_motion, CustomizationPage.ACCESSIBILITY),
     Triple(R.string.settings_app_name_size, R.string.settings_keywords_app_name_size, CustomizationPage.STATUS),
     Triple(R.string.tint_glass_with_wallpaper_color, R.string.settings_keywords_tint_glass_with_wallpaper_color, CustomizationPage.WALLPAPER),
     Triple(R.string.dark_appearance_dims_wallpaper, R.string.settings_keywords_dark_appearance_dims_wallpaper, CustomizationPage.WALLPAPER),
@@ -1161,13 +1072,10 @@ internal val SettingsIndex: List<Triple<Int, Int, CustomizationPage>> = listOf(
     Triple(R.string.notification_badges, R.string.settings_keywords_notification_badges, CustomizationPage.STATUS),
     Triple(R.string.settings_live_clock_and_calendar_icons, R.string.settings_keywords_live_clock_and_calendar_icons, CustomizationPage.STATUS),
     Triple(R.string.settings_side_bar_status_bar, R.string.settings_keywords_side_bar_status_bar, CustomizationPage.STATUS),
-    Triple(R.string.notification_center, R.string.settings_keywords_notification_center, CustomizationPage.NOTIFICATIONS),
-    Triple(R.string.control_center, R.string.settings_keywords_control_center, CustomizationPage.NOTIFICATIONS),
     Triple(R.string.spotlight, R.string.settings_keywords_spotlight, CustomizationPage.SEARCH),
-    Triple(R.string.settings_search_button_swipe_down, R.string.settings_keywords_search_button_swipe_down, CustomizationPage.SEARCH),
+    Triple(R.string.settings_search_button, R.string.settings_keywords_search_button, CustomizationPage.SEARCH),
     Triple(R.string.settings_page_dots_haptics, R.string.settings_keywords_page_dots_haptics, CustomizationPage.GESTURES),
     Triple(R.string.settings_gestures_pull_downs, R.string.settings_keywords_gestures_pull_downs, CustomizationPage.GESTURES),
-    Triple(R.string.settings_swipe_down_on_home, R.string.settings_keywords_swipe_down_on_home, CustomizationPage.GESTURES),
     Triple(R.string.actions, R.string.settings_keywords_actions, CustomizationPage.GESTURES),
     Triple(R.string.side_key, R.string.settings_keywords_side_key, CustomizationPage.SIDE_KEY),
     Triple(R.string.fold_animation, R.string.settings_keywords_fold_animation, CustomizationPage.FOLD),
@@ -1197,13 +1105,6 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.unfolded_seamless_spacing to CustomizationPage.HOME,
     R.string.space_between_rows to CustomizationPage.HOME,
     R.string.status_height to CustomizationPage.HOME,
-    R.string.background_blur to CustomizationPage.NOTIFICATIONS,
-    R.string.iphone_style_control_center_and_notifica to CustomizationPage.NOTIFICATIONS,
-    R.string.shade_over_apps to CustomizationPage.NOTIFICATIONS,
-    R.string.shade_pull to CustomizationPage.NOTIFICATIONS,
-    R.string.pull_tab to CustomizationPage.NOTIFICATIONS,
-    R.string.pull_target_title to CustomizationPage.NOTIFICATIONS,
-    R.string.control_center_side to CustomizationPage.NOTIFICATIONS,
     R.string.glass_lab_apply to CustomizationPage.STATUS,
     R.string.glass_lab_compare to CustomizationPage.STATUS,
     R.string.glass_blur to CustomizationPage.STATUS,
@@ -1228,8 +1129,6 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.left_handed_layout_rail_on_the_left to CustomizationPage.STATUS,
     R.string.show_app_names to CustomizationPage.STATUS,
     R.string.show_status_in_the_rail to CustomizationPage.STATUS,
-    R.string.fade_when_idle to CustomizationPage.ACCESSIBILITY,
-    R.string.width to CustomizationPage.ACCESSIBILITY,
     R.string.drag_page_dots_to_flip_pages to CustomizationPage.GESTURES,
     R.string.icon_actions_title to CustomizationPage.GESTURES,
     R.string.touch_and_hold to CustomizationPage.GESTURES,
@@ -1245,7 +1144,6 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.twin_wallpaper_pick_portrait to CustomizationPage.WALLPAPER,
     R.string.twin_wallpaper_pick_landscape to CustomizationPage.WALLPAPER,
     R.string.twin_wallpaper_use_system to CustomizationPage.WALLPAPER,
-    R.string.reduce_transparency to CustomizationPage.ACCESSIBILITY,
     R.string.position to CustomizationPage.HOME,
     R.string.placement to CustomizationPage.HOME,
     R.string.when_unfolded to CustomizationPage.TODAY,
@@ -1263,7 +1161,6 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.clear_suggestions_history to CustomizationPage.SEARCH,
     R.string.animation_speed to CustomizationPage.GESTURES,
     R.string.haptic_feedback to CustomizationPage.GESTURES,
-    R.string.swipe_down_on_home to CustomizationPage.GESTURES,
     R.string.apps to CustomizationPage.HOME,
     R.string.columns to CustomizationPage.HOME,
     R.string.dock to CustomizationPage.HOME,
@@ -1276,20 +1173,6 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.icon_pack to CustomizationPage.STATUS,
     R.string.name_size to CustomizationPage.STATUS,
     R.string.shape to CustomizationPage.STATUS,
-    R.string.big_buttons to CustomizationPage.ACCESSIBILITY,
-    R.string.look to CustomizationPage.ACCESSIBILITY,
-    R.string.order to CustomizationPage.ACCESSIBILITY,
-    R.string.size to CustomizationPage.ACCESSIBILITY,
-    R.string.control_center_size to CustomizationPage.NOTIFICATIONS,
-    R.string.control_center_look to CustomizationPage.NOTIFICATIONS,
-    R.string.cc_media_page to CustomizationPage.NOTIFICATIONS,
-    R.string.cc_connectivity_page to CustomizationPage.NOTIFICATIONS,
-    R.string.cc_open_on to CustomizationPage.NOTIFICATIONS,
-    R.string.cc_slider_ticks to CustomizationPage.NOTIFICATIONS,
-    R.string.cc_close_after to CustomizationPage.NOTIFICATIONS,
-    R.string.cc_wifi_name to CustomizationPage.NOTIFICATIONS,
-    R.string.edit_controls to CustomizationPage.NOTIFICATIONS,
-    R.string.cc_reset to CustomizationPage.NOTIFICATIONS,
     R.string.suggestions to CustomizationPage.TODAY,
     R.string.rounded_corners to CustomizationPage.WALLPAPER,
     R.string.outline to CustomizationPage.WALLPAPER,
@@ -1307,7 +1190,6 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.check_for_updates to CustomizationPage.SOFTWARE_UPDATE,
     R.string.import_theme to CustomizationPage.THEMES,
     R.string.save_current_look_as_theme to CustomizationPage.THEMES,
-    R.string.put_the_buttons_back_at_the_bottom to CustomizationPage.ACCESSIBILITY,
     R.string.refresh_icons to CustomizationPage.STATUS,
     R.string.reset_fold_timing to CustomizationPage.FOLD,
     R.string.restore_from_backup to CustomizationPage.BACKUP,
@@ -1319,7 +1201,6 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.notification_access to CustomizationPage.PERMISSIONS,
     R.string.gestures_service_accessibility to CustomizationPage.PERMISSIONS,
     R.string.do_not_disturb_access to CustomizationPage.PERMISSIONS,
-    R.string.modify_system_settings to CustomizationPage.PERMISSIONS,
     R.string.usage_access_optional to CustomizationPage.PERMISSIONS,
     R.string.contacts to CustomizationPage.PERMISSIONS,
     R.string.digital_assistant to CustomizationPage.PERMISSIONS,
@@ -1337,7 +1218,6 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.performance_log to CustomizationPage.ADVANCED,
     R.string.performance_start to CustomizationPage.ADVANCED,
     R.string.performance_stop to CustomizationPage.ADVANCED,
-    R.string.motion_pass to CustomizationPage.ACCESSIBILITY,
     R.string.performance_copy to CustomizationPage.ADVANCED,
     R.string.performance_share to CustomizationPage.ADVANCED,
 )
@@ -1346,10 +1226,6 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
  * A search result scrolls to its row when it is a row: an entry with no keywords, or one with keywords whose title is also
  * a row (Folder background is found by "glass" or "blur" and is still one control further down its page).
  */
-/** The rows that exist only while [FeatureGate.CC_SETTINGS_V2] is open; search skips them until then. */
-internal val CC_SETTINGS_V2_ROWS: Set<Int> = setOf(R.string.cc_media_page, R.string.cc_connectivity_page, R.string.cc_open_on, R.string.cc_slider_ticks,
-    R.string.cc_close_after, R.string.cc_wifi_name, R.string.edit_controls, R.string.cc_reset)
-
 internal fun isRowEntry(title: Int, keywords: Int?): Boolean = keywords == null || SettingsRows.any { it.first == title }
 
 /**
@@ -1367,10 +1243,6 @@ internal fun availableSettingsEntries(context: android.content.Context): List<Tr
     return SettingsEntries.filter { it.first != R.string.widget_size || !FeatureGate.WIDGETS_FILL_ROWS.isOpen(context) }
             // Hinge detents are on the Fold page only while their gate is open, so search only finds them then.
             .filter { it.first != R.string.hinge_detents || FeatureGate.HINGE_DETENTS.isOpen(context) }
-            // The deeper Control Center rows are on the page only while their gate is open, so search only finds them then.
-            .filter { it.first !in CC_SETTINGS_V2_ROWS || FeatureGate.CC_SETTINGS_V2.isOpen(context) }
-            // The motion switch is only on the page while the pass is on trial, so search only finds it then.
-            .filter { it.first != R.string.motion_pass || TwinMotion.switchVisible(context) }
 }
 
 /**
@@ -1469,11 +1341,9 @@ internal fun searchableTweaks(context: android.content.Context): List<Pair<Tweak
             IslandListenerService.hasAccess(context)) { open(IslandListenerService.accessSettingsIntent(context)) },
         Perm(context.getString(R.string.gestures_service_accessibility), context.getString(R.string.gesture_service_usage),
             SystemShadeAccessibilityService.isConnected(), onShadeSetup),
-        Perm(context.getString(R.string.do_not_disturb_access), context.getString(R.string.focus_control_center_actions),
+        Perm(context.getString(R.string.do_not_disturb_access), context.getString(R.string.focus_actions_usage),
             context.getSystemService(android.app.NotificationManager::class.java).isNotificationPolicyAccessGranted) {
             open(android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) },
-        Perm(context.getString(R.string.modify_system_settings), context.getString(R.string.control_center_brightness_and_rotation_l), android.provider.Settings.System.canWrite(context)) {
-            open(android.content.Intent(android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS, android.net.Uri.parse("package:${context.packageName}"))) },
         Perm(context.getString(R.string.usage_access_optional), context.getString(R.string.usage_access_features), Suggestions.hasUsageAccess(context)) {
             open(Suggestions.usageAccessIntent(context)) },
         Perm(context.getString(R.string.contacts), context.getString(R.string.spotlight_contact_search), context.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) == android.content.pm.PackageManager.PERMISSION_GRANTED) { open(appSettings) },
@@ -2371,20 +2241,17 @@ internal fun twinIconBitmap(context: android.content.Context, size: Int = 216): 
     val current = presets.firstOrNull { (_, v) -> kotlin.math.abs(state.widgetGlass - v) < .005f && kotlin.math.abs(rail - v) < .005f }?.first ?: "CUSTOM"
     val solid = LocalSolidGlass.current
     SettingsCard(stringResource(R.string.glass)) {
-        if (!solid) IosMenuRow(stringResource(R.string.style), listOf("CLEAR" to stringResource(R.string.clear), "LIGHT" to stringResource(R.string.light), "FROSTED" to stringResource(R.string.frosted), "SOLID" to stringResource(R.string.solid)) +
+        IosMenuRow(stringResource(R.string.style), listOf("CLEAR" to stringResource(R.string.clear), "LIGHT" to stringResource(R.string.light), "FROSTED" to stringResource(R.string.frosted), "SOLID" to stringResource(R.string.solid)) +
             (if (current == "CUSTOM") listOf("CUSTOM" to stringResource(R.string.custom)) else emptyList()), current,
             { key -> presets.firstOrNull { it.first == key }?.let { model.setGlassPreset(it.second) } }, tag = "glass-style")
-        if (!solid) {
-            CustomizationSlider(stringResource(R.string.widgets), "${(state.widgetGlass * 100).toInt()}%", state.widgetGlass, 0f..0.8f, onChange = model::setWidgetGlass)
-            CustomizationSlider(stringResource(R.string.side_rail), "${(rail * 100).toInt()}%", rail, 0f..0.8f) { model.setStatusStyle(state.statusStyle.copy(railGlass = it)) }
-            CustomizationSlider(stringResource(R.string.outline), if (state.glassOutline < .01f) stringResource(R.string.off) else "${(state.glassOutline * 100).toInt()}%", state.glassOutline, 0f..0.5f, onChange = model::setGlassOutline)
-        }
+        CustomizationSlider(stringResource(R.string.widgets), "${(state.widgetGlass * 100).toInt()}%", state.widgetGlass, 0f..0.8f, onChange = model::setWidgetGlass)
+        CustomizationSlider(stringResource(R.string.side_rail), "${(rail * 100).toInt()}%", rail, 0f..0.8f) { model.setStatusStyle(state.statusStyle.copy(railGlass = it)) }
+        CustomizationSlider(stringResource(R.string.outline), if (state.glassOutline < .01f) stringResource(R.string.off) else "${(state.glassOutline * 100).toInt()}%", state.glassOutline, 0f..0.5f, onChange = model::setGlassOutline)
         // Clear ↔ Tinted, like iOS: all the way left is clear glass, the middle is Twin's usual wallpaper tint.
         val tint = if (state.tintedGlass) state.glassTint else 0f
         CustomizationSlider(stringResource(R.string.wallpaper_tint), when { tint < .01f -> stringResource(R.string.clear); tint > .99f -> stringResource(R.string.tinted); else -> "${(tint * 100).toInt()}%" },
             tint, 0f..1f, default = .5f, peek = true, onChange = model::setGlassTint)
-        CardNote(if (solid && !state.reduceTransparency) stringResource(R.string.glass_is_nearly_solid_because_android_s)
-            else if (solid) stringResource(R.string.glass_is_nearly_solid_turn_off_reduce_transparency)
+        CardNote(if (solid) stringResource(R.string.glass_is_nearly_solid_because_android_s)
             else stringResource(R.string.frost_is_how_see_through_widgets_and_the))
     }
 }

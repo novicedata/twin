@@ -35,7 +35,7 @@ internal object SettingsFocus {
 
     /**
      * The glow rises and falls once, the way a tapped row does on iOS, instead of appearing at full strength. One slow
-     * pulse, far from the three-a-second flash limit (WCAG 2.3.1), and it only changes opacity, so Reduce Motion keeps it.
+     * pulse, far from the three-a-second flash limit (WCAG 2.3.1), and it only changes opacity.
      */
     const val GLOW_PEAK = .28f
     const val GLOW_IN_MS = 180

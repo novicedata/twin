@@ -18,7 +18,7 @@ class TweakOptionsTest {
         assertEquals("standard", TweakOptions.value(none, "dockMagnify", "amount"))
         assertEquals(.38f, TweakOptions.magnifyAmount(none), 0f)
         assertTrue(TweakOptions.on(none, "dockMagnify", "tick"))
-        assertTrue(TweakOptions.on(none, "tintMedia", "card"))
+        assertTrue(TweakOptions.on(none, "tintNotifications", "appMenu"))
     }
 
     @Test fun `a changed option is read back, and the amounts are ordered`() {
@@ -26,7 +26,7 @@ class TweakOptionsTest {
         val strong = TweakOptions.set(none, "dockMagnify", "amount", "strong")
         assertTrue(TweakOptions.magnifyAmount(subtle) < TweakOptions.magnifyAmount(none))
         assertTrue(TweakOptions.magnifyAmount(none) < TweakOptions.magnifyAmount(strong))
-        assertFalse(TweakOptions.on(TweakOptions.set(none, "tintMedia", "card", TweakOptions.OFF), "tintMedia", "card"))
+        assertFalse(TweakOptions.on(TweakOptions.set(none, "tintNotifications", "appMenu", TweakOptions.OFF), "tintNotifications", "appMenu"))
     }
 
     @Test fun `setting the default stores nothing, so reset and never touched are the same`() {
@@ -45,14 +45,14 @@ class TweakOptionsTest {
 
     @Test fun `a save keeps its options, and one from a newer Twin loses only what this build does not know`() {
         val state = decodeLauncherState(
-            """{"tweakOptions":{"dockMagnify":{"amount":"strong","tick":"off","future":"x"},"someNewTweak":{"a":"b"},"tintMedia":{"card":"maybe"}}}""",
+            """{"tweakOptions":{"dockMagnify":{"amount":"strong","tick":"off","future":"x"},"someNewTweak":{"a":"b"},"tintNotifications":{"appMenu":"maybe"}}}""",
             legacyRaw = null)
         assertEquals(mapOf("dockMagnify" to mapOf("amount" to "strong", "tick" to "off")), state.tweakOptions)
         assertEquals("a save from before options has none", none, decodeLauncherState("{}", legacyRaw = null).tweakOptions)
     }
 
     @Test fun `every option has a default that is one of its own choices`() {
-        listOf("dockMagnify", "tintMedia", DUET_ID).flatMap { TweakOptions.of(it) }.forEach { option ->
+        listOf("dockMagnify", "tintNotifications", DUET_ID).flatMap { TweakOptions.of(it) }.forEach { option ->
             if (option is TweakOption.Choice) assertTrue("${option.id} default", option.choices.any { it.first == option.default })
             if (option is TweakOption.Toggle) assertTrue(option.default == TweakOptions.ON || option.default == TweakOptions.OFF)
         }

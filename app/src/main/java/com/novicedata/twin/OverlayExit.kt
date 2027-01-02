@@ -21,14 +21,13 @@ import kotlinx.coroutines.launch
 
 /**
  * Exits that match entrances (New motion): a page closed with Done slides back out, a form sheet drops back the way it
- * rose, an alert shrinks a little as it fades. Each runs on [TwinMotion.Firm]; under Reduce Motion it is a
- * [TwinMotion.FADE_MS] fade. With New motion off the close happens at once, as before.
+ * rose, an alert shrinks a little as it fades. Each runs on [TwinMotion.Firm].
  *
  * Like the entrances, an exit never leaves a surface behind: if frames stop (Twin behind a system screen) the close still
  * happens after [EXIT_TIMEOUT_MS], and if the caller keeps the surface after its close (a required alert) it comes back.
  */
 @Stable
-internal class OverlayExit(private val frames: CoroutineScope, val reduce: Boolean, private val uncoverFrames: Int = 0) {
+internal class OverlayExit(private val frames: CoroutineScope, private val uncoverFrames: Int = 0) {
     /** 0 while the surface is shown, 1 when it has left. Read it in drawing only. */
     val progress = Animatable(0f)
     /**
@@ -47,7 +46,7 @@ internal class OverlayExit(private val frames: CoroutineScope, val reduce: Boole
         leaving = true
         frames.launch {
             repeat(uncoverFrames) { withFrameNanos { } }
-            progress.animateTo(1f, if (reduce) tween(TwinMotion.FADE_MS) else TwinMotion.spring(TwinMotion.Firm, .01f))
+            progress.animateTo(1f, TwinMotion.spring(TwinMotion.Firm, .01f))
             end()
         }
         clock.launch { delay(EXIT_TIMEOUT_MS); end() }
@@ -71,9 +70,8 @@ internal val LocalOverlayExit = staticCompositionLocalOf<OverlayExit?> { null }
 
 @Composable
 internal fun rememberOverlayExit(uncoverFrames: Int = 0): OverlayExit {
-    val reduce = LocalReduceMotion.current
     val scope = rememberCoroutineScope()
-    val exit = remember { OverlayExit(scope, reduce, uncoverFrames) }
+    val exit = remember { OverlayExit(scope, uncoverFrames) }
     DisposableEffect(exit) { onDispose { exit.dispose() } }
     return exit
 }
@@ -112,12 +110,10 @@ internal object OverlayExits {
     /** How far a form sheet drops as it leaves, as a share of its height: the distance it rose. */
     const val FORM_DROP = .12f
 
-    /** A page slides back out to the trailing edge, in page widths; under Reduce Motion it stays put and fades. */
-    fun pageShift(exit: Float, reduce: Boolean) = if (reduce) 0f else exit
-    /** Opacity left: a page slides out whole, sheets and alerts fade as they go, and everything fades under Reduce Motion. */
-    fun alpha(exit: Float, fades: Boolean, reduce: Boolean) = if (fades || reduce) 1f - exit.coerceIn(0f, 1f) else 1f
-    fun formDrop(exit: Float, reduce: Boolean) = if (reduce) 0f else FORM_DROP * exit
-    fun alertScale(exit: Float, reduce: Boolean) = if (reduce) 1f else 1f - ALERT_SHRINK * exit.coerceIn(0f, 1f)
+    fun pageShift(exit: Float) = exit
+    fun alpha(exit: Float, fades: Boolean) = if (fades) 1f - exit.coerceIn(0f, 1f) else 1f
+    fun formDrop(exit: Float) = FORM_DROP * exit
+    fun alertScale(exit: Float) = 1f - ALERT_SHRINK * exit.coerceIn(0f, 1f)
     /** Home can stop drawing behind a page only while the page covers it completely and is not on its way out. */
     fun covering(slide: Float, exit: Float) = slide == 0f && exit == 0f
 }

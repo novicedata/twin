@@ -104,14 +104,9 @@ class DuetClipTest {
         assertEquals(DuetClip.lifted(.5f, 1f), DuetClip.lifted(.5f, 9f), 0f)
     }
 
-    @Test fun `the fades are longer than before, and keep their short length under Reduce Motion`() {
-        assertEquals(520f, unfoldFadeMs(true), 0f)
-        assertEquals(560f, coverFocusMs(true), 0f)
-        assertTrue(unfoldFadeMs(false) > unfoldFadeMs(true))
-        assertTrue(coverFocusMs(false) > coverFocusMs(true))
-        // About what the Duo clip takes (just under a second), and not so long that Home stays frosted.
-        assertTrue(unfoldFadeMs(false) in 800f..1100f)
-        assertTrue(coverFocusMs(false) in 700f..1000f)
+    @Test fun `the fold fades match the clip`() {
+        assertTrue(unfoldFadeMs() in 800f..1100f)
+        assertTrue(coverFocusMs() in 700f..1000f)
     }
 }
 
@@ -157,6 +152,5 @@ class DuetMotionTest {
 
     @Test fun `Duo Clip is the one new style that has a tilt response, on by default`() {
         assertEquals(1f, DuetStyles.CLIP.perspective, 0f)
-        assertEquals(0f, DuetStyles.reducedMotion(DuetStyles.CLIP).perspective, 0f)
     }
 }

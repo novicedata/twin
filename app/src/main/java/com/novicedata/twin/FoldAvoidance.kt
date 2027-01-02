@@ -139,8 +139,7 @@ internal fun FoldAvoidingBox(modifier: Modifier = Modifier, contentAlignment: Al
         val end by animateDpAsState(if (hinge?.vertical == true) trail else 0.dp, motion, label = "fold end")
         val top by animateDpAsState(if (hinge != null && !hinge.vertical) lead else 0.dp, motion, label = "fold top")
         val bottom by animateDpAsState(if (hinge != null && !hinge.vertical) trail else 0.dp, motion, label = "fold bottom")
-        // The spring dips a little under zero on its way back to the window's edge (its damping is .9), and padding throws on a negative
-        // value: opening the phone with Notification Center or Control Center up closed Twin ("Padding must be non-negative", 0.6.9.1).
+        // Avoid negative padding when the spring overshoots.
         Box(Modifier.fillMaxSize().padding(start = start.atLeastZero(), end = end.atLeastZero(), top = top.atLeastZero(), bottom = bottom.atLeastZero()),
             contentAlignment = contentAlignment, content = content)
     }

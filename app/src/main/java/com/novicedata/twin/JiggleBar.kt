@@ -153,9 +153,7 @@ internal fun BoxScope.JiggleBar(
     val barStripDp = if (barBoxTopPx < 0f) JIGGLE_BAR_LIFT else with(density) { barBoxTopPx.toDp() } + 6.dp
     SideEffect { homeEdit.barLift = barStripDp.coerceIn(0.dp, JIGGLE_BAR_LIFT) }
     androidx.compose.animation.AnimatedVisibility(homeEdit.active && sheet.isEmpty(),
-        // At the top in every posture, as on iOS, clear of the Dynamic Island. Unfolded it used to sit at the bottom beside
-        // the page dots and the Library button, where Edit, Undo and Redo crowded them. Unfolded, the pills gather at the
-        // pager's far end, away from the island at the middle of the top edge.
+        // In the unfolded layout the pills gather at the far end of the pager.
         Modifier.align(if (state.leftHanded) Alignment.TopEnd else Alignment.TopStart).width(pagerWidth)
             .onGloballyPositioned { onBarBoxTopChange(it.positionInWindow().y) }
             .then(if (geometry.expanded) Modifier.offset(y = -homeEdit.barLift) else Modifier),

@@ -24,8 +24,7 @@ internal fun startsCharging(wasCharging: Boolean?, status: Int, plugged: Int): B
 
 /**
  * The event triggers of [TwinActions] that come from the system: the cable going in, wired headphones plugged in,
- * a Bluetooth output connecting. All the island's event publishing that used to ride along here is gone; what is
- * left is only the listening, kept as small as the triggers need — the broadcasts and the audio callback, each
+ * a Bluetooth output connecting. The broadcasts and audio callback each
  * ending in [TwinActions.onTrigger] and nothing else.
  */
 class TriggerSignals private constructor(private val context: Context) {

@@ -282,7 +282,7 @@ class HomeGlassTest {
     @Test fun settledCapsuleKeepsTheTopBlackAndLightsOnlyTheBottomEdge() {
         compose.setContent {
             Box(Modifier.size(200.dp, 100.dp).testTag("gradient").background(Color.White)
-                .spotlightCapsuleGlass(null, solid = false, still = true, active = true) { .5f })
+                .spotlightCapsuleGlass(null, solid = false, active = true) { 1f })
         }
         val pixels = compose.onNodeWithTag("gradient").captureToImage().toPixelMap()
         val x = pixels.width / 2
@@ -313,7 +313,7 @@ class HomeGlassTest {
                     }
                 }) { Modifier.background(Color.Blue) }
                 Box(Modifier.matchParentSize()
-                    .spotlightCapsuleGlass(image, solid = false, still = false, active = true) { 1f })
+                    .spotlightCapsuleGlass(image, solid = false, active = true) { 1f })
             }
         }
         fun foot(): Color {

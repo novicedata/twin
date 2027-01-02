@@ -53,15 +53,14 @@ import androidx.compose.ui.unit.sp
 @Composable
 internal fun IosSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val haptic = LocalHapticFeedback.current
-    val reduce = LocalReduceMotion.current
     val track by animateColorAsState(if (checked) TwinColors.GreenLight else TwinColors.TrackOff, label = "switch track")
     val target = if (checked) 20.dp else 0.dp
-    val offset by animateDpAsState(target, TwinMotion.spring(TwinMotion.calm(TwinMotion.Control, LocalReduceMotion.current)), label = "switch thumb")
+    val offset by animateDpAsState(target, TwinMotion.spring(TwinMotion.Control), label = "switch thumb")
     // The thumb widens a little while a finger is on it and while it travels (motion pass), anchored to the side it came from.
     val source = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val squished = TwinMotion.v2 && !reduce && enabled && (pressed || offset != target)
-    val thumb by animateDpAsState(if (squished) 27.dp * SWITCH_SQUISH else 27.dp, TwinMotion.spring(TwinMotion.calm(TwinMotion.Quick, reduce)), label = "switch squish")
+    val squished = TwinMotion.v2 && enabled && (pressed || offset != target)
+    val thumb by animateDpAsState(if (squished) 27.dp * SWITCH_SQUISH else 27.dp, TwinMotion.spring(TwinMotion.Quick), label = "switch squish")
     Box(modifier.minimumInteractiveComponentSize()
         .toggleable(checked, interactionSource = source, indication = androidx.compose.foundation.LocalIndication.current,
             enabled = enabled, role = Role.Switch, onValueChange = {
@@ -255,27 +254,6 @@ internal object NoHaptics : androidx.compose.ui.hapticfeedback.HapticFeedback {
 }
 
 /**
- * iOS-style Reduce Motion: Twin's own switch (Settings › Accessibility) or Android's "Remove animations" (animator
- * duration scale 0). No wiggling, no sliding pages, no fold blur; surfaces fade in where they land ([rememberReducedFade])
- * and switches stop without overshoot ([TwinMotion.calm]). With Remove animations Compose also ends every animation at
- * once, so the fades show as cuts there, as Android asks. Read once per composition of the provider.
- */
-internal val LocalReduceMotion = androidx.compose.runtime.staticCompositionLocalOf { false }
-
-internal fun reduceMotionEnabled(context: android.content.Context): Boolean =
-    runCatching { android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }
-        .getOrDefault(1f) == 0f
-
-/**
- * Twin's own Reduce Motion switch (the saved settings), or Android's Remove animations: what MainActivity gives every screen.
- * For a window that is its own activity and so outside that composition.
- */
-internal fun reduceMotionPreferred(context: android.content.Context): Boolean =
-    reduceMotionEnabled(context) || runCatching {
-        org.json.JSONObject(context.getSharedPreferences(SettingKeys.PREFS, 0).getString(SettingKeys.STATE, "{}") ?: "{}").optBoolean("reduceMotion", false)
-    }.getOrDefault(false)
-
-/**
  * iOS pop-up button row (Settings' "Menu" style): the title on the left, the current choice on the right with ⌃⌄, and a
  * tap opens a compact menu of choices under it with a checkmark on the current one. Use for three or more choices.
  */
@@ -414,7 +392,7 @@ internal fun <T> IosSegmented(options: List<Pair<T, String>>, selected: T, onSel
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth().heightIn(min = SEGMENT_HEIGHT.dp).clip(RoundedCornerShape(TwinRadius.SEGMENT.dp))
         .background(Color.White.copy(alpha = .12f)).padding(TwinSpace.HAIR.dp).then(if (tag != null) Modifier.testTag(tag) else Modifier)) {
         val segment = maxWidth / options.size
-        val x by animateDpAsState(segment * index, TwinMotion.spring(TwinMotion.calm(TwinMotion.Control, LocalReduceMotion.current)), label = "segment")
+        val x by animateDpAsState(segment * index, TwinMotion.spring(TwinMotion.Control), label = "segment")
         // matchParentSize: the thumb is as tall as the track, whatever height the labels gave it.
         Box(Modifier.offset { androidx.compose.ui.unit.IntOffset(x.roundToPx(), 0) }.width(segment).matchParentSize()
             .shadow(2.dp, RoundedCornerShape(TwinRadius.SEGMENT_THUMB.dp)).clip(RoundedCornerShape(TwinRadius.SEGMENT_THUMB.dp)).background(TwinColors.SegmentThumb))

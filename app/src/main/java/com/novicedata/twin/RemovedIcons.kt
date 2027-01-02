@@ -46,7 +46,6 @@ import kotlin.math.roundToInt
  * Source of truth: the layout, which removes the icon at once and is not waiting for this (DYN-2). The picture here is a
  * copy of the icon left behind at its old place, drawn for a moment and then dropped; it holds no state anyone reads.
  * Persistent state: none.
- * Reduce Motion: no shrinking, only a fade over [TwinMotion.FADE_MS] (DYN-11).
  * When not visible: nothing runs (the copy lives only while it plays).
  * Animation owner: [RemovedIconsHost], placed once on Home behind the grid, so the emptied cell is clear for it.
  */
@@ -92,11 +91,10 @@ internal fun RemovedIconsHost(removed: RemovedIcons) {
 
 @Composable
 private fun RemovedIconView(icon: RemovedIcon, origin: Offset, onDone: () -> Unit) {
-    val reduceMotion = LocalReduceMotion.current
     val gone = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         // Quick is the answer to a touch; the icon goes the way it was told to, with no bounce to speak of.
-        val spec: AnimationSpec<Float> = if (reduceMotion) tween(TwinMotion.FADE_MS) else TwinMotion.spring<Float>(TwinMotion.Quick)
+        val spec: AnimationSpec<Float> = TwinMotion.spring<Float>(TwinMotion.Quick)
         gone.animateTo(1f, spec)
         onDone()
     }
@@ -107,7 +105,7 @@ private fun RemovedIconView(icon: RemovedIcon, origin: Offset, onDone: () -> Uni
             val progress = gone.value.coerceIn(0f, 1f)
             alpha = 1f - progress
             // Shrinks to nothing: the end of "going away" needs no number of its own.
-            if (!reduceMotion) { scaleX = 1f - progress; scaleY = 1f - progress }
+            scaleX = 1f - progress; scaleY = 1f - progress
         }
         // A copy is not a control: TalkBack has already heard the icon go.
         .clearAndSetSemantics { }) {

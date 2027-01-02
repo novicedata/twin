@@ -99,10 +99,10 @@ internal fun ProvideFolderJiggle(editing: Boolean, content: @Composable () -> Un
     CompositionLocalProvider(LocalJiggle provides jiggleClock(editing), content = content)
 }
 
-/** The shared wiggle phase while [active], null otherwise or under Reduce Motion. */
+/** The shared wiggle phase while [active], null otherwise. */
 @Composable
 private fun jiggleClock(active: Boolean): State<Float>? =
-    if (active && !LocalReduceMotion.current) {
+    if (active) {
         val transition = rememberInfiniteTransition(label = "jiggle")
         transition.animateFloat(0f, 1f, infiniteRepeatable(tween(280, easing = LinearEasing)), label = "jiggle phase")
     } else null
@@ -174,11 +174,9 @@ internal fun HomeSearchPill(onClick: () -> Unit) {
     }
 }
 
-/** Extra top inset for the jiggle bar when the Dynamic Island is on, so its pills don't sit under the island. */
-internal val JIGGLE_BAR_ISLAND_GAP = 8.dp
-/** Where the jiggle bar's bottom edge falls (top inset + 48dp touch height + a little air), for Home's first-row clearance. */
 internal val JIGGLE_BAR_ROW = 48.dp
-internal val JIGGLE_BAR_BOTTOM = JIGGLE_BAR_ISLAND_GAP + JIGGLE_BAR_ROW + 4.dp
+internal val JIGGLE_BAR_BOTTOM = 8.dp + JIGGLE_BAR_ROW + 4.dp
+internal val JIGGLE_BAR_BOTTOM_UNFOLDED = 44.dp - 26.dp
 /** The air between the unfolded bar's pills and the first row (a 12 dp gap). */
 internal val JIGGLE_BAR_GRID_GAP = 12.dp
 /**
@@ -186,19 +184,6 @@ internal val JIGGLE_BAR_GRID_GAP = 12.dp
  * the 26 dp that put the pills' bottom on the first row, and [JIGGLE_BAR_GRID_GAP] more so they clear it.
  */
 internal val JIGGLE_BAR_LIFT = 26.dp + JIGGLE_BAR_GRID_GAP
-/**
- * The same for the unfolded window, where the bar sits at the pager's far end with no island gap and only its pills' drawn bottom (the
- * 48 dp touch box is 16 dp taller than the pill) has to clear the first row: 2 dp top + 48 dp box - 8 dp of unused touch height + 2 dp air.
- */
-internal val JIGGLE_BAR_BOTTOM_UNFOLDED = 44.dp - 26.dp
-
-/**
- * How wide the unfolded edit bar's pills run from the pager's far end, in dp at the default text size (+, Edit, Undo, Redo, Done): the span
- * the island pill is tested against to see whether it sits over them (see [IslandFootprint]).
- */
-internal val JIGGLE_BAR_SPAN = 300.dp
-/** The air between the island pill and the bar's pills on either side of it. */
-internal val JIGGLE_BAR_ISLAND_SIDE_GAP = 8.dp
 /** How far Home's bottom controls drop in edit mode on the unfolded screen, so the last row's labels keep clear of them. */
 internal val JIGGLE_BAR_CONTROLS_DROP = 22.dp
 /**

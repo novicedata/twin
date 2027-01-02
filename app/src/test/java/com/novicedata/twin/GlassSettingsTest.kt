@@ -10,7 +10,7 @@ class GlassSettingsTest {
         assertEquals(.56f, LauncherState(glassTint = 1f).glassTintAmount, .001f)
     }
 
-    @Test fun `Reduce Transparency makes glass nearly solid without lowering stronger values`() {
+    @Test fun `Android high contrast makes glass nearly solid without lowering stronger values`() {
         val solid = LauncherState(widgetGlass = .1f, glassOutline = .05f).withSolidGlass()
         assertEquals(.9f, solid.widgetGlass, 0f); assertEquals(.45f, solid.glassOutline, 0f); assertEquals(.9f, solid.statusStyle.railGlass, 0f)
         assertEquals(.95f, LauncherState(widgetGlass = .95f).withSolidGlass().widgetGlass, 0f)

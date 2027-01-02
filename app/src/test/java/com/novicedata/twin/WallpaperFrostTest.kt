@@ -103,7 +103,6 @@ class WallpaperFrostTest {
         assertSame(cache.frostFor(cover), cache.bitmapFor(cover))
         val radius = WallpaperFrost.liveRadius(cache.frostFor(cover) != null, 32f)
         assertEquals(0f, radius, 0f)
-        assertFalse(panelBackdropSnapshotWanted(radius, false, false))
         cache.changed(null)
         assertNull(cache.frostFor(cover))
         assertNull(cache.originalFor(inner))

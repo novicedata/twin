@@ -27,7 +27,7 @@ class FoldBridgeActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Invisible and edge to edge with the status bar hidden, like Home underneath, so the cover
-        // screen doesn't flash a status bar (or hide the island) while this helper is on top.
+        // screen doesn't flash a status bar while this helper is on top.
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.TRANSPARENT

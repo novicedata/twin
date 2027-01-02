@@ -125,17 +125,15 @@ class CrackgateLogicTest {
 
     // Glitch plan
 
-    @Test fun `the plan is empty for reduce motion and for not glitchy`() {
+    @Test fun `the plan is empty when glitches are off`() {
         repeat(50) { seed ->
-            assertTrue(planCrackgateGlitches(Random(seed), reduceMotion = true, glitchy = true).isEmpty())
-            assertTrue(planCrackgateGlitches(Random(seed), reduceMotion = false, glitchy = false).isEmpty())
-            assertTrue(planCrackgateGlitches(Random(seed), reduceMotion = true, glitchy = false).isEmpty())
+            assertTrue(planCrackgateGlitches(Random(seed), glitchy = false).isEmpty())
         }
     }
 
     @Test fun `over 500 seeded plans the steps are few slow and never repeat`() {
         repeat(500) { seed ->
-            val plan = planCrackgateGlitches(Random(seed), reduceMotion = false, glitchy = true)
+            val plan = planCrackgateGlitches(Random(seed), glitchy = true)
             assertTrue("1 to $MAX_GLITCH_STEPS steps", plan.size in 1..MAX_GLITCH_STEPS)
             plan.forEach { assertTrue("delay ${it.delayMs}", it.delayMs in STEP_DELAY_MIN_MS..STEP_DELAY_MAX_MS) }
             plan.zipWithNext().forEach { (a, b) -> assertNotEquals(a.step, b.step) }
@@ -143,7 +141,7 @@ class CrackgateLogicTest {
     }
 
     @Test fun `the plans use every step and every length across seeds`() {
-        val plans = (0 until 500).map { planCrackgateGlitches(Random(it), reduceMotion = false, glitchy = true) }
+        val plans = (0 until 500).map { planCrackgateGlitches(Random(it), glitchy = true) }
         assertEquals((1..MAX_GLITCH_STEPS).toSet(), plans.map { it.size }.toSet())
         assertEquals(CrackgateStep.entries.toSet(), plans.flatten().map { it.step }.toSet())
     }

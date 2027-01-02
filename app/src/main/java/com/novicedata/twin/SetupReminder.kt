@@ -96,11 +96,10 @@ internal fun SetupReminderCard(isDefaultHome: Boolean, blocked: Boolean, onMakeD
     val background = if (dark) TwinColors.SecondaryBackground else TwinColors.LightBackground
     val primary = if (dark) Color.White else Color.Black
     val secondary = if (dark) TwinColors.SecondaryLabelOnDark else TwinColors.SecondaryLabelOnLight
-    val reduceMotion = LocalReduceMotion.current
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         AnimatedVisibility(visible,
-            enter = if (reduceMotion) fadeIn() else slideInVertically(TwinMotion.spring(TwinMotion.Settle)) { it } + fadeIn(),
-            exit = if (reduceMotion) fadeOut() else slideOutVertically { it } + fadeOut()) {
+            enter = slideInVertically(TwinMotion.spring(TwinMotion.Settle)) { it } + fadeIn(),
+            exit = slideOutVertically { it } + fadeOut()) {
             Column(Modifier.navigationBarsPadding().padding(TwinSpace.MEDIUM.dp).widthIn(max = 400.dp).fillMaxWidth()
                 .clip(RoundedCornerShape(TwinRadius.SHEET_TOP.dp)).background(background).padding(18.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite }.testTag("setup-reminder"),

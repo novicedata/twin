@@ -299,7 +299,7 @@ class LibrarySearchTest {
                 ('A'..'Z').map { AppEntry("$it", "$it", Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)) }
             }
             LibraryPage(LayoutScreen.COVER, 195.dp, 420.dp, 5.dp, null, apps, {}, true)
-            StatusRail(LocalDeviceStatus.current, Modifier.offset(397.dp, 124.dp).width(70.dp), island = {})
+            StatusRail(LocalDeviceStatus.current, Modifier.offset(397.dp, 124.dp).width(70.dp), notificationIcons = {})
         }
         val original = compose.onNodeWithTag("status-rail").getUnclippedBoundsInRoot()
         compose.onNodeWithTag("library-search-pill").performClick()
@@ -341,7 +341,7 @@ class LibrarySearchTest {
                 }
             }
             LibraryPage(screen, (cx + libraryGridDx(screen)).dp, cy.dp, 5.dp, null, apps, {}, true)
-            StatusRail(LocalDeviceStatus.current, Modifier.offset((cx + railDx - 35).dp, 70.dp).width(70.dp), island = {})
+            StatusRail(LocalDeviceStatus.current, Modifier.offset((cx + railDx - 35).dp, 70.dp).width(70.dp), notificationIcons = {})
         }
         compose.onNodeWithTag("library-search-pill").performClick()
         compose.waitUntil(10000) { compose.onAllNodesWithTag("library-index").fetchSemanticsNodes().isNotEmpty() }

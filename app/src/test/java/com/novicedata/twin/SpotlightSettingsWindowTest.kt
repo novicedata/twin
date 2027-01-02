@@ -81,11 +81,8 @@ class SpotlightSettingsWindowTest {
     fun pillAndPanelKeepTheirGapThroughTheDropAndRebound() {
         val state = withSuggestions()
         val progress = mutableStateOf(1f)
-        val still = mutableStateOf(false)
         compose.setContent {
-            CompositionLocalProvider(LocalReduceMotion provides still.value) {
-                SpotlightOverlay(true, { progress.value }, state, {}, {}, {})
-            }
+            SpotlightOverlay(true, { progress.value }, state, {}, {}, {})
         }
         fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val pill = bounds("spotlight-pill")
@@ -103,9 +100,6 @@ class SpotlightSettingsWindowTest {
             assertEquals("panel width at $p", panel.width * spotlightPanelScale(p), movingPanel.width, 1f)
             assertEquals("panel center at $p", panel.center.x, movingPanel.center.x, 1f)
         }
-        compose.runOnIdle { still.value = true; progress.value = .5f }
-        assertEquals(pill, bounds("spotlight-pill"))
-        assertEquals(panel, bounds("spotlight-panel"))
     }
 
     @Test @Config(qualifiers = "w475dp-h800dp")

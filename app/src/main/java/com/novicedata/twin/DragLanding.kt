@@ -20,9 +20,7 @@ import kotlinx.coroutines.launch
  * With the pass on, the copy under the finger starts exactly on the icon, centres on the finger while it is held (it used to
  * keep the spot that was grabbed, which left it trailing below the fingertip when the grab was above the icon's centre),
  * lifts the way a held icon does ([PressFeedback.LIFT], with its shadow), and on release flies from the finger's speed to wherever the icon now
- * lives, on [TwinMotion.Bounce], while the icon itself stays hidden in its cell until the copy arrives. Under Reduce Motion
- * nothing lifts or flies: the copy fades out where the finger let go as the icon fades in. With the pass off, a drag looks
- * exactly as it did before (a 66 dp copy centered under the finger that disappears on release).
+ * lives, on [TwinMotion.Bounce], while the icon itself stays hidden in its cell until the copy arrives.
  *
  * Positions are in the launcher root's pixels, the same space the drag copy is drawn in.
  */
@@ -37,14 +35,13 @@ internal class DragLanding {
     /** The copy's size in pixels: the icon's own size, so it starts exactly on top of it. */
     var size by mutableStateOf(0f)
         private set
-    private var reduced = false
     private var fly = true
     private var flight: Job? = null
     /** Where the launcher root sits in the window; icon bounds are recorded in window pixels. */
     var rootInWindow = Offset.Zero
     val position = Animatable(Offset.Zero, Offset.VectorConverter)
     val scale = Animatable(1f)
-    /** The copy's opacity; only below 1 while it fades out under Reduce Motion. */
+    /** The copy's opacity; only below 1 while it fades out. */
     val fade = Animatable(1f)
 
     /** The copy's top-left while the finger holds it: centred on the finger, so it never
@@ -64,26 +61,25 @@ internal class DragLanding {
      * A drag started. Uses the pass only when it is on and the app's icon is on screen to start from (Home or the dock);
      * anything else (a folder, a widget, an app pulled out of the Library or a folder) keeps the drag as it was.
      */
-    fun begin(scope: CoroutineScope, appId: String?, pointer: Offset, pass: Boolean, reduceMotion: Boolean) {
+    fun begin(scope: CoroutineScope, appId: String?, pointer: Offset, pass: Boolean) {
         val icon = appId?.let(IconBounds::of)
         if (icon == null) {
             drop()
             return
         }
         begin(scope, Rect(icon.left.toFloat(), icon.top.toFloat(), icon.right.toFloat(), icon.bottom.toFloat())
-            .translate(-rootInWindow), pointer, reduceMotion)
+            .translate(-rootInWindow), pointer)
         fly = pass
     }
 
-    fun begin(scope: CoroutineScope, icon: Rect, pointer: Offset, reduceMotion: Boolean) {
+    fun begin(scope: CoroutineScope, icon: Rect, pointer: Offset) {
         flight?.cancel(); flyingId = null
         lifted = true
         fly = true
-        reduced = reduceMotion
         size = icon.width
         scope.launch {
             fade.snapTo(1f); scale.snapTo(1f)
-            if (!reduceMotion) scale.animateTo(PressFeedback.LIFT, TwinMotion.spring(TwinMotion.Quick))
+            scale.animateTo(PressFeedback.LIFT, TwinMotion.spring(TwinMotion.Quick))
         }
     }
 
@@ -101,8 +97,8 @@ internal class DragLanding {
         val start = heldAt(pointer)
         flight = scope.launch {
             position.snapTo(start)
-            if (reduced || !fly) {
-                fade.animateTo(0f, tween(REDUCED_FADE_MS))
+            if (!fly) {
+                fade.animateTo(0f, tween(FADE_MS))
                 finish(); return@launch
             }
             launch { scale.animateTo(1f, TwinMotion.spring(TwinMotion.Quick)) }
@@ -128,19 +124,18 @@ internal class DragLanding {
 
     private fun finish() { flyingId = null; lifted = false }
 
-    /** How visible an app's own cell is: hidden while its copy is in the air, fading in under Reduce Motion. */
-    fun cellAlpha(appId: String) = cellAlpha(appId, flyingId, reduced, fade.value)
+    /** How visible an app's own cell is: hidden while its copy is in the air. */
+    fun cellAlpha(appId: String) = cellAlpha(appId, flyingId)
 
     private fun iconTopLeft(appId: String) = IconBounds.of(appId)?.let { Offset(it.left.toFloat(), it.top.toFloat()) - rootInWindow }
 
     companion object {
-        const val REDUCED_FADE_MS = 150
+        const val FADE_MS = 150
         /** Two seconds at 60 Hz; a Bounce landing settles in well under half that. */
         const val MAX_FLIGHT_FRAMES = 120
 
-        fun cellAlpha(appId: String, flyingId: String?, reduced: Boolean, copyAlpha: Float) = when {
+        fun cellAlpha(appId: String, flyingId: String?) = when {
             appId != flyingId -> 1f
-            reduced -> 1f - copyAlpha
             else -> 0f
         }
     }

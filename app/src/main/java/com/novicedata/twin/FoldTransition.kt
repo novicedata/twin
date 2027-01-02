@@ -60,7 +60,7 @@ import com.novicedata.twin.duet.DuetStyles
 @Composable
 fun FoldTransitionHost(enabled: Boolean = true, intensity: Float = 1f, stayAwake: Boolean = true,
     snapshotMorph: Boolean = false, haptics: Boolean = true, style: DuetStyle = DuetStyles.DEFAULT,
-    direction: com.novicedata.twin.duet.DuetDirection = com.novicedata.twin.duet.DuetDirection.BOTH, reduceMotion: Boolean = false,
+    direction: com.novicedata.twin.duet.DuetDirection = com.novicedata.twin.duet.DuetDirection.BOTH,
     content: @Composable () -> Unit) {
     // Which screen we're on, by size in both dimensions, so rotating the cover to landscape never looks like an unfold.
     val expanded = LocalConfiguration.current.fitsRegularHomeLayout()
@@ -78,7 +78,6 @@ fun FoldTransitionHost(enabled: Boolean = true, intensity: Float = 1f, stayAwake
     remember(fold) { foldStartsExpanded(hasHinge(context), expanded).also { fold.expanded = it } }
     fold.unfoldStart = style.startAt
     fold.coverByProgress = style.clip
-    fold.reduceMotion = reduceMotion
     // The screen's own corner radius, so a tilted pane and the slightly shrunk open screen have the panel's corners.
     // Read when a fold starts rather than at first composition: the window's insets (and so its rounded corners) can
     // arrive after the first frame, and a 0 kept from then would square off the panel's corners until the next switch.
@@ -198,14 +197,14 @@ fun FoldTransitionHost(enabled: Boolean = true, intensity: Float = 1f, stayAwake
     fun useMotion() = useBlurEffect()
     // Duo Clip blurs and shades the phone's wallpaper too, when All files access lets Twin read it (see PhoneWallpaperCopy.kt).
     val phoneWallpaper = rememberPhoneWallpaper(enabled && style.clip && context.asActivity()?.showsWallpaper == true)
-    // Duo Clip turns the glass with the phone while the fold plays; the sensor runs only then, and not at all with Tilt at zero or Reduce Motion on.
-    val tiltOn by androidx.compose.runtime.rememberUpdatedState(enabled && style.clip && style.perspective > 0f && !reduceMotion)
+    // Duo Clip turns the glass with the phone while the fold plays; the sensor runs only then, and not at all with Tilt at zero.
+    val tiltOn by androidx.compose.runtime.rememberUpdatedState(enabled && style.clip && style.perspective > 0f)
     LaunchedEffect(tilt) { androidx.compose.runtime.snapshotFlow { tiltOn && fold.expanded && useBlurEffect() && m > 0f }.collect { tilt.run(it) } }
-    // Fold motion (ripple, depth, light) on the open screen: follows m, both ways, off under Reduce Motion.
+    // Fold motion (ripple, depth, light) on the open screen: follows m, both ways.
     val motionOptions by rememberFoldMotionOptions(context)
     var hostSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
-    val motion = remember(motionOptions, rotation, hinge, hostSize, enabled, reduceMotion) {
-        if (!enabled || reduceMotion || !motionOptions.any || hostSize.width == 0) null
+    val motion = remember(motionOptions, rotation, hinge, hostSize, enabled) {
+        if (!enabled || !motionOptions.any || hostSize.width == 0) null
         else {
             val g = foldGeometry(rotation, hinge, hostSize.width.toFloat(), hostSize.height.toFloat())
             val extent = (if (g.horizontal) hostSize.height else hostSize.width).toFloat()
@@ -249,8 +248,8 @@ fun FoldTransitionHost(enabled: Boolean = true, intensity: Float = 1f, stayAwake
         // pictures don't line up, so the blur carries the transition on its own.
         if (snapshotMorph && morph < 1f && rotation == android.view.Surface.ROTATION_0) SnapshotMorph(fold.expanded, coverShot, innerShot) { morph }
         // A faint light along the hinge edge while the cover opens.
-        if (enabled && !fold.expanded && fold.opening && useBlurEffect() && !reduceMotion) androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-            val a = coverLightAlpha(m, false)
+        if (enabled && !fold.expanded && fold.opening && useBlurEffect()) androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val a = coverLightAlpha(m)
             if (a <= 0.002f) return@Canvas
             val light = Color.White.copy(alpha = a)
             val geometry = foldGeometry(rotation, hinge, size.width, size.height)
@@ -402,8 +401,6 @@ internal class FoldTimeline(context: Context) : SensorEventListener {
      * ten frames at the end (traced on the Fold8, 24 Nov 2026), and opening from the cover went from sharp to full blur in three or four.
      */
     var coverByProgress = false
-    /** With Reduce Motion on, the fades keep their short, plain lengths. */
-    var reduceMotion = false
     /** Which way the hinge last went: true once it starts opening or lands on the open screen, false once it folds. */
     var opening = true
         private set
@@ -534,7 +531,7 @@ internal class FoldTimeline(context: Context) : SensorEventListener {
         // Fold8 showed the panel lights only as the hinge is nearly flat, so a hinge-bound fade was over before it
         // was visible. The fade is a steady, fixed-length ease from the moment the panel is lit instead.
         expanded && litAt >= 0 -> {
-            val t = ((now - litAt) / unfoldFadeMs(reduceMotion)).coerceIn(0f, 1f)
+            val t = ((now - litAt) / unfoldFadeMs()).coerceIn(0f, 1f)
             if (t >= 1f) { litAt = -1L; flatAt = -1L; 0f }
             else {
                 val timed = unfoldStart * (1f - easeInOutSine(t))
@@ -600,7 +597,7 @@ internal class FoldTimeline(context: Context) : SensorEventListener {
 
         // Cover after folding: short focus-in.
         !expanded && coverLitAt >= 0 -> {
-            val t = ((now - coverLitAt) / coverFocusMs(reduceMotion)).coerceIn(0f, 1f)
+            val t = ((now - coverLitAt) / coverFocusMs()).coerceIn(0f, 1f)
             if (t >= 1f) { coverLitAt = -1L; 0f }
             else if (coverByProgress) com.novicedata.twin.duet.DuetClip.strength(coverClearProgress(t))
             else START_M_ON_COVER * (1f - easeInOutSine(t))
@@ -628,10 +625,10 @@ internal fun coverBuildAtAngle(angle: Float): Float =
 
 /**
  * A soft light along the cover's hinge edge while it opens: nothing at the start, strongest half way, gone by the handoff, like light
- * spilling out of the gap. Kept faint on purpose; none under Reduce Motion.
+ * spilling out of the gap. Kept faint on purpose.
  */
-internal fun coverLightAlpha(m: Float, reduceMotion: Boolean): Float =
-    if (reduceMotion) 0f else kotlin.math.sin(Math.PI.toFloat() * m.coerceIn(0f, 1f)) * COVER_LIGHT
+internal fun coverLightAlpha(m: Float): Float =
+    kotlin.math.sin(Math.PI.toFloat() * m.coerceIn(0f, 1f)) * COVER_LIGHT
 
 /** Which edge of the cover is the hinge edge: left in the natural orientation, bottom at 90, right at 180, top at 270 (as [foldGeometry]). */
 internal enum class CoverEdge { LEFT, RIGHT, TOP, BOTTOM }
@@ -644,13 +641,13 @@ internal fun coverHingeEdge(g: FoldGeometry): CoverEdge = when {
 
 /**
  * How long the open screen takes to come into focus once its panel lights. The Duo clip's own frost takes about a second to clear (traced
- * 24 Nov 2026: Twin's cleared in 0.65 s), so the fade is longer than it was; with Reduce Motion on it keeps the short, plain length.
+ * 24 Nov 2026: Twin's cleared in 0.65 s), so the fade is longer than it was.
  * Where the hinge angle is continuous, the angle still sets the pace and this only caps it (see [FoldTimeline.targetM]).
  */
-internal fun unfoldFadeMs(reduceMotion: Boolean): Float = if (reduceMotion) UNFOLD_FADE_MS else UNFOLD_FADE_LONG_MS
+internal fun unfoldFadeMs(): Float = UNFOLD_FADE_LONG_MS
 
 /** The same for the cover, which comes into focus after folding. */
-internal fun coverFocusMs(reduceMotion: Boolean): Float = if (reduceMotion) COVER_MS else COVER_FOCUS_LONG_MS
+internal fun coverFocusMs(): Float = COVER_FOCUS_LONG_MS
 
 /**
  * How much of a frame the timed fades should not count: the part over [FRAME_STEP_MAX_MS] for a hitch someone sees (traced on the Fold8,
@@ -688,7 +685,6 @@ private const val MORPH_FOLD_MS = 420f
 /** Inner panel lights around 120–135° on Z Fold: the cover half is still ~50° from flat. */
 private const val START_M_ON_UNFOLD = 1f
 /** Unfold fade length (the iPhone Duo reveal reads as ~half a second). */
-private const val UNFOLD_FADE_MS = 520f
 private const val UNFOLD_FADE_LONG_MS = 900f
 private const val COVER_FOCUS_LONG_MS = 820f
 /** Strongest whole-screen dim while folding. */
@@ -700,7 +696,6 @@ private const val FINISH_MS = 120f
 private const val STALL_MS = 900f
 /** Traced on the Fold8 (28 Sep 2026): at 380 ms with an ease-out, the cover had cleared before Samsung's own screen-on
  * fade was over, so nobody saw it. Longer, and held at first, it reads as the cover coming into focus. */
-private const val COVER_MS = 560f
 /** The cover lights right at closed, where the Duo outer screen is nearly clean: a light settle. */
 private const val START_M_ON_COVER = 1f
 private const val COVER_OPEN_MS = 300f

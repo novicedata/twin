@@ -80,18 +80,15 @@ internal fun snapPose(phase: Float): SnapPose {
 
 /**
  * The loading mark: two halves like a Fold's hinge that snap shut with a click and spring open again, forever. It stands in
- * for an indeterminate spinner where the wait has no known length. Animation Speed scales the loop. With Reduce Motion on
- * the halves stay apart and only fade slowly, so the screen still says it is working without moving.
+ * for an indeterminate spinner where the wait has no known length. Animation Speed scales the loop.
  *
  * [description] is read by TalkBack; leave it null where the surrounding row already says what is loading.
  */
 @Composable
 internal fun SnapLoader(modifier: Modifier = Modifier, size: Dp = 26.dp, color: Color = LocalAccent.current.ink, description: String? = null) {
-    val still = LocalReduceMotion.current
     val speed = MotionSpeed.current.factor
     val transition = rememberInfiniteTransition(label = "snap loader")
     val phase = transition.animateFloat(0f, 1f, infiniteRepeatable(tween((SNAP_LOOP_MS / speed).toInt(), easing = LinearEasing)), label = "snap phase")
-    val breathe = transition.animateFloat(.55f, 1f, infiniteRepeatable(tween(1600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "snap breathe")
     val soft = remember(color) { lerp(color, Color.White, .45f) }
     val a11y = Modifier.semantics {
         progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
@@ -99,8 +96,7 @@ internal fun SnapLoader(modifier: Modifier = Modifier, size: Dp = 26.dp, color: 
     }
     Canvas(modifier.size(size).then(a11y)) {
         val u = this.size.minDimension / 190f
-        val pose = if (still) SnapPose(gap = 20f, scaleX = 1f, scaleY = 1f, drop = 0f, ringAlpha = 0f, ringScale = 1f) else snapPose(phase.value)
-        val fade = if (still) breathe.value else 1f
+        val pose = snapPose(phase.value)
         val panelW = 68f * u; val panelH = 130f * u; val gap = pose.gap * u
         val cx = this.size.width / 2f; val cy = this.size.height / 2f
         if (pose.ringAlpha > 0f) {
@@ -123,8 +119,8 @@ internal fun SnapLoader(modifier: Modifier = Modifier, size: Dp = 26.dp, color: 
                     topRightCornerRadius = CornerRadius(if (outerLeft) small else big), bottomRightCornerRadius = CornerRadius(if (outerLeft) small else big),
                 ))
             }
-            drawPath(half(left, true), color.copy(alpha = fade))
-            drawPath(half(left + panelW + gap, false), soft.copy(alpha = fade))
+            drawPath(half(left, true), color)
+            drawPath(half(left + panelW + gap, false), soft)
         }
     }
 }

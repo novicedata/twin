@@ -27,7 +27,7 @@ class StringEdgeSpacesTest {
     }
 
     @Test fun `the gestures note and the backup note keep their space`() {
-        assertEquals(" ", EnglishStrings.get(R.string.twin_uses_it_to_open_notification_cente).takeLast(1))
+        assertEquals(" ", EnglishStrings.get(R.string.system_panel_setup_usage).takeLast(1))
         assertEquals(" ", EnglishStrings.get(R.string.save_the_current_home_layout_folders_wid).takeLast(1))
     }
 }

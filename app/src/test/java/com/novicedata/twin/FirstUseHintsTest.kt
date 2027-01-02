@@ -34,6 +34,6 @@ class FirstUseHintsTest {
         context.getSharedPreferences("first_use_hints", Context.MODE_PRIVATE).edit().clear().commit()
         FirstUseHints.arm(context)
         FirstUseHints.show(context, FirstUseHint.UNFOLD)
-        assertFalse("it was shown, as a toast now the island is gone, so it is not shown again", FirstUseHints.pending(context, FirstUseHint.UNFOLD))
+        assertFalse("it was shown, so it is not shown again", FirstUseHints.pending(context, FirstUseHint.UNFOLD))
     }
 }

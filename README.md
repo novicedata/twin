@@ -73,7 +73,7 @@ way of bringing that back:
   complex than I expected, but it's neat, so check it out (Settings › Icons & Side Bar › Badge color).
 - **Themes, and more on top.** I loved SnowBoard. Android already has icon packs and themes, so Twin builds on them
   with its own themes you can save and share.
-- **The iPhone Duo Side Bar.** The status bar, Dynamic Island and dock live on the right edge. Thanks to
+- **The iPhone Duo Side Bar.** The status bar and dock live on the right edge. Thanks to
   [DuoLauncher](https://github.com/jakesgoodapps/DuoLauncher), whose dev made it possible for me to build on top of their work.
 - **Left-handed mode and Spotlight.** Flip the Side Bar to the left, and search everything from Spotlight.
 - **Page effects and the fold.** Flipbook turns Home's pages in 3D as you swipe, inspired by Barrel, and the fold
@@ -95,16 +95,13 @@ There's a lot to this launcher, and it's fun. I hope you have as much fun with i
   <tr>
     <td align="center" width="33%"><img src="docs/images/twin-cover-home.webp" width="220" alt="Home on the cover screen: clock and date widgets, a four-column app grid, and the Side Bar with the status capsule and dock"><br><sub>Home and the Side Bar</sub></td>
     <td align="center" width="33%"><img src="docs/images/twin-cover-spotlight.webp" width="220" alt="Spotlight on the cover screen: a search field with Cancel and app suggestions"><br><sub>Spotlight</sub></td>
-    <td align="center" width="33%"><img src="docs/images/twin-cover-settings.webp" width="220" alt="Twin Settings on the cover screen: a Home preview, General and Accessibility, and the Launcher pages"><br><sub>iOS-style Settings</sub></td>
+    <td align="center" width="33%"><img src="docs/images/twin-cover-settings.webp" width="220" alt="Twin Settings on the cover screen: a Home preview, General, and the Launcher pages"><br><sub>iOS-style Settings</sub></td>
   </tr>
   <tr>
     <th colspan="3">Unfolded</th>
   </tr>
   <tr>
     <td align="center" colspan="3"><img src="docs/images/twin-inner-today.webp" width="640" alt="Today View on the unfolded screen: a search field, the date, and the clock and date widgets over the Blue Waves wallpaper"><br><sub>Today View, one page left of Home</sub></td>
-  </tr>
-  <tr>
-    <td align="center" colspan="3"><img src="docs/images/twin-inner-cc.webp" width="640" alt="Control Center on the unfolded screen: connectivity toggles, a music player, Focus, brightness and volume sliders, and quick controls"><br><sub>Control Center</sub></td>
   </tr>
   <tr>
     <td align="center" colspan="3"><img src="docs/images/twin-inner-settings.webp" width="640" alt="Settings in split view on the unfolded screen: the sidebar on the left and the Wallpaper &amp; Appearance page with a live Home preview on the right"><br><sub>Settings in split view, like iPad</sub></td>
@@ -130,8 +127,8 @@ There's a lot to this launcher, and it's fun. I hope you have as much fun with i
 - Bigger screens draw everything bigger, like iPad, instead of a tiny phone layout in the middle.
 
 **The iOS stuff**
-- Side Bar with the status bar, a Dynamic Island that wraps the camera, and the dock.
-- Notification Center, Control Center, Spotlight, Today View, Smart Stacks and the widget gallery.
+- Side Bar with status indicators, notification icons and the dock.
+- Android notifications and Quick Settings, Spotlight, Today View, Smart Stacks and the widget gallery.
 - Jiggle mode, folders, Icon Stacks, per-page icon size and labels.
 - Clear Badge from an app's long-press menu.
 - Focus modes with schedules and the Home pages you want to see.
@@ -173,8 +170,8 @@ There's a lot to this launcher, and it's fun. I hope you have as much fun with i
 Android doesn't allow everything iOS does, so a few things work differently:
 
 - **Lock screen:** Twin can't replace Android's lock screen. The Lock Cover shows after you unlock.
-- **Status Bar in other apps:** Android doesn't let an app reserve space inside other apps, so the Side Bar status stays on Home. The Dynamic Island and dock can float over other apps with the gestures service.
-- **Pull-down panels:** opening Notification Center and Control Center from the top corners needs Twin's accessibility (gestures) service.
+- **Status Bar in other apps** stays under Android’s control. The Side Bar appears on Home.
+- **Swipe down on Home** for Spotlight. Pull from the status bar for Android notifications and Quick Settings.
 - **Folding from Home on Samsung:** set Settings › Display › Continue apps on cover screen to Always, or the phone locks when you fold.
 - **Google Discover** needs the Google app and depends on your phone supporting it.
 
@@ -216,8 +213,8 @@ Tests: `./gradlew :app:testDebugUnitTest`
 **Does it need root?** No. Twin is a normal Android launcher.
 
 **Why does it ask for so many permissions?** It doesn't need most of them. Only being your Home app is required. The
-rest are optional and asked for where they're used, like notification access for the Dynamic Island, or the gestures
-service for pull-down panels. See Settings › General › Privacy & Permissions for active features and their access
+rest are optional and asked for where they're used, like notification access for badges, or the gestures
+service for system shortcuts. See Settings › General › Privacy & Permissions for active features and their access
 status. [PERMISSIONS.md](PERMISSIONS.md) lists the permissions and [PRIVACY.md](PRIVACY.md) describes data use.
 
 **Does Twin send my data anywhere?** Twin has no accounts, ads or analytics. Crash reports stay on your phone
@@ -238,7 +235,7 @@ Look under General › Advanced for crash reports and performance recording. See
 - `app/src/main/java/com/novicedata/twin/`: the launcher (Kotlin, Jetpack Compose, Jetpack WindowManager)
   - `LayoutModel.kt`: screen sizes, Home layout and big-screen scaling
   - `LauncherScreen.kt`, `HomeWorkspace.kt`: Home, pages and editing
-  - `StatusRail.kt`, `CutoutIsland.kt`: the Side Bar status bar and Dynamic Island
+  - `StatusRail.kt` and `BadgeListener.kt` provide the Side Bar status and notification icons.
   - `CustomizationSheet.kt`, `IosControls.kt`, `TwinSheet.kt`: Settings and the iOS controls
 - `app/src/test/`: unit tests, including the screen size tests
 - `themes/`: community themes and the theme format

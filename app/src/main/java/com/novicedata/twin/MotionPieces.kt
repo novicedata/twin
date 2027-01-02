@@ -22,13 +22,13 @@ import androidx.compose.ui.unit.TextUnit
 /**
  * The 0.6.9 motion pieces (docs/standards/motion-references.md): small moves with a little personality, drawn from the
  * Mockup Lab's "Motion ideas". Each call site only uses them while [TwinMotion.v2] is on, so a phone outside the beta
- * sees what it saw before. Every piece honors Reduce Motion by jumping to the end.
+ * sees what it saw before.
  */
 
 /**
  * A count that rolls one digit at a time, like a counter: only the digits that changed move, each sliding up when the
  * count goes up and down when it goes down, on [TwinMotion.Settle]. The first number simply appears. A text that is not
- * all digits (99+) rolls as a whole. With the motion pass off or Reduce Motion on it is plain text.
+ * all digits (99+) rolls as a whole. With the motion pass off it is plain text.
  */
 @Composable
 internal fun RollingCount(count: Int, text: (Int) -> String, color: Color, fontSize: TextUnit, style: TextStyle, modifier: Modifier = Modifier) {
@@ -36,7 +36,7 @@ internal fun RollingCount(count: Int, text: (Int) -> String, color: Color, fontS
         Text(value, color = color, fontWeight = FontWeight.SemiBold, fontSize = fontSize, maxLines = 1, softWrap = false, style = style, modifier = modifier)
     }
     val shown = text(count)
-    if (!TwinMotion.v2 || LocalReduceMotion.current) { draw(shown); return }
+    if (!TwinMotion.v2) { draw(shown); return }
     val memory = remember { RollMemory(count) }
     if (count != memory.count) { memory.up = count > memory.count; memory.count = count }
     val up = memory.up
@@ -81,12 +81,12 @@ internal fun badgeAppeared(previous: Int, now: Int) = previous <= 0 && now > 0
 /**
  * True for the composition in which [count] went from none to some on a tile that was already on screen. A tile that is
  * only being drawn (a page swiped into view) starts with its count already there and never pops. Always false with the
- * motion pass off or under Reduce Motion, so the badge simply appears.
+ * motion pass off, so the badge simply appears.
  */
 @Composable
 internal fun rememberBadgeAppeared(count: Int): Boolean {
     val previous = remember { intArrayOf(count) }
-    val appeared = badgeAppeared(previous[0], count) && TwinMotion.v2 && !LocalReduceMotion.current
+    val appeared = badgeAppeared(previous[0], count) && TwinMotion.v2
     androidx.compose.runtime.SideEffect { previous[0] = count }
     return appeared
 }

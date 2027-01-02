@@ -43,10 +43,4 @@ class PopupPlacementTest {
         }
     }
 
-    @Test fun `the lifted bar stays between floor and ceiling and tolerates a ceiling under the floor`() {
-        assertEquals(300, liftedBarOffset(300, 40, 900))
-        assertEquals(40, liftedBarOffset(-5, 40, 900))
-        assertEquals(900, liftedBarOffset(5000, 40, 900))
-        assertEquals(40, liftedBarOffset(100, 40, 20))
-    }
 }

@@ -118,11 +118,10 @@ internal object PagerFeel {
      * The spring a release settles on, or null to keep the one Home uses today. Since 27.b.8.1 every release —
      * flick, slow let-go or the way back out of a stretch — lands on the same measured [PageSpring]; the Duo makes
      * no distinction either, it only carries the release velocity into the spring. The rubber band's drag curve is
-     * untouched: no Duo recording of an edge pull exists to measure it against. Reduce Motion (and New motion off,
-     * which arrives here as [reduce]) keeps today's settle.
+     * untouched. The legacy pager supplies its own settling animation.
      */
-    fun settleSpring(velocity: Float, flick: Float, stretched: Boolean, reduce: Boolean): Pair<Float, Float>? =
-        if (reduce) null else PageSpring
+    fun settleSpring(velocity: Float, flick: Float, stretched: Boolean, legacy: Boolean): Pair<Float, Float>? =
+        if (legacy) null else PageSpring
 
     /** Whether a touch-down catches the pages: they are still visibly moving toward their page or out of a stretch. */
     fun catches(settling: Boolean, position: Float, target: Int, stretch: Float, stretchSlack: Float): Boolean =

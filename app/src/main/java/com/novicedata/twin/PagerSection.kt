@@ -288,7 +288,7 @@ internal fun PagerSection(
     val panelWidth = rawPanelWidth + spreadShift.dp
     val targetLeftOrigin = (rawLeftOrigin + spreadShift).dp
     val leftColumnOrigin by animateDpAsState(targetLeftOrigin,
-        if (LocalReduceMotion.current) androidx.compose.animation.core.snap() else TwinMotion.spring(TwinMotion.Settle), label = "duo pane origin")
+        TwinMotion.spring(TwinMotion.Settle), label = "duo pane origin")
     // Decouple the gesture motion stride from the animated visual origin so the coordinate space
     // does not shift or reallocate during swipe gestures or settling springs.
     val homeStride = panelWidth - targetLeftOrigin
@@ -362,19 +362,9 @@ internal fun PagerSection(
         widgets.reconfigureWidgetId == null
     val pagerCanStartGesture: (Offset) -> Boolean =
         { point -> geometry.expanded || homePages < 2 || !state.pageScrub || !scrubberBounds.contains(point + gestureOriginInRoot) }
-    val pagerOnDownwardSwipe: (ShadePanel) -> Unit = { panel ->
-        if (panel == ShadePanel.SEARCH) {
-            when (state.swipeDownHome) {
-                "SPOTLIGHT" -> launcherActivity.openSpotlight()
-                // Notification Center, or Android's own shade when Twin's panels are off.
-                "NOTIFICATIONS" -> launcherActivity.openSystemShade(ShadePanel.NOTIFICATIONS)
-            }
-        }
-        else launcherActivity.openSystemShade(panel)
-    }
     // Where the widget page's pane is drawn in this box, in pixels (27.b.8.11.13): in the
     // unfolded spread the page stands beside Home whether or not the pager calls it current,
-    // so the shade's arbitration below has to read the finger's seat, not the pager's word.
+    // so the gesture arbitration below has to read the finger's seat, not the pager's word.
     // The seat is struck from the measures this section already keeps: one stride in from
     // Home's origin, a pane wide (the grid and its margin), less the scroll the spread rests
     // at — and panelWidth already carries the left-handed mirror, the spread being centred
@@ -403,7 +393,7 @@ internal fun PagerSection(
         canStartDownwardSwipe = { point ->
             if (pager.currentPage !in 0 until visibleHomePages) false
             // The widget page's own ground in the unfolded spread (27.b.8.11.13): a downward
-            // drag that starts on its pane is the page's scroll, not the shade's — the page
+            // drag that starts on its pane is the page's scroll, not Spotlight’s — the page
             // stands there beside Home even while Home is the pager's current page, and the
             // claim that read only the pager's word took the drag for search.
             else if (geometry.expanded && todayMode && widgetPaneSeat(point)) false
@@ -422,7 +412,7 @@ internal fun PagerSection(
             }
         },
         canStartGesture = pagerCanStartGesture,
-        onDownwardSwipe = pagerOnDownwardSwipe,
+        onDownwardSwipe = launcherActivity::openSpotlight,
         onLeadingOverscroll = if (firstHome == 0 && discoverMode) onDiscover else null,
         // Discover opens with a pull from the first page (and is a live window when it is a page), so that
         // edge keeps today's stop.

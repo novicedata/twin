@@ -57,9 +57,7 @@ const val DUO_CAPPED_ORIGIN_DROP_DP = 1f
  * The rail furniture keeps struck places of its own, independent of the grid's origin (27.b.8.7.52):
  * [dockCentreDy] is the centre of the dock the home slots struck — the side rail's bar on the cover
  * and unfolded, the bottom bar upright. [statusTopDy] is the top the rail column is placed by: both
- * restruck in 27.b.8.7.65 off fresh pixel scans of the Duo's own captures against Twin's, the
- * table's earlier rail values having stood a whole island's height too high (they were struck when
- * the column still opened with the capsule's furniture) with the stack stretched by its old spacing.
+ * based on the measured positions in the Duo reference images.
  * The values carry the column's top as the R4 stack now stands — its mode seat, its spacing and its
  * ring — and the stack above and below it follows at the stack's own struck spacing.
  * [statusDx] is the ring's own sideways centre. The table carried such a figure until 27.b.8.11.18
@@ -599,14 +597,6 @@ internal fun duoRuntimePreset(p: LayoutPreset, width: Float, height: Float, clas
 
 fun fitsRegularHomeLayout(widthDp: Float, heightDp: Float, classScale: Float = 1f) =
     widthDp * classScale >= ANDROID_MEDIUM_WIDTH_DP && heightDp * classScale >= HOME_REGULAR_MIN_HEIGHT_DP
-
-/**
- * Whether a configuration change actually moved the walls: a fold, an unfold, a rotation or a resize, rather than
- * something like a font-scale or theme change that leaves the window where it was. A few dp of difference is the
- * system bars coming and going, not a new screen.
- */
-fun windowChangedShape(was: Pair<Int, Int>?, now: Pair<Int, Int>, slack: Int = 8): Boolean =
-    was != null && (kotlin.math.abs(was.first - now.first) > slack || kotlin.math.abs(was.second - now.second) > slack)
 
 /** Current density over the device's own ([stableDpi]); 1 when either is unknown. */
 fun classScale(densityDpi: Int, stableDpi: Int): Float =

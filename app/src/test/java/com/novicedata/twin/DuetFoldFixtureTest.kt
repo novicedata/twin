@@ -58,17 +58,6 @@ class DuetFoldFixtureTest {
         assertTrue(fold.opening)
     }
 
-    @Test fun `with Reduce Motion on, opening clears in about half a second as before`() {
-        val fold = timeline(expanded = false).also { it.reduceMotion = true }
-        fold.play(listOf(0L to 0f, 200L to 90f), until = 200)
-        fold.expanded = true
-        fold.onDisplaySwitched(300)
-        fold.onPanelLit(350)
-        val clearing = (350L..900L step 10L).map { fold.targetM(it) }
-        assertTrue("it only ever clears: $clearing", clearing.zipWithNext().all { (a, b) -> b <= a + 1e-4f })
-        assertEquals("clear by 520 ms after the panel lights", 0f, clearing.last(), 1e-4f)
-    }
-
     @Test fun `only a hitch someone sees is held back, not a normal frame or a pause`() {
         assertEquals("a 120 Hz frame", 0L, stallToAbsorb(8f))
         assertEquals("a long but normal frame", 0L, stallToAbsorb(FRAME_STEP_MAX_MS))
@@ -85,7 +74,7 @@ class DuetFoldFixtureTest {
         hitched.absorbStall(stallToAbsorb(120f))
         assertEquals(smooth.targetM(450), hitched.targetM(545), 1e-4f)
         // And it still clears, only later by the time held back.
-        assertEquals(0f, hitched.targetM(350 + unfoldFadeMs(false).toLong() + 95), 1e-4f)
+        assertEquals(0f, hitched.targetM(350 + unfoldFadeMs().toLong() + 95), 1e-4f)
     }
 
     @Test fun `a hitch after the cover lights freezes its focus too`() {
@@ -112,7 +101,7 @@ class DuetFoldFixtureTest {
     }
 
     @Test fun `with Duo Clip the cover's blur lets go over a fifth of a second, not a few frames`() {
-        val fade = coverFocusMs(false).toLong()
+        val fade = coverFocusMs().toLong()
         val old = coverLit(byProgress = false).let { f -> (350L..350L + fade step 8L).map { f.targetM(it) } }
         val new = coverLit(byProgress = true).let { f -> (350L..350L + fade step 8L).map { f.targetM(it) } }
         val (oldMs, oldStep) = blurChange(old)
@@ -292,11 +281,10 @@ class DuetFoldFixtureTest {
     }
 
     @Test fun `the hinge light is faint, peaks half way, and is gone at the handoff`() {
-        assertEquals(0f, coverLightAlpha(0f, reduceMotion = false), 1e-6f)
-        assertEquals(0f, coverLightAlpha(1f, reduceMotion = false), 1e-3f)
-        assertEquals(.14f, coverLightAlpha(.5f, reduceMotion = false), 1e-3f)
-        assertTrue("never brighter than 14%", (0..100).all { coverLightAlpha(it / 100f, false) <= .1401f })
-        assertEquals("none under Reduce Motion", 0f, coverLightAlpha(.5f, reduceMotion = true), 1e-6f)
+        assertEquals(0f, coverLightAlpha(0f), 1e-6f)
+        assertEquals(0f, coverLightAlpha(1f), 1e-3f)
+        assertEquals(.14f, coverLightAlpha(.5f), 1e-3f)
+        assertTrue("never brighter than 14%", (0..100).all { coverLightAlpha(it / 100f) <= .1401f })
     }
 
     @Test fun `the light sits on the cover's hinge edge in every rotation`() {

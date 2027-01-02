@@ -72,7 +72,6 @@ class FolderIconEditWindowTest {
         columns: Int,
         ids: List<String>,
         missing: String? = null,
-        reduceMotion: Boolean = false,
         onCarryStart: (() -> Unit)? = null,
         onCarryFinish: (Boolean) -> Unit = {},
     ): androidx.compose.runtime.State<HomeLayout> {
@@ -83,7 +82,7 @@ class FolderIconEditWindowTest {
         }
         val drag = HomeDragState()
         compose.setContent {
-            CompositionLocalProvider(LocalSolidGlass provides true, LocalReduceMotion provides reduceMotion,
+            CompositionLocalProvider(LocalSolidGlass provides true,
                 LocalFolderLook provides FolderLook(columns = columns)) {
                 FolderPanel(layout.value.folders.single(), apps, drag, 0, emptyList(), emptyList(), {},
                     onRename = {}, onLaunch = { _, _ -> }, onMoveOut = { _, _ -> },
@@ -102,13 +101,9 @@ class FolderIconEditWindowTest {
         return layout
     }
 
-    @Test fun edgeSlideFinishesAfterLeavingTheBandAndDroppingMidTurn() = checkSlide(false)
-
-    @Test fun reducedMotionMovesDirectlyToTheIncomingPage() = checkSlide(true)
-
-    private fun checkSlide(reduceMotion: Boolean) {
+    @Test fun edgeSlideFinishesAfterLeavingTheBandAndDroppingMidTurn() {
         val ids = ('a'..'r').map { it.toString() }
-        val layout = openForEditing(0, ids, reduceMotion = reduceMotion)
+        val layout = openForEditing(0, ids)
         val panel = compose.onNodeWithTag("folder-panel")
         val origin = panel.fetchSemanticsNode().boundsInRoot.topLeft
         val card = compose.onNodeWithTag("folder-panel-content").fetchSemanticsNode().boundsInRoot
@@ -121,8 +116,7 @@ class FolderIconEditWindowTest {
             compose.mainClock.advanceTimeBy(FOLDER_TURN_MS + FOLDER_SLIDE_MS / 2)
             // B..J fill page one. K leads page two, moving in from the right.
             val incoming = center("k").x
-            if (reduceMotion) assertEquals(first.x, incoming, 2f)
-            else assertTrue("K must be between its starting and resting positions: $incoming",
+            assertTrue("K must be between its starting and resting positions: $incoming",
                 incoming > first.x + 2f && incoming < card.right)
             compose.runOnIdle { assertEquals(ids, layout.value.folders.single().appIds) }
             panel.performTouchInput { moveTo(Offset(card.center.x - origin.x, from.y)); up() }

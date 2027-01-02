@@ -34,7 +34,7 @@ import kotlinx.coroutines.delay
  * frame by frame on 16 Dec 2026 (peaks near 1.16x after about 0.55 s).
  *
  * Done the way motion is done elsewhere in Twin: a spring that follows the finger and can be interrupted at any point, only scale, alpha and a
- * shadow (all graphics-layer values read when drawing, so nothing recomposes per frame), and no scale at all under Reduce Motion, only a dim.
+ * shadow (all graphics-layer values read when drawing, so nothing recomposes per frame).
  */
 internal object PressFeedback {
     /** How far a held icon grows while the long press is recognised (Duo peaks near 1.16x). */
@@ -64,9 +64,9 @@ internal object PressFeedback {
      * a dock icon to .92, a folder not at all, and nothing grows or lifts. With the pass on, a held icon grows, a tap
      * dips while the app starts, and an open menu leaves the icon at its own size.
      */
-    fun scale(pressed: Boolean, lifted: Boolean, reduceMotion: Boolean, kind: Kind = Kind.APP, v2: Boolean = true, launching: Boolean = false): Float = when {
+    fun scale(pressed: Boolean, lifted: Boolean, dimOnly: Boolean, kind: Kind = Kind.APP, v2: Boolean = true, launching: Boolean = false): Float = when {
         !v2 -> if (!pressed && !launching) 1f else when (kind) { Kind.APP -> .88f; Kind.DOCK -> .92f; Kind.FOLDER -> 1f }
-        reduceMotion -> 1f
+        dimOnly -> 1f
         lifted -> 1f
         launching -> DIP
         pressed -> GROW
@@ -81,9 +81,9 @@ internal object PressFeedback {
         else -> 1f
     }
 
-    fun shadowDp(pressed: Boolean, lifted: Boolean, reduceMotion: Boolean, v2: Boolean = true, launching: Boolean = false): Float = when {
+    fun shadowDp(pressed: Boolean, lifted: Boolean, dimOnly: Boolean, v2: Boolean = true, launching: Boolean = false): Float = when {
         !v2 -> 0f
-        reduceMotion -> 0f
+        dimOnly -> 0f
         lifted -> 0f
         launching -> 0f
         pressed -> GROW_SHADOW_DP
@@ -167,16 +167,15 @@ internal fun Modifier.iconDim(touch: IconTouch, launching: Boolean, lifted: Bool
 /** Grow, dip and shadow for one icon. [cornerShape] is the icon's own outline, so the shadow follows its shape. */
 @Composable
 internal fun Modifier.pressFeedback(pressed: Boolean, lifted: Boolean = false, launching: Boolean = false, cornerShape: androidx.compose.ui.graphics.Shape? = null, dimOnly: Boolean = false, touch: IconTouch? = null, kind: PressFeedback.Kind = PressFeedback.Kind.APP): Modifier {
-    val reduce = LocalReduceMotion.current
     val v2 = TwinMotion.v2
     // The long-press grow is slow (Duo takes about 0.55 s to peak); every other move answers on Quick.
-    val growing = v2 && !reduce && !dimOnly && pressed && !lifted && !launching
+    val growing = v2 && !dimOnly && pressed && !lifted && !launching
     val spec = TwinMotion.spring<Float>(if (growing) PressFeedback.GROW_SPRING else PressFeedback.springFor(kind, v2))
-    val scale = animateFloatAsState(PressFeedback.scale(pressed, lifted, reduce || dimOnly, kind, v2, launching), spec, label = "icon press scale")
+    val scale = animateFloatAsState(PressFeedback.scale(pressed, lifted, dimOnly, kind, v2, launching), spec, label = "icon press scale")
     // The tap filter takes over during launch. Only the hold uses animated alpha.
     val alpha = animateFloatAsState(PressFeedback.alpha(pressed, lifted, kind, v2, launching && touch == null),
         TwinMotion.spring(PressFeedback.springFor(kind, v2)), label = "icon press alpha")
-    val shadow = animateFloatAsState(PressFeedback.shadowDp(pressed, lifted, reduce || dimOnly, v2, launching), spec, label = "icon press shadow")
+    val shadow = animateFloatAsState(PressFeedback.shadowDp(pressed, lifted, dimOnly, v2, launching), spec, label = "icon press shadow")
     return graphicsLayer {
         scaleX = scale.value; scaleY = scale.value
         this.alpha = if (touch != null && (lifted || launching || (touch.down && !touch.held))) 1f else alpha.value

@@ -39,7 +39,6 @@ class FolderBackdropTest {
     @Test fun fallbackDimStaysAtTenPercentIndependentlyOfTheWallpaper() {
         assertEquals(.9f, 1f - FolderBackdrop.scrimAlpha(solid = false), .001f)
         assertEquals(.1f, FolderBackdrop.scrim(solid = false).alpha, 1f / 255f)
-        assertTrue(FolderBackdrop.scrimAlpha(solid = false) < TwinGlass.scrim.alpha)
     }
 
     @Test fun panelAndTileTransmitDifferentSharesOfTheSameSource() {
@@ -72,7 +71,7 @@ class FolderBackdropTest {
         assertTrue(FolderBackdrop.scrimAlpha(solid = true) < 1f)
     }
 
-    @Test fun cardIsSolidUnderReduceTransparency() {
+    @Test fun cardIsSolidUnderHighContrast() {
         assertEquals(1f, FolderBackdrop.cardAlpha(solid = true), 0f)
         assertEquals(1f, FolderBackdrop.card(solid = true).alpha, 0f)
     }
@@ -197,7 +196,7 @@ class FolderBackdropTest {
         assertEquals(1f, FolderBackdrop.blurLevel(1.2f, solid = false), 0f)
     }
 
-    @Test fun reduceTransparencyHasNoBlur() {
+    @Test fun highContrastHasNoBlur() {
         assertEquals(0f, FolderBackdrop.blurLevel(1f, solid = true), 0f)
     }
 

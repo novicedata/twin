@@ -70,16 +70,4 @@ class RemovedIconsTest {
         compose.waitForIdle()
         assertTrue("dropped once it has played", removed.icons.isEmpty())
     }
-
-    @Test fun reduceMotionStillEndsWithTheCopyDropped() {
-        val removed = RemovedIcons()
-        compose.mainClock.autoAdvance = false
-        compose.setContent { CompositionLocalProvider(LocalReduceMotion provides true) { RemovedIconsHost(removed) } }
-        removed.launch(app, Rect(10, 20, 70, 80), 60.dp, false)
-        compose.mainClock.advanceTimeBy(30)
-        assertEquals(1, removed.icons.size)
-        compose.mainClock.autoAdvance = true
-        compose.waitForIdle()
-        assertTrue(removed.icons.isEmpty())
-    }
 }

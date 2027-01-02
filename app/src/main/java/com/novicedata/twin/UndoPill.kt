@@ -55,12 +55,9 @@ fun BoxScope.UndoPill(
     AnimatedVisibility(
         visible = undoPillShown && canUndoEdit && sheetEmpty && !dragActive,
         modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomPadding),
-        // Settle in, Firm out; Reduce Motion fades in place with no slide (DYN-6, DYN-11).
-        enter = if (LocalReduceMotion.current) fadeIn(tween(TwinMotion.FADE_MS))
-            else fadeIn(TwinMotion.spring(TwinMotion.Settle)) +
+            enter = fadeIn(TwinMotion.spring(TwinMotion.Settle)) +
                 slideInVertically(TwinMotion.spring(TwinMotion.Settle, IntOffset(1, 1))) { it / 2 },
-        exit = if (LocalReduceMotion.current) fadeOut(tween(TwinMotion.FADE_MS))
-            else fadeOut(TwinMotion.spring(TwinMotion.Firm)) +
+            exit = fadeOut(TwinMotion.spring(TwinMotion.Firm)) +
                 slideOutVertically(TwinMotion.spring(TwinMotion.Firm, IntOffset(1, 1))) { it / 2 }
     ) {
         Surface(

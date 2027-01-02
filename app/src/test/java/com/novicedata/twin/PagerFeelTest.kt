@@ -85,15 +85,15 @@ class PagerFeelTest {
     }
 
     @Test fun `every release lands on the one measured spring, flick, slow or out of a stretch`() {
-        assertEquals(PagerFeel.PageSpring, PagerFeel.settleSpring(velocity = -900f, flick = 500f, stretched = false, reduce = false))
-        assertEquals(PagerFeel.PageSpring, PagerFeel.settleSpring(velocity = 900f, flick = 500f, stretched = true, reduce = false))
-        assertEquals(PagerFeel.PageSpring, PagerFeel.settleSpring(velocity = 100f, flick = 500f, stretched = true, reduce = false))
-        assertEquals(PagerFeel.PageSpring, PagerFeel.settleSpring(velocity = 100f, flick = 500f, stretched = false, reduce = false))
+        assertEquals(PagerFeel.PageSpring, PagerFeel.settleSpring(velocity = -900f, flick = 500f, stretched = false, legacy = false))
+        assertEquals(PagerFeel.PageSpring, PagerFeel.settleSpring(velocity = 900f, flick = 500f, stretched = true, legacy = false))
+        assertEquals(PagerFeel.PageSpring, PagerFeel.settleSpring(velocity = 100f, flick = 500f, stretched = true, legacy = false))
+        assertEquals(PagerFeel.PageSpring, PagerFeel.settleSpring(velocity = 100f, flick = 500f, stretched = false, legacy = false))
         assertEquals(1f to 320f, PagerFeel.PageSpring)
     }
 
-    @Test fun `Reduce Motion keeps today's settle`() {
-        assertNull(PagerFeel.settleSpring(velocity = 9000f, flick = 500f, stretched = true, reduce = true))
+    @Test fun `The legacy pager keeps today's settle`() {
+        assertNull(PagerFeel.settleSpring(velocity = 9000f, flick = 500f, stretched = true, legacy = true))
     }
 
     @Test fun `a touch catches pages that are still moving, not ones that have visibly landed`() {

@@ -38,36 +38,27 @@ class OverlayExitTest {
     }
 
     @Test fun `with nothing leaving, every surface is drawn exactly as before`() {
-        listOf(false, true).forEach { reduce ->
-            assertEquals(0f, OverlayExits.pageShift(0f, reduce), 0f)
-            assertEquals(1f, OverlayExits.alpha(0f, fades = true, reduce = reduce), 0f)
-            assertEquals(1f, OverlayExits.alpha(0f, fades = false, reduce = reduce), 0f)
-            assertEquals(0f, OverlayExits.formDrop(0f, reduce), 0f)
-            assertEquals(1f, OverlayExits.alertScale(0f, reduce), 0f)
-        }
+        assertEquals(0f, OverlayExits.pageShift(0f), 0f)
+        assertEquals(1f, OverlayExits.alpha(0f, fades = true), 0f)
+        assertEquals(1f, OverlayExits.alpha(0f, fades = false), 0f)
+        assertEquals(0f, OverlayExits.formDrop(0f), 0f)
+        assertEquals(1f, OverlayExits.alertScale(0f), 0f)
     }
 
     @Test fun `a page slides back out whole, the way it came`() {
-        assertEquals(1f, OverlayExits.pageShift(1f, reduce = false), 0f)
-        assertEquals(1f, OverlayExits.alpha(1f, fades = false, reduce = false), 0f)
+        assertEquals(1f, OverlayExits.pageShift(1f), 0f)
+        assertEquals(1f, OverlayExits.alpha(1f, fades = false), 0f)
     }
 
     @Test fun `a form sheet drops back the distance it rose and fades`() {
-        assertEquals(.12f, OverlayExits.formDrop(1f, reduce = false), .0001f)
-        assertEquals(0f, OverlayExits.alpha(1f, fades = true, reduce = false), 0f)
+        assertEquals(.12f, OverlayExits.formDrop(1f), .0001f)
+        assertEquals(0f, OverlayExits.alpha(1f, fades = true), 0f)
     }
 
     @Test fun `an alert shrinks a little as it fades, and Firm's tail never grows it back`() {
-        assertEquals(.94f, OverlayExits.alertScale(1f, reduce = false), .0001f)
-        assertEquals(.94f, OverlayExits.alertScale(1.02f, reduce = false), .0001f)
-        assertEquals(.5f, OverlayExits.alpha(.5f, fades = true, reduce = false), .0001f)
-    }
-
-    @Test fun `Reduce Motion only fades, nothing moves or shrinks`() {
-        assertEquals(0f, OverlayExits.pageShift(1f, reduce = true), 0f)
-        assertEquals(0f, OverlayExits.formDrop(1f, reduce = true), 0f)
-        assertEquals(1f, OverlayExits.alertScale(1f, reduce = true), 0f)
-        assertEquals(0f, OverlayExits.alpha(1f, fades = false, reduce = true), 0f)
+        assertEquals(.94f, OverlayExits.alertScale(1f), .0001f)
+        assertEquals(.94f, OverlayExits.alertScale(1.02f), .0001f)
+        assertEquals(.5f, OverlayExits.alpha(.5f, fades = true), .0001f)
     }
 
     @Test fun `Home draws again behind a page from the first frame of its exit`() {

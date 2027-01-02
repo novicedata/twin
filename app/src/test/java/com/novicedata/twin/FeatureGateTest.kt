@@ -48,40 +48,11 @@ class FeatureGateTest {
         }
     }
 
-    @Test fun `Simple Mode is a preview held until Simple Mode v1`() {
-        val gate = FeatureGate.SIMPLE_MODE
-        assertEquals("simpleMode", gate.key)
-        assertEquals("0.7.2", gate.opensIn)
-        assertTrue("shut for everyone but Twin Dev", !gate.open)
-    }
-
-    @Test fun `the Control Center editor opens with the 0_7_0 release on a gate of its own`() {
-        assertEquals("0.7.0", FeatureGate.CC_EDITOR.opensIn)
-        assertTrue(FeatureGate.CC_EDITOR != FeatureGate.CC_REORDER)
-    }
-
-    @Test fun `the two-pane Control Center editor opens with 0_7_0 on a gate of its own`() {
-        assertEquals("0.7.0", FeatureGate.CC_TWO_PANE.opensIn)
-        assertTrue(FeatureGate.CC_TWO_PANE != FeatureGate.CC_EDITOR)
-    }
-
-    @Test fun `moving controls in Control Center opens with this release on a gate of its own`() {
-        assertEquals("0.6.9", FeatureGate.CC_REORDER.opensIn)
-        assertTrue("it is not the deeper Control Center settings' gate", FeatureGate.CC_REORDER != FeatureGate.CC_PAGES_DEDUPE)
-    }
-
-    @Test fun `the switch between the panels opens with this release on a gate of its own`() {
-        assertEquals("0.6.9", FeatureGate.PANEL_SWITCH.opensIn)
-        assertTrue("it is not the reorder gate", FeatureGate.PANEL_SWITCH != FeatureGate.CC_REORDER)
-    }
-
     @Test fun `the full-screen wallpaper preview opens with this release on a gate of its own`() {
         assertEquals("0.6.9", FeatureGate.WALLPAPER_PREVIEW.opensIn)
-        assertTrue("it is not the panel switch gate", FeatureGate.WALLPAPER_PREVIEW != FeatureGate.PANEL_SWITCH)
     }
 
     @Test fun `the Crackgate joke opens with this release on a gate of its own`() {
         assertEquals("0.6.9", FeatureGate.CRACKGATE.opensIn)
-        assertTrue("it is not the reorder gate", FeatureGate.CRACKGATE != FeatureGate.CC_REORDER)
     }
 }

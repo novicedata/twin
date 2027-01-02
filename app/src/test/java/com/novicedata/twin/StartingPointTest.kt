@@ -5,16 +5,14 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class StartingPointTest {
-    @Test fun `iPhone is Twin's own panels with the usual icons`() {
+    @Test fun `iPhone selects the default shape`() {
         val s = LauncherState().withStartingPoint(StartingPoint.IPHONE)
-        assertEquals(ExperienceProfile.TWIN, s.profile())
         assertEquals(IconShape.DEFAULT, s.iconShape)
         assertEquals(StartingPoint.IPHONE, s.startingPoint())
     }
 
-    @Test fun `Android is Android's own panels with round icons`() {
+    @Test fun `Android selects round icons`() {
         val s = LauncherState().withStartingPoint(StartingPoint.ANDROID)
-        assertEquals(ExperienceProfile.ANDROID_STYLE, s.profile())
         assertEquals(IconShape.CIRCLE, s.iconShape)
         assertEquals(StartingPoint.ANDROID, s.startingPoint())
     }

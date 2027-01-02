@@ -1,6 +1,5 @@
 package com.novicedata.twin
 
-import androidx.compose.ui.unit.dp
 
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.MutatePriority
@@ -111,15 +110,6 @@ internal fun releasePage(position: Float, anchor: Int, count: Int, velocity: Flo
     return boundedPagePosition(candidate.toFloat(), anchor, count, minPage).toInt()
 }
 
-/** iOS-style: pull down from the top-left for notifications, top-right for quick settings;
- * a downward swipe that starts lower on Home opens search. */
-internal fun shadePanelForStart(startX: Float, startY: Float, width: Float, topZone: Float): ShadePanel =
-    when {
-        startY >= topZone -> ShadePanel.SEARCH
-        startX < width / 2f -> ShadePanel.NOTIFICATIONS
-        else -> ShadePanel.QUICK_SETTINGS
-    }
-
 /** Choose an axis before children see the slop-crossing event. A vertical list must not
  * steal a mostly-horizontal swipe simply because one fast sample crossed both thresholds.
  * PagerState still owns scrolling, layout, cancellation, and the settling animation. */
@@ -132,7 +122,7 @@ internal fun Modifier.onePageGestures(
     canStartDownwardSwipe: (Offset) -> Boolean = { true },
     /** False for touches that belong to another control (e.g. the page scrubber) and must not page Home. */
     canStartGesture: (Offset) -> Boolean = { true },
-    onDownwardSwipe: ((ShadePanel) -> Unit)? = null,
+    onDownwardSwipe: (() -> Unit)? = null,
     onLeadingOverscroll: (() -> Unit)? = null,
     /** The mirror of [onLeadingOverscroll] at the far end: a pull past the last page, for what lives beyond it. */
     onTrailingOverscroll: (() -> Unit)? = null,
@@ -163,10 +153,7 @@ internal fun Modifier.onePageGestures(
     val currentLeadingStretch by rememberUpdatedState(leadingStretch)
     val currentLeadingBandPage by rememberUpdatedState(leadingBandPage)
     val currentPatientAxis by rememberUpdatedState(patientAxis)
-    // New motion's pager feel: catching a settling page is feedback, so it stays under Reduce Motion; the rubber band
-    // and the overshoot are spatial, so Reduce Motion keeps today's hard stop.
-    val currentCatch by rememberUpdatedState(TwinMotion.v2)
-    val currentFeel by rememberUpdatedState(TwinMotion.v2 && !LocalReduceMotion.current)
+    val currentFeel by rememberUpdatedState(TwinMotion.v2)
     val currentMotion by rememberUpdatedState(motion)
     return nestedScroll(limits).pointerInput(pager, limits) {
         coroutineScope {
@@ -181,7 +168,7 @@ internal fun Modifier.onePageGestures(
             // the gesture that made it. The sweep stands down while a touch holds the band
             // (a catch carries it onward), while a motion job is driving it, or while a
             // sweep is already running; and where the band itself would not run (New motion
-            // off, Reduce Motion), the word is simply cleared, as an interrupted settle
+            // off), the word is simply cleared, as an interrupted settle
             // cleared it before. Called as this layer stands up, at every gesture's end,
             // and wherever a cut-short settle used to clear the word outright.
             fun returnStretch() {
@@ -208,7 +195,7 @@ internal fun Modifier.onePageGestures(
                 val gestureEnabled = currentEnabled && currentCanStartGesture(down.position)
                 val downPosition = pager.currentPage + pager.currentPageOffsetFraction
                 // Stop on down, but let the tile handle the tap until a drag actually wins.
-                val caught = currentCatch && PagerFeel.catches(motionJob?.isActive == true,
+                val caught = currentFeel && PagerFeel.catches(motionJob?.isActive == true,
                     downPosition, pager.targetPage, limits.stretch, 2f * density)
                 // A caught gesture is measured from where the pages were already going, not from the page
                 // nearest the touch: currentPage names the page being left until the position crosses the
@@ -298,14 +285,13 @@ internal fun Modifier.onePageGestures(
                                     if (!decisive) continue
                                     // A terminal release can preserve meaningful travel after a
                                     // blocked frame dropped every MOVE. It can page horizontally,
-                                    // but must not trigger a vertical system action on finger-up.
+                                    // but must not trigger search on finger-up.
                                     val openDownward = change.pressed && distance.y > 0f && currentDownwardSwipe != null &&
                                         currentCanStartDownwardSwipe(down.position)
                                     cancelReason = if (openDownward) "downward_action" else "vertical_axis"
                                     if (openDownward) {
                                         change.consume()
-                                        currentDownwardSwipe?.invoke(shadePanelForStart(down.position.x, down.position.y, size.width.toFloat(),
-                                            maxOf(size.height * .18f, 120.dp.toPx())))
+                                        currentDownwardSwipe?.invoke()
                                         // The pager may have followed the diagonal's sideways
                                         // half before the lean decided; put it back on its page
                                         // and keep the rest of the stream, so it does not go
@@ -426,7 +412,7 @@ internal fun Modifier.onePageGestures(
                                             }
                                             if (feel) {
                                                 settleFeel(pager, currentMotion, limits, target, velocity, size.width.toFloat(), stretchy = true,
-                                                    spring = PagerFeel.settleSpring(velocity, 250f * density, limits.stretch != 0f, reduce = false))
+                                                    spring = PagerFeel.settleSpring(velocity, 250f * density, limits.stretch != 0f, legacy = false))
                                                 return@scroll
                                             }
                                             val startVisualOffset = visualOffset()
@@ -484,7 +470,7 @@ internal fun Modifier.onePageGestures(
                                 pager.scroll(MutatePriority.UserInput) {
                                     with(pager) { updateTargetPage(target) }
                                     settleFeel(pager, motion, limits, target, 0f, size.width.toFloat(), stretchy = feel,
-                                        spring = PagerFeel.settleSpring(0f, 1f, limits.stretch != 0f, reduce = !feel))
+                                        spring = PagerFeel.settleSpring(0f, 1f, limits.stretch != 0f, legacy = !feel))
                                 }
                             } catch (failure: CancellationException) {
                                 if (!limits.holdStretch) returnStretch()

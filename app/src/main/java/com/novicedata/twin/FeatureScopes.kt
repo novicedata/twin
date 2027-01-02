@@ -62,15 +62,9 @@ internal val TweakFeatures = listOf(
     TweakFeature("dockMagnify", "Harborline", "Harbor by Evan Swick", // english-only
         R.string.tweak_harborline_detail,
         androidx.compose.material.icons.Icons.Rounded.Add, TwinColors.Value.Indigo, { it.dockMagnify }, { m, v -> m.setDockMagnify(v) }, false),
-    TweakFeature("notificationAppRow", "Roll Call", "Axon by Nepeta", // english-only
-        R.string.tweak_roll_call_detail,
-        androidx.compose.material.icons.Icons.Rounded.Notifications, TwinColors.Value.RedLight, { it.notificationAppRow }, { m, v -> m.setNotificationAppRow(v) }, true),
     TweakFeature("tintNotifications", "Palette", "Velvet by NoisyFlake & HiMyNameisUbik", // english-only
         R.string.tweak_palette_detail,
         androidx.compose.material.icons.Icons.Rounded.Star, TwinColors.Value.Orange, { it.tintNotifications }, { m, v -> m.setTintNotifications(v) }, true),
-    TweakFeature("tintMedia", "Afterglow", "ColorFlow by David Goldman", // english-only
-        R.string.tweak_colored_albums_detail,
-        androidx.compose.material.icons.Icons.Rounded.MusicNote, TwinColors.Value.Pink, { it.tintMedia }, { m, v -> m.setTintMedia(v) }, true, keywords = R.string.settings_keywords_afterglow),
     // Flipbook's switch brings back the last chosen effect, or Cube the first time.
     TweakFeature("pageEffects", "Flipbook", "Barrel by Aaron Ash, Cylinder by Reed Weichler", // english-only
         R.string.tweak_flipbook_detail,

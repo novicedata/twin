@@ -180,9 +180,6 @@ object DuetStyles {
     val DEFAULT = CLIP
 
     fun from(id: String?): DuetStyle = all.firstOrNull { it.id == id } ?: DEFAULT
-
-    /** With Reduce Motion on, any style becomes a shade: its darkness stays, frost, tilt and soft edge go. */
-    fun reducedMotion(style: DuetStyle) = style.copy(frost = 0f, perspective = 0f, blurFloor = 0f, softEdge = 0f, classic = false, clip = false)
 }
 
 /** Which way the animation plays (Duo Fold Live's Fold-Only and Unfold-Only modes). */

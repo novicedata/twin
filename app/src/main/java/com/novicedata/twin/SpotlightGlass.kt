@@ -89,13 +89,12 @@ internal object SpotlightGlass {
 // On dismissal freeze that clock and let the existing close reverse the reveal.
 @Composable
 internal fun Modifier.spotlightCapsuleGlass(
-    baked: ImageBitmap?, solid: Boolean, still: Boolean, active: Boolean, progress: () -> Float
+    baked: ImageBitmap?, solid: Boolean, active: Boolean, progress: () -> Float
 ): Modifier {
     val settled = SpotlightGlass.SETTLED_MS
-    val clock = remember { Animatable(if (still || OverlayBack.unpreviewed(progress()) >= 1f) settled else 0f) }
-    LaunchedEffect(active, still) {
-        if (still) clock.snapTo(settled)
-        else if (active && clock.value < settled) {
+    val clock = remember { Animatable(if (OverlayBack.unpreviewed(progress()) >= 1f) settled else 0f) }
+    LaunchedEffect(active) {
+        if (active && clock.value < settled) {
             val duration = ((settled - clock.value) / sqrt(MotionSpeed.current.factor)).roundToInt()
             clock.animateTo(settled, tween(duration, easing = LinearEasing))
         }
@@ -108,8 +107,8 @@ internal fun Modifier.spotlightCapsuleGlass(
     LaunchedEffect(baked) {
         if (baked != null && ready.value < 1f) ready.animateTo(1f, tween(96))
     }
-    return spotlightCapsuleMaterial(baked, solid, { if (still) 1f else OverlayBack.unpreviewed(progress()) },
-        { if (still) settled else clock.value }, { ready.value })
+    return spotlightCapsuleMaterial(baked, solid, { OverlayBack.unpreviewed(progress()) },
+        { clock.value }, { ready.value })
 }
 
 internal fun Modifier.spotlightCapsuleMaterial(

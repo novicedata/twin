@@ -150,13 +150,11 @@ class PageEffectsTest {
         assertTrue(PageEffect.CUBE.cameraWidths < PageEffect.CAROUSEL.cameraWidths)
     }
 
-    @Test fun `Home asks the gate and Reduce Motion before any of this runs`() {
+    @Test fun `Home asks the gate before any of this runs`() {
         val screen = source("LauncherScreen.kt") + source("PagerSection.kt")
         // REL-4a: the gate is asked where the work starts, not only where the setting is drawn.
         assertTrue("the effect itself should be gated", "rememberGateOpen(FeatureGate.PAGE_EFFECTS)" in screen)
-        // DYN-11 / A11Y-14: spatial motion goes away with Reduce Motion on, and it is read through the composition local.
-        assertTrue("Reduce Motion should switch it off", "!LocalReduceMotion.current" in screen)
-        assertTrue("with the gate shut or Reduce Motion on it has to fall back to None", "else PageEffect.NONE" in screen)
+        assertTrue("with the gate shut it has to fall back to None", "else PageEffect.NONE" in screen)
         // A drop lands by coordinates, so nothing may transform a page while an icon or widget is being moved.
         assertTrue("moving an icon has to switch it off", "!drag.active && !resize.active" in screen)
         assertTrue("the transform belongs on Home's pages", ".pageEffect(pageEffect, nativePager, physicalPage)" in screen)

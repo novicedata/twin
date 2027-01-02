@@ -12,7 +12,7 @@ Twin stores settings, Home layout, widget placement, and selected wallpaper loca
 
 ## Optional access
 
-The “Twin gestures & overlays” accessibility service opens notifications or Quick Settings in response to your gesture. It can also display navigation buttons over other apps and perform Home. When you ask for one, it runs the other Android global actions too: Back, Recents, lock screen, screenshot, the power menu, split screen, play/pause, closing the shade and the accessibility All Apps menu. It cannot retrieve window contents or perform gesture injection and unsubscribes from accessibility events when connected. You can disable it in Android Accessibility settings and continue using the launcher. One exception: when Twin’s panels open over another app and Blur is on, it takes a single screenshot only to blur it behind the panel. The picture is shrunk at once, kept in memory, never saved, logged or sent, and dropped when the panel closes; setting Blur to zero or turning on Reduce Transparency stops it.
+The optional Twin gestures service opens system notifications and Quick Settings. It can perform Android actions you choose, including Back, Home, Recents, screen lock and the system screenshot command. It cannot capture screen images, inspect window contents or inject gestures. It unsubscribes from accessibility events when connected.
 
 Notification access (optional) lets Twin count badges, display small notification icons and show notification
 counts. The listener processes active notifications locally and clears its in-memory list when access ends.
@@ -60,5 +60,5 @@ Some banking apps refuse to run while any accessibility service is enabled, Twin
 check against screen-reading malware, and nothing Twin can change from its side: Android doesn't let an app say
 "I only use this for gestures."
 
-Twin’s gestures service is optional. Turning it off disables the pull-down gestures, Big Buttons and
+Twin’s gestures service is optional. Spotlight works without it. Turning it off disables panel shortcuts and
 system actions that use the service. You can turn it off in Android Settings › Accessibility › Installed apps.

@@ -125,7 +125,7 @@ internal fun loadQuickActions(context: android.content.Context, app: AppEntry, l
  */
 internal fun startQuickAction(context: android.content.Context, app: AppEntry, action: QuickAction) {
     runCatching { context.getSystemService(LauncherApps::class.java).startShortcut(action.info, null, null) }
-        .onFailure { TwinNotice.show(context, context.getString(R.string.app_is_unavailable, action.label.ifBlank { app.label }), app.icon) }
+        .onFailure { TwinNotice.show(context, context.getString(R.string.app_is_unavailable, action.label.ifBlank { app.label })) }
 }
 
 /**
@@ -158,9 +158,8 @@ internal fun AppContextMenu(
     val openPanel = LocalAppPanel.current.takeIf { folderActions == null }
     val appear = remember { Animatable(0f) }
     // The 0.6.9 motion pass (MO5, the Lab's "Grow from the icon"): the menu opens on the Menu token instead of its own numbers,
-    // closes back into the icon instead of vanishing, and under Reduce Motion only fades. Without the pass it is as before.
+    // closes back into the icon instead of vanishing. Without the pass it is as before.
     val pass = TwinMotion.v2
-    val still = pass && LocalReduceMotion.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var closing by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { appear.animateTo(1f, TwinMotion.spring(TwinMotion.pick(old = .72f to Spring.StiffnessMediumLow, new = TwinMotion.Menu))) }
@@ -169,7 +168,7 @@ internal fun AppContextMenu(
         if (!pass) onDismiss() else if (!closing) {
             closing = true
             scope.launch {
-                appear.animateTo(0f, if (still) androidx.compose.animation.core.tween(MENU_FADE_MS) else TwinMotion.spring(TwinMotion.Firm))
+                appear.animateTo(0f, TwinMotion.spring(TwinMotion.Firm))
                 onDismiss()
             }
         }
@@ -220,7 +219,7 @@ internal fun AppContextMenu(
             val menuWidthPx = minOf(screenW * 0.55f, with(density) { 340.dp.toPx() })
             var menuW by remember { mutableFloatStateOf(menuWidthPx) }
             val gap = with(density) { 14.dp.toPx() }
-            val safeTop = with(density) { 56.dp.toPx() }      // clear of the camera and island
+            val safeTop = with(density) { 56.dp.toPx() }      // clear of the camera
             val safeBottom = with(density) { 32.dp.toPx() }
             val spaceBelow = screenH - (iconTop + iconSize * 1.06f + gap) - safeBottom
             val spaceAbove = iconTop - gap - safeTop
@@ -289,7 +288,7 @@ internal fun AppContextMenu(
                 .width(with(density) { menuWidthPx.toDp() })
                 .heightIn(max = maxMenuH)
                 .graphicsLayer {
-                    if (!still) { val s = .7f + .3f * appear.value; scaleX = s; scaleY = s }
+                    val s = .7f + .3f * appear.value; scaleX = s; scaleY = s
                     transformOrigin = TransformOrigin(origX, if (below) 0f else 1f)
                     // With the pass the menu fades as it grows and shrinks, so closing reads as going back into the icon.
                     if (pass) alpha = (appear.value * 1.4f).coerceIn(0f, 1f)
@@ -437,6 +436,3 @@ internal fun RenameAppAlert(app: AppEntry, onDismiss: () -> Unit, onRename: (Str
         dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } })
 // The buttons stay Material's TextButton: Twin's AlertDialog restyles them itself, the way its other alerts do.
 }
-
-/** Reduce Motion with the motion pass: the menu fades out over this long instead of going back into the icon. */
-private const val MENU_FADE_MS = 150

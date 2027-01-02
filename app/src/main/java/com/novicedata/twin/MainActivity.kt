@@ -167,12 +167,9 @@ class MainActivity : ComponentActivity() {
             val savedState = model.state.collectAsStateWithLifecycle().value
             // Home is fully drawn once its own apps are in; at a start they come ahead of the rest.
             androidx.activity.compose.ReportDrawnWhen { savedState.homeReady }
-            val solidGlass = savedState.reduceTransparency || rememberSystemHighContrast()
+            val solidGlass = rememberSystemHighContrast()
             val state = FocusPages.effective(savedState)
                 .let { if (solidGlass) it.withSolidGlass() else it }
-            // A kept copy of Android's wallpaper is drawn into Home's layer like any background of Twin's, so
-            // wherever the branches below ask whether the original shows through, a copy in hand answers no.
-            val copyInHand = rememberWallpaperCopyInHand()
             val unreported = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<java.io.File?>(null) }
             androidx.compose.runtime.LaunchedEffect(Unit) {
                 unreported.value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Diagnostics.unaskedFailure(this@MainActivity) }
@@ -208,10 +205,10 @@ class MainActivity : ComponentActivity() {
             val folderField by androidx.compose.runtime.remember {
                 androidx.compose.runtime.derivedStateOf { FolderBlur.level(this@MainActivity) > 0f }
             }
-            val overlayOpen = topPanel.value != null || spotlightVisible.value || LauncherSheets.isOpen(this@MainActivity)
+            val overlayOpen = spotlightVisible.value || LauncherSheets.isOpen(this@MainActivity)
             MotionSpeed.current = state.motionSpeed
             // The trail for bug reports: what was open, and a heartbeat while Home is showing.
-            val overlayName = listOfNotNull(topPanel.value?.name, getString(R.string.spotlight).takeIf { spotlightVisible.value },
+            val overlayName = listOfNotNull(getString(R.string.spotlight).takeIf { spotlightVisible.value },
                 "sheet".takeIf { LauncherSheets.isOpen(this@MainActivity) })
                 .joinToString(" + ").ifEmpty { null }
             androidx.compose.runtime.LaunchedEffect(overlayName) { Diagnostics.event(overlayName?.let { "Open: $it" } ?: getString(R.string.nothing_open_over_home)) }
@@ -222,19 +219,16 @@ class MainActivity : ComponentActivity() {
                     while (true) { kotlinx.coroutines.delay(30_000); Diagnostics.checkpoint(this@MainActivity, visible = true) }
                 }
             }
-            // Spotlight no longer stands in the blur's share (27.b.8.9.0): the Duo's search stands on
-            // the sharp Home, its panel frosting the scene for itself, so only the panels and the
-            // sheets raise the shared blur now. Spotlight has its own spring below.
-            val blurOpen = topPanel.value != null || LauncherSheets.isOpen(this@MainActivity)
+            val blurOpen = LauncherSheets.isOpen(this@MainActivity)
             val overlayProgress by rememberSettlingProgress(if (blurOpen) 1f else 0f,
                 MotionSpeed.spring(.86f, androidx.compose.animation.core.Spring.StiffnessMediumLow))
             // A back swipe that closed Spotlight or a panel keeps its preview until the close ends; the next one starts clean (MO7).
-            val overlayShowing = topPanel.value != null || spotlightVisible.value
+            val overlayShowing = spotlightVisible.value
             androidx.compose.runtime.LaunchedEffect(overlayShowing) { if (overlayShowing) OverlayBack.swipe.snapTo(0f) }
             // Sheets can use a cached wallpaper. A Home folder always needs the scene.
             val wallpaperField = rememberWallpaperField(state.dimWallpaperDark && appearance.state.dark)
             val backdropBlurPx = with(androidx.compose.ui.platform.LocalDensity.current) {
-                WallpaperFrost.liveRadius(wallpaperField != null, (state.panelBlur * 32).dp.toPx())
+                WallpaperFrost.liveRadius(wallpaperField != null, 32.dp.toPx())
             }
             val backdropBlur = androidx.compose.runtime.remember(backdropBlurPx) {
                 if (backdropBlurPx < 2f) return@remember null
@@ -248,7 +242,7 @@ class MainActivity : ComponentActivity() {
             }
             val windowSize = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
             val fieldRadius = WallpaperFrost.sceneRadiusPx(
-                minOf(windowSize.width, windowSize.height) / FOLDER_FIELD_SCALE, state.panelBlur,
+                minOf(windowSize.width, windowSize.height) / FOLDER_FIELD_SCALE, 1f,
                 glass = state.folderBackground == FolderBackground.GLASS,
                 blurredHome = wallpaperField?.onHome == true)
             val homeFolderBackdropBlur = androidx.compose.runtime.remember(fieldRadius) {
@@ -260,62 +254,7 @@ class MainActivity : ComponentActivity() {
             // effect itself once the share stands whole. Home's own folder reads the fixed effect itself since
             // 27.b.8.10.6 (see the layer below); this drive is the category folder's share now.
             val folderFieldBlur = androidx.compose.runtime.remember { FolderFieldBlur() }
-            // Behind Notification Center and Control Center the blur is one picture: Home is captured once when the panel opens, blurred once off
-            // the main thread and faded in, instead of blurring Home's live layer on every frame of the open and the close (PNL-8). Spotlight and
-            // the sheets keep the live blur. If the picture cannot be made, the live blur is used for that panel.
             val homeLayer = androidx.compose.ui.graphics.rememberGraphicsLayer()
-            val smallLayer = androidx.compose.ui.graphics.rememberGraphicsLayer()
-            val pictureDensity = androidx.compose.ui.platform.LocalDensity.current
-            val pictureDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
-            var panelSession by androidx.compose.runtime.remember { mutableStateOf(false) }
-            val panelBackdropHolder = androidx.compose.runtime.remember { PanelBackdropHolder() }
-            val panelBackdrop = if (wallpaperField == null) panelBackdropHolder.image else null
-            var panelSnapshotFailed by androidx.compose.runtime.remember { mutableStateOf(false) }
-            val panelOpen = topPanel.value != null
-            // A picture is on its way (the same early exits as the capture below), so the panel shows frosted glass until it arrives.
-            val panelStandIn = (panelOpen || panelSession) && panelBackdrop == null && !panelSnapshotFailed &&
-                !(!copyInHand && this@MainActivity.showsWallpaper) &&
-                panelBackdropSnapshotWanted(backdropBlurPx, LauncherPages.isOpen(this@MainActivity), SettingsPeek.value != null)
-            androidx.compose.runtime.LaunchedEffect(panelOpen, wallpaperField != null) {
-                if (!panelOpen || wallpaperField != null) return@LaunchedEffect
-                panelSession = true; panelSnapshotFailed = false
-                // With Android's own wallpaper showing through, Home's layer is transparent around its icons and text: a picture of it would
-                // let the sharp Home show through, so that case keeps the live blur. A kept copy is drawn into the
-                // layer instead, so a picture of the layer holds the background like any other case.
-                if (!copyInHand && this@MainActivity.showsWallpaper) { panelSnapshotFailed = true; return@LaunchedEffect }
-                if (!panelBackdropSnapshotWanted(backdropBlurPx, LauncherPages.isOpen(this@MainActivity), SettingsPeek.value != null)) return@LaunchedEffect
-                try {
-                    // Shrunk on the GPU to a quarter first, so reading the picture back costs a sixteenth of the pixels and never holds up a frame.
-                    val full = homeLayer.size
-                    val quarter = androidx.compose.ui.unit.IntSize((full.width / 4).coerceAtLeast(1), (full.height / 4).coerceAtLeast(1))
-                    smallLayer.record(pictureDensity, pictureDirection, quarter) {
-                        scale(.25f, pivot = androidx.compose.ui.geometry.Offset.Zero) { drawLayer(homeLayer) }
-                    }
-                    val shot = smallLayer.toImageBitmap()
-                    val side = (360 - 240 * state.panelBlur.coerceIn(0f, 1f)).toInt()
-                    // The software copy the blur reads is made for it alone, so it is given back as soon as the blurred picture exists.
-                    val blurred = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                        PanelBackdrop.blurAndRelease(shot.asAndroidBitmap().copy(android.graphics.Bitmap.Config.ARGB_8888, false)) { FrostBlur.blurred(it, maxSide = side) }
-                    }
-                    panelBackdropHolder.put(blurred)
-                } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { panelSnapshotFailed = true }
-            }
-            // Gone with the panel's close, not before: the picture stays under the dim while it settles shut.
-            androidx.compose.runtime.LaunchedEffect(Unit) {
-                snapshotFlow { overlayProgress <= .02f && topPanel.value == null }.collect { settled ->
-                    if (settled) {
-                        panelSession = false; panelBackdropHolder.drop()
-                        // The reference is gone now; the bitmap is given back after two frames, when none can still be drawing it.
-                        androidx.compose.runtime.withFrameNanos { }; androidx.compose.runtime.withFrameNanos { }
-                        panelBackdropHolder.recycleRetired()
-                    }
-                }
-            }
-            // The folder panels took a picture of their own here from 27.b.8.7.81 to 27.b.8.7.85 — the
-            // same one-off capture the panels make above, struck when a folder opened and laid inside
-            // the panel — and it is gone in 27.b.8.7.86, at the owner's word: the panels keep their
-            // plain gradient fill, and no picture is taken for them. The panels' own picture above
-            // (the shade's, PNL-8) is untouched by the removal, as is its holder.
             DuoTheme(appearance.state.dark) { val notificationItems = IslandListenerService.notifications.collectAsStateWithLifecycle().value
             // Progress ticks for every install session on the phone. Kept as a State that nothing here reads, so a tick
             // reaches only the icons that are installing (see LocalInstallProgress) instead of recomposing all of Home.
@@ -384,14 +323,8 @@ class MainActivity : ComponentActivity() {
             if (clearsBadgesWhenOpened) androidx.compose.runtime.LaunchedEffect(mergedBadges) { model.trimBadgesSeen(mergedBadges) }
             androidx.compose.runtime.SideEffect { latestNotifications = notificationItems }
             val wallpaperTone = rememberWallpaperTone()
-            // Re-read on every resume so turning Remove animations on/off applies without restarting.
-            val reduceMotionState = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(reduceMotionEnabled(this@MainActivity)) }
-            androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { reduceMotionState.value = reduceMotionEnabled(this@MainActivity); onPauseOrDispose { } }
-            // Twin's own Reduce Motion, or Android's Remove animations: the same flag to every screen.
-            val reduceMotion = reduceMotionState.value || state.reduceMotion
-            // Keep the existing close and Reduce Motion fade timing.
             val spotlightProgress by rememberSettlingProgress(if (spotlightVisible.value) 1f else 0f,
-                if (spotlightVisible.value && !reduceMotion) spotlightOpenSpring()
+                if (spotlightVisible.value) spotlightOpenSpring()
                 else MotionSpeed.spring(.86f, androidx.compose.animation.core.Spring.StiffnessMediumLow))
             val iconTint = if (state.iconTintFromWallpaper) wallpaperIconTint(wallpaperTone)?.toLong()?.and(0xFFFFFFFFL) ?: state.iconTint else state.iconTint
             val folderEditing = rememberGateOpen(FeatureGate.FOLDER_EDITING)
@@ -406,7 +339,6 @@ class MainActivity : ComponentActivity() {
                     if (folderEditing) state.folderSizes else emptyMap()),
                 LocalLabelSize provides state.labelSize,
                 LocalDeviceStatus provides deviceStatus,
-                LocalReduceMotion provides reduceMotion,
                 LocalHinge provides rememberHinge(this@MainActivity),
                 // Tablets and desktop windows draw Twin proportionally larger instead of a phone-sized layout lost in a
                 // big window; phones and foldables stay at exactly the system density (see uiScale).
@@ -424,14 +356,11 @@ class MainActivity : ComponentActivity() {
                 LocalRecentPackages provides recentPackages,
                 LocalBadgeCounts provides badgeCounts, LocalBadgeDots provides badgeDots, LocalInstallProgress provides installProgress, LocalNewApps provides newApps, LocalFolderColors provides state.folderColors) { FoldTransitionHost(FeatureScopes.on(state.featureScopes, DUET_ID, state.foldEffect,
                     screenFor(androidx.compose.ui.platform.LocalConfiguration.current.fitsRegularHomeLayout())), state.foldIntensity, state.stayAwakeOnFold,
-                    // Reduce Motion: a plain shade, no frost, tilt, shrink or picture moving (DYN-11: motion becomes a fade).
-                    state.foldSnapshot && !reduceMotion, state.haptics,
+                    state.foldSnapshot, state.haptics,
                     when {
-                        reduceMotion -> com.novicedata.twin.duet.DuetStyles.reducedMotion(state.duet.resolved())
                         wallpaperField?.onHome == true -> state.duet.resolved().copy(frost = 0f)
                         else -> state.duet.resolved()
-                    }, state.duet.plays,
-                    reduceMotion = reduceMotion) {
+                    }, state.duet.plays) {
                 // Home's drag, its overlay stands and its edit mode live here, ahead of the blurred
                 // box, since 27.b.8.10.0: the folder panel stands in this stack now, outside the
                 // screen, and works by the same three lives — the screen inside the box takes them
@@ -449,14 +378,13 @@ class MainActivity : ComponentActivity() {
                 val bakedHome = wallpaperField?.folderUnderlay
                 if (bakedHome != null) DuneWallpaper(androidx.compose.ui.Modifier.foldMotionWallpaper())
                 val showFolderField = !solidGlass && FolderBlur.isHome(this@MainActivity) && homeFolderBackdropBlur != null &&
-                    !LauncherPages.isOpen(this@MainActivity) && SettingsPeek.value == null && (!panelSession || panelSnapshotFailed)
+                    !LauncherPages.isOpen(this@MainActivity) && SettingsPeek.value == null
                 val folderGround = if (showFolderField && state.folderBackground == FolderBackground.GLASS)
                     rememberLayerBackdrop() else null
                 androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()
                     .graphicsLayer {
                     val p = overlayProgress
-                    renderEffect = if (backdropBlurPx >= 2f && !LauncherPages.isOpen(this@MainActivity) && SettingsPeek.value == null &&
-                        (!panelSession || panelSnapshotFailed))
+                    renderEffect = if (backdropBlurPx >= 2f && !LauncherPages.isOpen(this@MainActivity) && SettingsPeek.value == null)
                         (if (p > .02f) backdropBlur
                         else if (folderBackdropBlur == null || FolderBlur.isHome(this@MainActivity)) null
                         else folderFieldBlur.effect(FolderBlur.level(this@MainActivity), backdropBlurPx, folderBackdropBlur))
@@ -522,10 +450,8 @@ class MainActivity : ComponentActivity() {
                     onLaunchFrom = ::launchApp)
                 // Home stays portrait on the cover screen (FoldAvoidance.kt).
                 CoverPortraitLock(false)
-                // Simple Mode: nothing appears by itself over Simple Home. Held, not marked seen, so each still shows after.
-                val simpleQuiet = state.simple != null
                 // One prompt at a time: the card also waits while the gestures dialog is up, and comes back when it closes.
-                SetupReminderCard(defaultHome.value, blocked = simpleQuiet || overlayOpen || folderField || showFirstRun.value || !defaultHome.value || shadeSetupUp.value, onMakeDefault = ::makeDefault,
+                SetupReminderCard(defaultHome.value, blocked = overlayOpen || folderField || showFirstRun.value || !defaultHome.value || shadeSetupUp.value, onMakeDefault = ::makeDefault,
                     onShadeSetup = ::showShadeSetup) { SettingsLink.page = CustomizationPage.PERMISSIONS; settingsRequests.intValue++ }
                 sharedTheme.value?.let { theme ->
                     AlertDialog(onDismissRequest = { sharedTheme.value = null },
@@ -536,13 +462,6 @@ class MainActivity : ComponentActivity() {
                         dismissButton = { androidx.compose.material3.TextButton(onClick = { sharedTheme.value = null }) {
                             androidx.compose.material3.Text(getString(R.string.cancel)) } })
                 }
-                androidx.compose.runtime.CompositionLocalProvider(LocalShadeBackdropImage provides panelBackdrop, LocalShadeBackdropPending provides panelStandIn) {
-                TopPanels(topPanel.value, { OverlayBack.shown(overlayProgress, OverlayBack.swipe.value) }, deviceStatus, onClose = { topPanel.value = null },
-                    onSystemPanel = { openAndroidShade(it) },
-                    ccControls = state.ccControls, onCcControls = model::setCcControls, ccLayout = state.ccLayout, onCcLayout = model::setCcLayout,
-                    ccSize = state.ccSize, ccCentered = state.ccCentered, ccLeft = state.ccLeft, ccLook = state.ccLook, ccOptions = state.ccOptions,
-                    focusModes = state.focusModes, activeFocus = state.activeFocus, onFocus = model::setFocus)
-                }
                 SpotlightOverlay(spotlightVisible.value, { OverlayBack.shown(spotlightProgress, OverlayBack.swipe.value) }, state, onClose = { spotlightVisible.value = false },
                     onLaunch = { launchApp(it) },
                     // A Twin setting found in Spotlight: Settings opens on its page and scrolls to the row, as a result in Settings search does.
@@ -550,7 +469,7 @@ class MainActivity : ComponentActivity() {
                     onAddToHome = { app ->
                         // Stays open, so more can be added; the row turns into "On Home" by itself.
                         model.setPinned(app.id, true)
-                        TwinNotice.show(this@MainActivity, getString(R.string.added_to_home, app.label), app.icon)
+                        TwinNotice.show(this@MainActivity, getString(R.string.added_to_home, app.label))
                     })
                 // Last, so the corners sit above everything in Home's window.
                 if (state.roundedCorners) RoundedScreenCorners(state.cornerRadius.dp)
@@ -602,7 +521,6 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         homeReturn.cancel()
         stoppedSinceHome = true
-        Diagnostics.panelClosed(topPanel.value, PanelClose.HOME_STOPPED)
         closeOverlays() // never come back to a blurred Home
         if (timeReceiverRegistered) { unregisterReceiver(timeReceiver); timeReceiverRegistered = false }
         startWork?.cancel()
@@ -626,7 +544,6 @@ class MainActivity : ComponentActivity() {
         resumeWork?.cancel()
         homeReturn.cancel()
         super.onPause()
-        TwinForeground.pausedAt = android.os.SystemClock.uptimeMillis()
         TwinForeground.visible.value = false
         Diagnostics.event(getString(R.string.home_hidden))
         Diagnostics.checkpoint(this, visible = false)
@@ -651,7 +568,6 @@ class MainActivity : ComponentActivity() {
             }
         }
         if (SpotlightRequest.consume()) openSpotlight()
-        TwinActions.pendingPanel?.let { TwinActions.pendingPanel = null; showPanel(it) }
         if (returningFromShadeSettings) {
             returningFromShadeSettings = false
             releaseShadeSetupOwnership()
@@ -668,8 +584,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Twin's own iOS-style panels on Home; the Android shade when that setting is off. */
-    internal val topPanel = androidx.compose.runtime.mutableStateOf<ShadePanel?>(null)
 
     /**
      * Closes the open folder panel, registered by the composition that holds the overlay stands
@@ -681,11 +595,9 @@ class MainActivity : ComponentActivity() {
     /** The notifications on screen now, for Clear Badge. */
     internal var latestNotifications: List<NotificationItem> = emptyList()
     internal val spotlightVisible = androidx.compose.runtime.mutableStateOf(false)
-    /** Opens Spotlight, Notification Center or Control Center (Twin's own panels when enabled). */
-    internal fun showPanel(panel: ShadePanel) { if (panel == ShadePanel.SEARCH) openSpotlight() else openSystemShade(panel) }
 
-    internal fun openSpotlight() { if (SimpleQuiet.active) return; Diagnostics.panelClosed(topPanel.value, PanelClose.SPOTLIGHT); topPanel.value = null; closeFolderPanel?.invoke(); spotlightVisible.value = true } // no Spotlight in Simple Mode; an open folder closes first (27.b.8.10.0) — the two share this window now, and Spotlight's field must never stand over the panel
-    private fun closeOverlays() { topPanel.value = null; spotlightVisible.value = false }
+    internal fun openSpotlight() { closeFolderPanel?.invoke(); spotlightVisible.value = true }
+    private fun closeOverlays() { spotlightVisible.value = false }
 
     /**
      * The Home button is the way out of anything, so an overlay can never leave Home stuck behind it with no way back. Leaving
@@ -693,13 +605,7 @@ class MainActivity : ComponentActivity() {
      * Finish setting up still lists what is left.
      */
     private fun closeEverything() {
-        Diagnostics.panelClosed(topPanel.value, PanelClose.HOME_BUTTON)
         closeOverlays(); setupExperience.deferByHome(showFirstRun.value); showFirstRun.value = false
-    }
-
-    internal fun openSystemShade(panel: ShadePanel) {
-        // Twin's own panels are Control Center only now; notifications are the phone's own shade, as the owner chose.
-        if (panel == ShadePanel.QUICK_SETTINGS && model.state.value.twinPanels) topPanel.value = panel else openAndroidShade(panel)
     }
 
     internal fun openAndroidShade(panel: ShadePanel) {
@@ -717,7 +623,7 @@ class MainActivity : ComponentActivity() {
         shadeSetupDialog = android.app.AlertDialog.Builder(this)
             .setTitle(getString(R.string.turn_on_twin_gestures))
             .setMessage(getString(R.string.shade_setup_steps, getString(R.string.shade_service_label)) +
-                getString(R.string.twin_uses_it_to_open_notification_cente) +
+                getString(R.string.system_panel_setup_usage) +
                 getString(R.string.it_can_t_read_what_s_on_your_screen))
             .setNegativeButton(getString(R.string.not_now), null)
             .setNeutralButton(getString(R.string.app_info)) { _, _ ->
@@ -795,7 +701,7 @@ class MainActivity : ComponentActivity() {
         }
         else if (intent.hasCategory(Intent.CATEGORY_HOME) || fromAppIcon(intent) || intent.getStringExtra("duo_destination") == "home") {
             // Pressing the Home button on Home goes to the first page; from an app (stopped, so true here) it keeps the page you left.
-            val overlayOpen = spotlightVisible.value || topPanel.value != null || showFirstRun.value
+            val overlayOpen = spotlightVisible.value || showFirstRun.value
             homeFromFront.value = intent.hasCategory(Intent.CATEGORY_HOME) && !stoppedSinceHome && !overlayOpen
             homeReturn.begin()
             closeEverything(); homeRequests.intValue++
@@ -837,7 +743,7 @@ class MainActivity : ComponentActivity() {
             val shortcut = app.shortcutId
             if (shortcut != null) launcherApps.startShortcut(app.packageName, shortcut, screenBounds(bounds), launchOptions(bounds), user)
             else launcherApps.startMainActivity(app.component, user, screenBounds(bounds), launchOptions(bounds))
-        } catch (_: Exception) { TwinNotice.show(this, getString(R.string.app_is_unavailable, app.label), app.icon); model.refresh() }
+        } catch (_: Exception) { TwinNotice.show(this, getString(R.string.app_is_unavailable, app.label)); model.refresh() }
     }
 
     private fun screenBounds(bounds: android.graphics.Rect?): android.graphics.Rect? = bounds?.takeUnless { it.isEmpty }?.let {
@@ -971,24 +877,8 @@ class MainActivity : ComponentActivity() {
         LiveDiscover.setExternalResultPending(this, "main", "appearance-location", false)
     }
 
-    /** The window's size in dp, to tell a fold or a resize from a change that leaves the layout alone. */
-    private var lastWindowSize: Pair<Int, Int>? = null
-        get() = field ?: (resources.configuration.screenWidthDp to resources.configuration.screenHeightDp).also { field = it }
-
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
-        // A panel is drawn for the screen it opened on. Folding, unfolding or being resized leaves it laid out for a
-        // screen that is no longer there, and on some phones it can't be dismissed at all (reported on r/GalaxyFold
-        // from a Fold8 Ultra), so a real size change closes it and Home comes back clean.
-        val size = newConfig.screenWidthDp to newConfig.screenHeightDp
-        val was = lastWindowSize
-        lastWindowSize = size
-        // Only the panel: Spotlight lays itself out for the new screen, and closing it would throw away a search
-        // somebody is halfway through typing.
-        if (windowChangedShape(was, size)) {
-            Diagnostics.panelClosed(topPanel.value, PanelClose.WINDOW_RESIZED, "${was?.first}x${was?.second} to ${size.first}x${size.second} dp") // english-only
-            topPanel.value = null
-        }
         // Folding, Display size, Smallest width or split screen can bring Android's status bar back over the Side Bar
         // status; hide it again once the new layout is in place.
         window.decorView.post { setStatusMode(model.state.value.verticalStatus) }
@@ -1007,7 +897,7 @@ class MainActivity : ComponentActivity() {
                 ?: throw IllegalStateException(getString(R.string.profile_is_unavailable))
             getSystemService(LauncherApps::class.java).startAppDetailsActivity(app.component, user, null, null)
         } catch (_: Exception) {
-            TwinNotice.show(this, getString(R.string.app_is_unavailable, app.label), app.icon)
+            TwinNotice.show(this, getString(R.string.app_is_unavailable, app.label))
             model.refresh()
         }
     }
@@ -1026,18 +916,10 @@ internal fun opensSettings(intent: Intent, defaultHome: Boolean) =
 private fun fromAppIcon(intent: Intent) =
     intent.component?.className?.startsWith("$TWIN_CLASSES.${AppIconChoice.ALIAS_PREFIX}") == true
 
-/**
- * Turns a count of requests into events: [take] is true once for each new request. Home is drawn again after Simple
- * Mode, and a plain "the count is above zero" opened Settings again for a request it had already handled.
- */
 internal class RequestLatch {
     private var handled = 0
     fun take(request: Int): Boolean = (request > handled).also { if (it) handled = request }
 }
-
-/** Whether a panel opening over Home takes the one-off picture it blurs behind itself: blur is on and nothing else is over Home. */
-internal fun panelBackdropSnapshotWanted(blurPx: Float, pagesOpen: Boolean, settingsPeeking: Boolean): Boolean =
-    blurPx >= 2f && !pagesOpen && !settingsPeeking
 
 // Sample the entire Home scene at a quarter of each
 // dimension. Only the single finished image fades, so no full-size alpha buffer

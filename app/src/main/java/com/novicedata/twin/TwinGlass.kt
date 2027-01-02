@@ -26,21 +26,15 @@ import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.isRenderEffectSupported
 
 /**
- * One glass language for every Twin overlay (Control Center, Notification Center, Spotlight,
- * pickers): a darker, more solid frost than the Home rail, so busy blurred icons behind never
+ * Shared glass for Spotlight and pickers, with a darker frost
+ * than the Home rail, so busy blurred icons behind never
  * compete with the content, plus a hairline light edge like iOS materials.
  */
 internal object TwinGlass {
-    /** Dim over the blurred Home behind an overlay. */
-    val scrim = Color.Black.copy(alpha = .42f)
-    /** Large tiles (Control Center modules). */
-    val module = TwinColors.SecondaryBackground.copy(alpha = .76f)
     /** Cards and rows (notifications, Spotlight sections, search field). */
     val card = TwinColors.SurfaceCard.copy(alpha = .82f)
     /** Controls sitting on a card (inactive toggles, pills, chips). */
     val raised = Color.White.copy(alpha = .14f)
-    /** Control Center, Frosted: smoky dark tiles that carry their own contrast, with no plate behind them (McCal 25 Oct 2026: "remove that darker background"). */
-    val frostedTile = Color.Black.copy(alpha = .38f)
     /** Hairline edge that separates glass from glass. */
     val edge = BorderStroke(1.dp, Color.White.copy(alpha = .08f))
     /** Secondary text on glass. */
@@ -49,13 +43,13 @@ internal object TwinGlass {
 
 /**
  * Home folders share a fixed blur of the complete scene with the glass card.
- * Library categories use the progressive field below. Reduce Transparency
+ * Library categories use the progressive field below. Android high contrast
  * uses a stronger dim and a solid card.
  */
 internal object FolderBackdrop {
     /** Fallback and category dim, independent of the Home wallpaper setting. */
     const val SCRIM = .10f
-    /** Dim when there is no blur to help: Reduce Transparency, or the system has window blur off. */
+    /** Dim when there is no blur to help: Android high contrast, or the system has window blur off. */
     const val SCRIM_SOLID = .78f
     /** Opacity of the folder card's white frost: .27 of white over the field, the Duo's struck measure. */
     const val CARD = .27f
@@ -338,24 +332,18 @@ internal val WindowInsets.Companion.twinSafeTop: WindowInsets
 /** Per-folder tint colors, provided from saved settings. */
 internal val LocalFolderColors = androidx.compose.runtime.compositionLocalOf { emptyMap<String, Long>() }
 
-/** Velvet/ColorFlow tint options, provided from settings. */
+/** App shortcut menu tint. */
 @androidx.compose.runtime.Immutable
 internal data class TintOptions(
-    val notifications: Boolean = false,
-    val media: Boolean = true,
-    val notificationAppRow: Boolean = true,
     val appMenu: Boolean = true,
 )
 internal val LocalTintOptions = androidx.compose.runtime.staticCompositionLocalOf { TintOptions() }
 
-/** The tint choices for the screen a window of this size is: Home and the panels drawn over other apps read them the same way. */
+/** Resolve the app menu tint for this screen. */
 internal fun tintOptionsFor(state: LauncherState, wide: Boolean): TintOptions {
     val screen = screenFor(wide)
     val paletteOn = FeatureScopes.on(state.featureScopes, "tintNotifications", state.tintNotifications, screen)
     return TintOptions(
-        notifications = paletteOn,
-        media = FeatureScopes.on(state.featureScopes, "tintMedia", state.tintMedia, screen) && TweakOptions.on(state.tweakOptions, "tintMedia", "card"),
-        notificationAppRow = FeatureScopes.on(state.featureScopes, "notificationAppRow", state.notificationAppRow, screen),
         appMenu = paletteOn && TweakOptions.on(state.tweakOptions, "tintNotifications", "appMenu"),
     )
 }
@@ -477,10 +465,10 @@ internal fun androidx.compose.ui.Modifier.fadingVerticalScroll() = composed {
     edgeFade(state).verticalScroll(state)
 }
 
-/** The same on a scroll state the caller owns, for a page that has to scroll itself (a held control near its edge, Control Center's editor). */
+/** The same on a scroll state the caller owns. */
 internal fun androidx.compose.ui.Modifier.fadingVerticalScroll(state: androidx.compose.foundation.ScrollState) = edgeFade(state).verticalScroll(state)
 
-/** Reduce Transparency is in effect (the setting, or Android's high contrast): glass controls show as nearly solid. */
+/** Android high contrast is enabled. */
 internal val LocalSolidGlass = androidx.compose.runtime.staticCompositionLocalOf { false }
 
 /** Android 14+ high contrast (Settings › Accessibility › Contrast). Earlier versions don't expose it, so it's off. */

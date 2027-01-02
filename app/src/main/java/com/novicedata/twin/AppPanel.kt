@@ -93,9 +93,7 @@ internal fun AppPanel(app: AppEntry, onDismiss: () -> Unit, onOpen: () -> Unit) 
     val context = LocalContext.current
     val density = LocalDensity.current
     val appear = remember { Animatable(0f) }
-    // Reduce Motion (DYN-11): the panel only fades in, once and briefly, instead of growing out of the icon.
-    val still = LocalReduceMotion.current
-    LaunchedEffect(Unit) { appear.animateTo(1f, if (still) tween(TwinMotion.FADE_MS) else TwinMotion.spring(TwinMotion.Appear)) }
+    LaunchedEffect(Unit) { appear.animateTo(1f, TwinMotion.spring(TwinMotion.Appear)) }
     RegisterOpenWindow(LauncherSheets)
     val actions by produceState(emptyList<QuickAction>(), app.id) { value = withContext(Dispatchers.IO) { loadQuickActions(context, app, 4) } }
 
@@ -123,7 +121,7 @@ internal fun AppPanel(app: AppEntry, onDismiss: () -> Unit, onOpen: () -> Unit) 
             val left = popupLeft(iconCenterX, panelW, screenW, gap)
             val iconTop = icon?.let { it.top - origin.y } ?: with(density) { maxHeight.toPx() } / 2
             // Above the icon (like Velox) unless there isn't room, then below it.
-            val safeTop = with(density) { 56.dp.toPx() }      // clear of the camera and island
+            val safeTop = with(density) { 56.dp.toPx() }      // clear of the camera
             val safeBottom = with(density) { 32.dp.toPx() }
             val above = iconTop - gap - panelH > safeTop
             val top = (if (above) iconTop - gap - panelH else (icon?.let { it.bottom - origin.y } ?: iconTop) + gap)
@@ -137,7 +135,7 @@ internal fun AppPanel(app: AppEntry, onDismiss: () -> Unit, onOpen: () -> Unit) 
                 .heightIn(max = maxHeight - with(density) { (safeTop + safeBottom).toDp() })
                 .onSizeChanged { panelH = it.height }
                 .graphicsLayer {
-                    if (!still) { val s = .85f + .15f * appear.value; scaleX = s; scaleY = s }
+                    val s = .85f + .15f * appear.value; scaleX = s; scaleY = s
                     transformOrigin = TransformOrigin(((iconCenterX - left) / panelW).coerceIn(0f, 1f), if (above) 1f else 0f)
                 }
                 .clip(RoundedCornerShape(TwinRadius.PANEL.dp)).background(panelBg).border(panelBorder, RoundedCornerShape(TwinRadius.PANEL.dp))

@@ -9,15 +9,10 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
 
-/**
- * A thin strip over the top edge of other apps that turns a pull down into Twin's panel: the left half asks for Notification Center and
- * the right half for Control Center ([onPull] decides what that opens, Twin's own or the phone's). The strip sits where the status bar
- * is, so it takes the touches there; it draws nothing and tells TalkBack nothing. The rules (which half, what a pull is, how tall the
- * strip is, when it exists) are the pure functions in ShadeLayout.kt; this class only holds the window.
- */
+
+/** On Home with the status bar hidden, send the first top-edge pull directly to Android. */
 internal class PullStrip(private val service: AccessibilityService, private val wm: WindowManager, private val onPull: (ShadePanel) -> Unit) {
     private var view: View? = null
-    val showing get() = view != null
     private val density get() = service.resources.displayMetrics.density
 
     fun add() {
@@ -58,3 +53,8 @@ internal class PullStrip(private val service: AccessibilityService, private val 
         view = null
     }
 }
+
+internal fun pullPanel(x: Float, width: Float): ShadePanel = if (x < width / 2f) ShadePanel.NOTIFICATIONS else ShadePanel.QUICK_SETTINGS
+internal fun isPullDown(dx: Float, dy: Float, slop: Float): Boolean = dy > slop * 1.5f && dy > kotlin.math.abs(dx) * .5f
+internal fun pullStripHeight(statusBarPx: Int, density: Float): Int = statusBarPx.coerceIn((24 * density).toInt(), (48 * density).toInt())
+internal fun homeStripWanted(twinInFront: Boolean, verticalStatus: Boolean) = twinInFront && verticalStatus

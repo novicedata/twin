@@ -47,20 +47,6 @@ class TwinMotionTest {
         assertEquals(TwinMotion.Bounce, fanSpring())
     }
 
-    @Test fun `the switch overrides the gate, and with no switch the gate decides`() {
-        assertEquals(true, TwinMotion.resolve(override = null, gateOpen = true))
-        assertEquals(false, TwinMotion.resolve(override = null, gateOpen = false))
-        assertEquals("a tester can turn it off to compare", false, TwinMotion.resolve(override = false, gateOpen = true))
-        assertEquals("or on, where the gate is shut", true, TwinMotion.resolve(override = true, gateOpen = false))
-    }
-
-    @Test fun `a saved off from a beta is ignored once the gate is open for everyone`() {
-        assertEquals("the switch is gone then, so the old motion would have no way back", null, TwinMotion.overrideInEffect(saved = false, gateOpenForEveryone = true))
-        assertEquals(false, TwinMotion.overrideInEffect(saved = false, gateOpenForEveryone = false))
-        assertEquals(true, TwinMotion.overrideInEffect(saved = true, gateOpenForEveryone = false))
-        assertEquals(null, TwinMotion.overrideInEffect(saved = null, gateOpenForEveryone = false))
-    }
-
     @Test fun `the motion pass is a gate that opens in 0_6_9`() {
         assertEquals("0.6.9", FeatureGate.MOTION_V2.opensIn)
     }

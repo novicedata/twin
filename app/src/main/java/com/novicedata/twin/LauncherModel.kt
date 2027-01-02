@@ -137,8 +137,6 @@ data class LauncherState(
     val leftHanded: Boolean = false,
     /** App ids kept out of All apps and app search (Home shortcuts are unaffected). */
     val hiddenApps: Set<String> = emptySet(),
-    /** Top pulls open Twin's iOS-style panels instead of the Android system shade. */
-    val twinPanels: Boolean = true,
     val minPages: Int = 1,
     /** Home pages the person hid in the Page overview, by real page number. They keep their apps; see [HomePages]. */
     val hiddenPages: Set<Int> = emptySet(),
@@ -150,18 +148,6 @@ data class LauncherState(
     /** Duet's look (style and its sliders). */
     val duet: com.novicedata.twin.duet.DuetOptions = com.novicedata.twin.duet.DuetOptions(),
     val stayAwakeOnFold: Boolean = true,
-    /** Blur of Home behind panels and Spotlight, 0…1. */
-    val panelBlur: Float = 1f,
-    /** Buttons in Every App: a large Back / Home / Recents bar over other apps (Twin's accessibility service). */
-    val buttonBar: Boolean = false,
-    /** Bar height in dp (44 standard, 52 large, 60 extra large) and width as a share of the screen. */
-    val buttonBarHeight: Float = 52f,
-    val buttonBarWidth: Float = .5f,
-    /** Android's Back · Home · Recents order instead of Samsung's Recents · Home · Back. */
-    val buttonBarAndroidOrder: Boolean = false,
-    val buttonBarLight: Boolean = false,
-    /** Fades the bar when you haven't touched it for a moment. */
-    val buttonBarFade: Boolean = true,
     val iconStyle: IconStyle = IconStyle.DEFAULT,
     /** Spotlight sections the user turned off (names of [SpotlightSection]). */
     val spotlightHidden: Set<String> = emptySet(),
@@ -183,32 +169,8 @@ data class LauncherState(
     val badgesSeen: Map<String, Int> = emptyMap(),
     /** iOS "Search" capsule on Home in place of the page dots. */
     val homeStrip: HomeStrip = HomeStrip.SEARCH,
-    /** Swipe down on Home (below the top edge) opens Spotlight. */
-    /** Swipe down on Home: SPOTLIGHT, NOTIFICATIONS (Twin's or Android's, whichever the panels setting says) or OFF. */
-    val swipeDownHome: String = "SPOTLIGHT",
     /** App for messaging contacts from Spotlight: null = default texting app, or OpenBubbles/BlueBubbles. */
     val messagesApp: String? = null,
-    /** Control Center's small controls, in order (names of [CcControl]). */
-    val ccControls: List<String> = CcControl.DEFAULTS,
-    /** Places made in the Control Center editor (FeatureGate.CC_EDITOR); null until the person moves something. */
-    internal val ccLayout: CcSavedLayout? = null,
-    val ccSize: PanelSize = PanelSize.STANDARD,
-    /** Unfolded: Control Center in the middle instead of under the right-hand pull. */
-    val ccCentered: Boolean = false,
-    /** Control Center sits under the top left corner on a wide window (left handed); [ccCentered] wins when both are set. */
-    val ccLeft: Boolean = false,
-    /** How Control Center's tiles are drawn: Clear glass, Frosted or Solid. */
-    val ccLook: CcLook = CcLook.CLEAR,
-    /** Control Center's pages, sliders and tap behavior (FeatureGate.CC_SETTINGS_V2); the defaults are what it always did. */
-    val ccOptions: CcOptions = CcOptions(),
-    /** Shortcuts that open the shade (a phone's one-hand operation, a Routine) draw Twin's panels over the open app instead of the phone's. */
-    val shadeOverApps: Boolean = false,
-    /** A pull down on the top edge of any app opens Twin's panels (needs [shadeOverApps]). */
-    val shadePull: Boolean = false,
-    /** In an app that hides the status bar, two small tabs at the top edge take over from the pull (needs [shadePull]). */
-    val shadePullTab: Boolean = true,
-    /** What that pull opens: both panels by half (the start), or only Notification Center or only Control Center. */
-    val pullTarget: PullTarget = PullTarget.BOTH,
     /** Smart Stacks: widget placement slot → extra widget ids stacked behind that placement's widget. */
     val widgetStacks: Map<Int, List<Int>> = emptyMap(),
     /** Smart Rotate: stacks move to the widget that matters now. */
@@ -235,8 +197,6 @@ data class LauncherState(
     val tintedGlass: Boolean = true,
     /** Wallpaper Tint for glass (Clear ↔ Tinted), 0–1; half is Twin's original tint. Used while [tintedGlass] is on. */
     val glassTint: Float = .5f,
-    /** Accessibility › Reduce Transparency: glass becomes nearly solid (also follows Android's high contrast). */
-    val reduceTransparency: Boolean = false,
     /** Black rounded corners over Home, like the iPhone Duo concept (issue #8). */
     val roundedCorners: Boolean = false,
     /** Dock along the bottom on phone-sized screens (the cover) in portrait, instead of on the Side Bar. */
@@ -250,8 +210,6 @@ data class LauncherState(
     val labelSize: LabelSize = LabelSize.STANDARD,
     val motionSpeed: MotionSpeed = MotionSpeed.STANDARD,
     val holdDelay: HoldDelay = HoldDelay.STANDARD,
-    /** Settings › Accessibility › Reduce Motion: fades instead of slides and pops, no wiggle. Android's Remove animations turns it on too. */
-    val reduceMotion: Boolean = false,
     /** How Home pages move as you swipe between them. [PageEffect.NONE] is the default and the flat swipe. */
     val pageEffect: PageEffect = PageEffect.NONE,
     /** The effect Flipbook's switch turns back on: the last one chosen, so Carousel survives an off and on. */
@@ -262,10 +220,8 @@ data class LauncherState(
     val dimWallpaperDark: Boolean = true,
     /** Tinted icons use the wallpaper's color instead of [iconTint]. */
     val iconTintFromWallpaper: Boolean = false,
-    /** Velvet-style: notification cards take on their app icon's color. */
+    /** Palette colors the app shortcut menu. */
     val tintNotifications: Boolean = true,
-    /** ColorFlow-style: music cards and the island's sound bars take on the album art's color. */
-    val tintMedia: Boolean = true,
     /** Harbor-style: dock icons magnify under your finger. */
     val dockMagnify: Boolean = false,
     /** Velox-style: swipe up on a Home app icon for its quick panel. */
@@ -277,8 +233,6 @@ data class LauncherState(
     val featureScopes: Map<String, Map<String, String>> = emptyMap(),
     /** Settings a tweak offers on its own page: tweak id → option id → value (see [TweakOptions]). Absent = the default. */
     val tweakOptions: Map<String, Map<String, String>> = emptyMap(),
-    /** Axon-style app icon row above notifications. */
-    val notificationAppRow: Boolean = true,
     /** Drag along the Search pill or page dots to scrub pages. */
     val pageScrub: Boolean = true,
     /** Live Clock and Calendar icons. */
@@ -304,8 +258,6 @@ data class LauncherState(
     /** App rows that last fit the cover-class and the inner-class Home (0 = not measured yet); see [homeAppRows]. */
     val homeFitCompact: Int = 0,
     val homeFitExpanded: Int = 0,
-    /** Simple Mode's Home (SimpleMode.kt) while it is on; null when it is off. */
-    val simple: SimpleSetup? = null,
     /** The same for the upright inner screen, kept apart so it and the sideways inner screen stop overwriting each other. */
     val homeFitUpright: Int = 0,
     val loading: Boolean = true,
@@ -469,7 +421,7 @@ const val MORE_ROWS_SCHEMA = 9
 
 /**
  * Home's state. A [readOnly] model (Discover's) shows the saved Home but never saves it, and never takes Home's place as
- * [TwinSettingsBridge.liveModel], so a tile or Focus change made while it exists still reaches the model Home saves from.
+ * [TwinSettingsBridge.liveModel], so a Focus change made while it exists still reaches the model Home saves from.
  */
 class LauncherModel(application: Application, private val readOnly: Boolean) : AndroidViewModel(application) {
     constructor(application: Application) : this(application, readOnly = false)
@@ -1206,13 +1158,13 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
         rememberTriggerState()
         if (result.changed) {
             applyFocus(result.active)
-            // Say what just happened, in Home's island, so a Focus turning itself on never feels like magic. Nothing is shown
+            // Show a toast so a Focus turning itself on never feels like magic. Nothing is shown
             // (not even a toast) when Home is not on screen: the person is somewhere else and the Focus list says why.
             val app = getApplication<android.app.Application>()
             val on = state.focusModes.firstOrNull { it.id == result.active }
-            val text = if (on != null) app.getString(R.string.focus_island_on, on.name, result.state.reason?.let { app.getString(it.label(on)) }.orEmpty())
-                else state.focusModes.firstOrNull { it.id == state.activeFocus }?.let { app.getString(R.string.focus_island_off, it.name) }
-            if (text != null) TwinNotice.show(app, text, toastFallback = false)
+            val text = if (on != null) app.getString(R.string.focus_notice_on, on.name, result.state.reason?.let { app.getString(it.label(on)) }.orEmpty())
+                else state.focusModes.firstOrNull { it.id == state.activeFocus }?.let { app.getString(R.string.focus_notice_off, it.name) }
+            if (text != null) TwinNotice.show(app, text)
         }
     }
     fun updateFocusMode(mode: FocusMode) {
@@ -1244,51 +1196,12 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
     fun setTintedGlass(value: Boolean) = updateSettings(soon = false) { it.copy(tintedGlass = value) }
     /** One slider for both: all the way to Clear turns tinting off. */
     fun setGlassTint(value: Float) = updateSettings(soon = true) { it.copy(tintedGlass = value > .01f, glassTint = if (value > .01f) value.coerceIn(0f, 1f) else it.glassTint) }
-    fun setReduceTransparency(value: Boolean) = updateSettings(soon = false) { it.copy(reduceTransparency = value) }
     fun setRoundedCorners(value: Boolean) = updateSettings(soon = false) { it.copy(roundedCorners = value) }
     fun setCornerRadius(value: Float) = updateSettings(soon = true) { it.copy(cornerRadius = value.coerceIn(16f, 72f)) }
     fun setWidgetGlass(value: Float) = updateSettings(soon = true) { it.copy(widgetGlass = value.coerceIn(0f, 1f)) }
     fun setFolderColumns(value: Int) = updateSettings(soon = false) { it.copy(folderColumns = value.takeIf { v -> v in setOf(0, 3, 4) } ?: 0) }
     fun setFolderBackground(value: FolderBackground) = updateSettings(soon = false) { it.copy(folderBackground = value) }
     fun setLabelSize(value: LabelSize) = updateSettings(soon = false) { it.copy(labelSize = value) }
-    fun setExperienceProfile(profile: ExperienceProfile) = updateSettings(soon = false) { it.withProfile(profile) }
-    /**
-     * Simple Mode on, in [style] with [apps] (worked out off the main thread) on its Home: the one way in, for Settings
-     * and for setup. The settings Simple changes are written to disk first ([SimpleRestoreStore]), and Simple
-     * turns on only once they are, so leaving can always put them back.
-     */
-    internal fun turnOnSimple(style: SimpleStyle = SimpleStyle.LIST, apps: () -> List<String>) {
-        if (statePayloadInvalid || mutable.value.simple != null) return
-        val store = SimpleRestoreStore.of(getApplication())
-        viewModelScope.launch {
-            val chosen = withContext(Dispatchers.IO) { apps() }
-            // The saved copy must be exactly what Simple replaces: if those settings change during the write, try again.
-            repeat(3) {
-                val before = SimpleRestore.of(mutable.value)
-                if (!withContext(Dispatchers.IO) { store.save(before) }) return@launch
-                if (mutable.value.simple == null && SimpleRestore.of(mutable.value) == before) {
-                    SimpleQuiet.active = true
-                    updateSettings(soon = false) { it.turnedSimple(chosen, style) }
-                    return@launch
-                }
-            }
-            // Simple didn't turn on, so no copy may be left: its being on disk is what says Simple is on at a start.
-            if (mutable.value.simple == null) withContext(Dispatchers.IO) { store.clear() }
-        }
-    }
-    /** Simple Mode off: restore the settings it changed and leave the current Home intact. */
-    internal fun leaveSimple() {
-        val now = mutable.value
-        if (statePayloadInvalid || now.simple == null) return
-        val store = SimpleRestoreStore.of(getApplication())
-        val restore = store.load()
-        updateSettings(soon = false) { it.leftSimple(restore) }
-        store.clear()
-        SimpleQuiet.active = false
-        SimpleQuiet.allSettings.value = false
-    }
-    /** The helper's changes to Simple Home: its apps, style and text size. Nothing while Simple is off. */
-    internal fun setSimpleSetup(setup: SimpleSetup) = updateSettings(soon = false) { if (it.simple == null) it else it.copy(simple = setup.sanitized()) }
     /** Setup's first question: where you are coming from (see [StartingPoint]). */
     internal fun setStartingPoint(point: StartingPoint) = updateSettings(soon = false) { it.withStartingPoint(point) }
     fun setHoldDelay(value: HoldDelay) = updateSettings(soon = false) { it.copy(holdDelay = value) }
@@ -1302,7 +1215,6 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
     fun setDimWallpaperDark(value: Boolean) = updateSettings(soon = false) { it.copy(dimWallpaperDark = value) }
     fun setIconTintFromWallpaper(value: Boolean) = updateSettings(soon = false) { it.copy(iconTintFromWallpaper = value) }
     fun setTintNotifications(value: Boolean) = updateSettings(soon = false) { it.copy(tintNotifications = value) }
-    fun setTintMedia(value: Boolean) = updateSettings(soon = false) { it.copy(tintMedia = value) }
     fun setDockMagnify(value: Boolean) = updateSettings(soon = false) { it.copy(dockMagnify = value) }
     fun setAppPanels(value: Boolean) = updateSettings(soon = false) { it.copy(appPanels = value) }
     fun setHaptics(value: Boolean) = updateSettings(soon = false) { it.copy(haptics = value) }
@@ -1326,9 +1238,7 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
         feature.set(this, feature.default)
         updateSettings(soon = false) { it.copy(featureScopes = it.featureScopes - feature.id, tweakOptions = it.tweakOptions - feature.id) }
     }
-    fun setNotificationAppRow(value: Boolean) = updateSettings(soon = false) { it.copy(notificationAppRow = value) }
     fun setPageScrub(value: Boolean) = updateSettings(soon = false) { it.copy(pageScrub = value) }
-    fun setReduceMotion(value: Boolean) = updateSettings(soon = false) { it.copy(reduceMotion = value) }
     fun setLiveIcons(value: Boolean) = updateSettings(soon = false) { it.copy(liveIcons = value) }
     fun setLiveIconLook(value: String) = updateSettings(soon = false) { it.copy(liveIcons = true, liveIconLook = value) }
     fun setTriggerAction(trigger: TwinTrigger, action: TwinAction) = updateSettings(soon = false) {
@@ -1493,32 +1403,11 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
         if (trimmed != seen) updateSettings(soon = true) { it.copy(badgesSeen = trimmed) }
     }
     fun setHomeStrip(value: HomeStrip) = updateSettings(soon = false) { it.copy(homeStrip = value) }
-    fun setSwipeDownHome(value: String) = updateSettings(soon = false) { it.copy(swipeDownHome = value) }
     fun setMessagesApp(pkg: String?) = updateSettings(soon = false) { it.copy(messagesApp = pkg) }
-    internal fun setCcLayout(layout: CcSavedLayout?) = updateSettings(soon = false) { it.copy(ccLayout = layout) }
-    fun setCcControls(controls: List<String>) = updateSettings(soon = false) { it.copy(ccControls = controls.distinct()) }
-    fun setCcSize(size: PanelSize) = updateSettings(soon = false) { it.copy(ccSize = size) }
-    fun setCcCentered(value: Boolean) = updateSettings(soon = false) { it.copy(ccCentered = value) }
-    internal fun setCcSide(side: CcSide) = updateSettings(soon = false) { it.copy(ccCentered = side == CcSide.MIDDLE, ccLeft = side == CcSide.LEFT) }
-    fun setCcLook(look: CcLook) = updateSettings(soon = false) { it.copy(ccLook = look) }
-    fun setCcOptions(options: CcOptions) = updateSettings(soon = false) { it.copy(ccOptions = options) }
-    /** Reset Control Center, and its Undo: size, look, the middle and the options, in one write. The chosen controls are not touched. */
-    internal fun restoreControlCenter(size: PanelSize, centered: Boolean, look: CcLook, options: CcOptions, layout: CcSavedLayout? = null, left: Boolean = false) =
-        updateSettings(soon = false) { it.copy(ccSize = size, ccCentered = centered, ccLeft = left, ccLook = look, ccOptions = options, ccLayout = layout) }
-    fun setShadeOverApps(value: Boolean) = updateSettings(soon = false) { it.copy(shadeOverApps = value) }
-    fun setShadePull(value: Boolean) = updateSettings(soon = false) { it.copy(shadePull = value) }
-    fun setShadePullTab(value: Boolean) = updateSettings(soon = false) { it.copy(shadePullTab = value) }
-    fun setPullTarget(value: PullTarget) = updateSettings(soon = false) { it.copy(pullTarget = value) }
     fun setFolderColor(folderId: String, color: Long?) = updateSettings(soon = false) {
         it.copy(folderColors = if (color == null) it.folderColors - folderId else it.folderColors + (folderId to color)) }
     fun setFolderSize(folderId: String, size: FolderSize?) = updateSettings(soon = false) {
         it.copy(folderSizes = if (size == null) it.folderSizes - folderId else it.folderSizes + (folderId to size)) }
-    fun setButtonBar(value: Boolean) = updateSettings(soon = false) { it.copy(buttonBar = value) }
-    fun setButtonBarHeight(value: Float) = updateSettings(soon = false) { it.copy(buttonBarHeight = value.coerceIn(44f, 60f)) }
-    fun setButtonBarWidth(value: Float) = updateSettings(soon = false) { it.copy(buttonBarWidth = value.coerceIn(.3f, .8f)) }
-    fun setButtonBarAndroidOrder(value: Boolean) = updateSettings(soon = false) { it.copy(buttonBarAndroidOrder = value) }
-    fun setButtonBarLight(value: Boolean) = updateSettings(soon = false) { it.copy(buttonBarLight = value) }
-    fun setButtonBarFade(value: Boolean) = updateSettings(soon = false) { it.copy(buttonBarFade = value) }
 
     fun setHomeRows(value: Int) = updateSettings(soon = false) { it.copy(homeRows = if (value in BASE_APP_ROWS..MAX_APP_ROWS) value else 0) }
     /** Remembers how many app rows fit this screen class's full-screen Home (see [effectiveHomeRows]). */
@@ -1528,13 +1417,11 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
         if (old.homeFitFor(screen) == value) return
         updateSettings(soon = false) { it.withHomeFit(screen, value) }
     }
-    fun setPanelBlur(value: Float) = updateSettings(soon = true) { it.copy(panelBlur = value) }
     fun setFoldEffect(value: Boolean) = updateSettings(soon = false) { it.copy(foldEffect = value) }
     fun setFoldIntensity(value: Float) = updateSettings(soon = true) { it.copy(foldIntensity = value) }
     internal fun setDuet(value: com.novicedata.twin.duet.DuetOptions) = updateSettings(soon = true) { it.copy(duet = value) }
     fun setStayAwakeOnFold(value: Boolean) = updateSettings(soon = false) { it.copy(stayAwakeOnFold = value) }
     fun setStatusStyle(style: StatusStyle) = updateSettings(soon = true) { it.copy(statusStyle = style) }
-    fun setTwinPanels(value: Boolean) = updateSettings(soon = false) { it.copy(twinPanels = value) }
     fun setHidden(id: String, hidden: Boolean) = updateSettings(soon = false) { it.copy(hiddenApps = if (hidden) it.hiddenApps + id else it.hiddenApps - id) }
     /** Renames one app everywhere it appears; a blank name puts the name Android reports back. */
     fun setAppIconStyle(id: String, override: AppIconOverride) {
@@ -1710,20 +1597,15 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
             .also { o -> if (s.fullWidthRestore.isNotEmpty()) o.put("fullWidthRestore", JSONObject(s.fullWidthRestore)) }
             .put(SettingKeys.LEFT_HANDED, s.leftHanded)
             .put("hiddenApps", JSONArray(s.hiddenApps.toList()))
-            .put("twinPanels", s.twinPanels)
             .put("minPages", s.minPages)
             // Only when a page is hidden, so a save from before the Page overview keeps its shape (and an older Twin simply shows every page).
             .also { o -> if (s.hiddenPages.isNotEmpty()) o.put("hiddenPages", JSONArray(s.hiddenPages.sorted())) }
             .put("statusStyle", s.statusStyle.toJson())
             .put("foldEffect", s.foldEffect).put("foldSnapshot", s.foldSnapshot).put("foldIntensity", s.foldIntensity.toDouble()).put("duet", s.duet.toJson()).put("stayAwakeOnFold", s.stayAwakeOnFold)
-            .put("panelBlur", s.panelBlur.toDouble())
             .put("searchCustomUrl", s.searchCustomUrl).put("spotlightHidden", JSONArray(s.spotlightHidden.toList())).put("searchEngine", s.searchEngine)
             .put("iconStyle", s.iconStyle.name).put("iconTint", s.iconTint)
             .put("iconShape", s.iconShape.name).put("iconPack", s.iconPack ?: JSONObject.NULL).put("badgeStyle", s.badgeStyle.name).put("badgeColor", s.badgeColor.name).put("badgeLook", s.badgeLook.name).put("badgeSize", s.badgeSize.name).put("badgesWhenOpened", s.badgesWhenOpened)
-            .put("badgesSeen", JSONObject().apply { s.badgesSeen.forEach { (pkg, count) -> put(pkg, count) } }).put("searchPill", s.searchPill).put("homeStrip", s.homeStrip.key).put("swipeDownHome", s.swipeDownHome).put("messagesApp", s.messagesApp ?: JSONObject.NULL)
-            .put("ccControls", JSONArray(s.ccControls)).also { j -> s.ccLayout?.let { j.put("ccLayout", ccLayoutToJson(it)) } }
-            .put("ccSize", s.ccSize.name).put("ccCentered", s.ccCentered).put("ccLeft", s.ccLeft).put("ccLook", s.ccLook.name).also { s.ccOptions.writeTo(it) }
-            .put("shadeOverApps", s.shadeOverApps).put("shadePull", s.shadePull).put("shadePullTab", s.shadePullTab).put("pullTarget", s.pullTarget.name)
+            .put("badgesSeen", JSONObject().apply { s.badgesSeen.forEach { (pkg, count) -> put(pkg, count) } }).put("searchPill", s.searchPill).put("homeStrip", s.homeStrip.key).put("messagesApp", s.messagesApp ?: JSONObject.NULL)
             .put("widgetStacks", JSONObject().apply { s.widgetStacks.forEach { (slot, ids) -> put(slot.toString(), JSONArray(ids)) } })
             .put("stackRotate", s.stackRotate)
             .put("dockRecentDots", s.dockRecentDots)
@@ -1733,13 +1615,13 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
             .put("lastPageEffect", s.lastPageEffect.name)
             .put("widgetGlass", s.widgetGlass.toDouble()).put("glassOutline", s.glassOutline.toDouble())
             .put("focusModes", focusModesToJson(s.focusModes))
-            .put("activeFocus", s.activeFocus ?: "").put("leftPage", s.leftPage).put("todayUnfolded", s.todayUnfolded).put("unfoldedSeamlessGap", s.unfoldedSeamlessGap).put("todaySuggestions", s.todaySuggestions).put("homeInk", s.homeInk).put("railInk", s.railInk).put("tintedGlass", s.tintedGlass).put("glassTint", s.glassTint.toDouble()).put("reduceTransparency", s.reduceTransparency)
+            .put("activeFocus", s.activeFocus ?: "").put("leftPage", s.leftPage).put("todayUnfolded", s.todayUnfolded).put("unfoldedSeamlessGap", s.unfoldedSeamlessGap).put("todaySuggestions", s.todaySuggestions).put("homeInk", s.homeInk).put("railInk", s.railInk).put("tintedGlass", s.tintedGlass).put("glassTint", s.glassTint.toDouble())
             .put("roundedCorners", s.roundedCorners).put("cornerRadius", s.cornerRadius.toDouble())
             .put("dimWallpaperDark", s.dimWallpaperDark).put("iconTintFromWallpaper", s.iconTintFromWallpaper)
-            .put("tintNotifications", s.tintNotifications).put("tintMedia", s.tintMedia).put("dockMagnify", s.dockMagnify).put("appPanels", s.appPanels).put("haptics", s.haptics)
+            .put("tintNotifications", s.tintNotifications).put("dockMagnify", s.dockMagnify).put("appPanels", s.appPanels).put("haptics", s.haptics)
             .put("featureScopes", JSONObject().apply { s.featureScopes.forEach { (id, m) -> put(id, JSONObject(m as Map<*, *>)) } })
-            .put("tweakOptions", JSONObject().apply { s.tweakOptions.forEach { (id, m) -> put(id, JSONObject(m as Map<*, *>)) } }).put("notificationAppRow", s.notificationAppRow)
-            .put("pageScrub", s.pageScrub).put("reduceMotion", s.reduceMotion).put("liveIcons", s.liveIcons).put("liveIconLook", s.liveIconLook)
+            .put("tweakOptions", JSONObject().apply { s.tweakOptions.forEach { (id, m) -> put(id, JSONObject(m as Map<*, *>)) } })
+            .put("pageScrub", s.pageScrub).put("liveIcons", s.liveIcons).put("liveIconLook", s.liveIconLook)
             .put("triggerActions", JSONObject().apply { s.triggerActions.forEach { (k, v) -> put(k, v) } })
             .put("todayWidgets", JSONArray().apply { s.todayWidgets.forEach { put(JSONObject().put("id", it.id).put("w", it.span.width).put("h", it.span.height)) } })
             .put("folderColors", JSONObject().apply { s.folderColors.forEach { (id, c) -> put(id, c) } })
@@ -1751,13 +1633,9 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
             .also { o -> if (s.iconActions.isNotEmpty()) o.put("iconActions", iconActionsToJson(s.iconActions)) }
             .put("pageStyles", JSONObject().apply { s.pageStyles.forEach { (page, style) -> put(page.toString(), JSONObject().put("scale", style.iconScale.toDouble())
                 .apply { style.labels?.let { put("labels", it) } }) } })
-            .put(SettingKeys.BUTTON_BAR, s.buttonBar).put(SettingKeys.BUTTON_BAR_HEIGHT, s.buttonBarHeight.toDouble())
-            .put(SettingKeys.BUTTON_BAR_WIDTH, s.buttonBarWidth.toDouble()).put(SettingKeys.BUTTON_BAR_ANDROID_ORDER, s.buttonBarAndroidOrder)
-            .put(SettingKeys.BUTTON_BAR_LIGHT, s.buttonBarLight).put(SettingKeys.BUTTON_BAR_FADE, s.buttonBarFade)
             .put("compact", preset(s.compact)).put("expanded", preset(s.expanded))
             .also { o -> s.portrait?.let { o.put("portrait", preset(it)) } }
             .put("homeRows", s.homeRows).put("homeFitCompact", s.homeFitCompact).put("homeFitExpanded", s.homeFitExpanded).put("homeFitUpright", s.homeFitUpright)
-            .also { o -> s.simple?.let { o.put("simple", it.toJson()) } }
         val editor = prefs.edit()
         if (legacyRaw != null && sourceSchema == 2 && !prefs.contains("state_v2_backup"))
             editor.putString("state_v2_backup", legacyRaw)
@@ -2227,14 +2105,12 @@ internal fun decodeLauncherState(raw: String, legacyRaw: String?, dockMirror: St
         portrait = j.optJSONObject("portrait")?.let { preset("portrait", LayoutPreset()) }, verticalStatus = j.optBoolean("verticalStatus", true),
         leftHanded = j.optBoolean("leftHanded", false),
         hiddenApps = j.optJSONArray("hiddenApps")?.let { a -> (0 until a.length()).map(a::getString).toSet() } ?: emptySet(),
-        twinPanels = j.optBoolean("twinPanels", true),
         minPages = j.optInt("minPages", 1).coerceIn(1, 20),
         hiddenPages = j.optJSONArray("hiddenPages")?.let { a -> (0 until a.length()).map { a.optInt(it, -1) }.filter { it >= 0 }.toSet() } ?: emptySet(),
         statusStyle = StatusStyle.fromJson(j.optJSONObject("statusStyle")),
         foldEffect = j.optBoolean("foldEffect", true), foldSnapshot = j.optBoolean("foldSnapshot", false), foldIntensity = j.optDouble("foldIntensity", 1.0).toFloat().coerceIn(.3f, 1.5f), // A save from before Duet had today's fold, which is the Duo style; only a new save carries a choice.
         duet = if (j.has("duet") || j.length() == 0) com.novicedata.twin.duet.DuetOptions.fromJson(j.optJSONObject("duet")) else com.novicedata.twin.duet.DuetOptions(style = com.novicedata.twin.duet.DuetStyles.DUO.id),
         stayAwakeOnFold = j.optBoolean("stayAwakeOnFold", true),
-        panelBlur = j.optDouble("panelBlur", 1.0).toFloat().coerceIn(0f, 1f),
         spotlightHidden = j.optJSONArray("spotlightHidden")?.let { a -> (0 until a.length()).map(a::getString).toSet() } ?: emptySet(),
         searchEngine = j.optString("searchEngine", "GOOGLE").takeIf { it == CUSTOM_SEARCH || runCatching { WebSearchTarget.valueOf(it) }.isSuccess } ?: "GOOGLE",
         searchCustomUrl = j.optString("searchCustomUrl", "").take(500),
@@ -2250,20 +2126,7 @@ internal fun decodeLauncherState(raw: String, legacyRaw: String?, dockMirror: St
         badgesSeen = j.optJSONObject("badgesSeen")?.let { o -> o.keys().asSequence().associateWith { o.getInt(it) }.filterValues { it > 0 } } ?: emptyMap(),
         homeStrip = HomeStrip.read(j.optString("homeStrip").takeIf { it.isNotEmpty() }, j.optBoolean("searchPill", true)),
         // Up to 0.6.0 this was a switch for Spotlight alone.
-        swipeDownHome = j.optString("swipeDownHome", "").ifBlank { if (j.optBoolean("swipeDownSearch", true)) "SPOTLIGHT" else "OFF" },
         messagesApp = j.optString("messagesApp").takeIf { it.isNotBlank() && it != "null" },
-        ccControls = j.optJSONArray("ccControls")?.let { a -> (0 until a.length()).map(a::getString).filter { name -> CcControl.entries.any { it.name == name } } }
-            ?: CcControl.DEFAULTS,
-        ccLayout = ccLayoutFromJson(j.optJSONObject("ccLayout")),
-        ccSize = runCatching { PanelSize.valueOf(j.optString("ccSize")) }.getOrDefault(PanelSize.STANDARD),
-        ccCentered = j.optBoolean("ccCentered", false),
-        ccLeft = j.optBoolean("ccLeft", false),
-        ccLook = runCatching { CcLook.valueOf(j.optString("ccLook")) }.getOrDefault(CcLook.CLEAR),
-        ccOptions = CcOptions.read(j),
-        shadeOverApps = j.optBoolean("shadeOverApps", false),
-        shadePull = j.optBoolean("shadePull", false),
-        shadePullTab = j.optBoolean("shadePullTab", true),
-        pullTarget = pullTargetFrom(j.optString("pullTarget").ifEmpty { null }),
         widgetStacks = j.optJSONObject("widgetStacks")?.let { o -> o.keys().asSequence().mapNotNull { key ->
             val ids = o.optJSONArray(key) ?: return@mapNotNull null
             key.toIntOrNull()?.let { slot -> slot to (0 until ids.length()).map(ids::getInt).filter { it >= 0 } }
@@ -2290,21 +2153,21 @@ internal fun decodeLauncherState(raw: String, legacyRaw: String?, dockMirror: St
         railInk = j.optString("railInk", "AUTO").takeIf { it in setOf("AUTO", "LIGHT", "DARK") } ?: "AUTO",
         tintedGlass = j.optBoolean("tintedGlass", true),
         glassTint = j.optDouble("glassTint", .5).toFloat().takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: .5f,
-        reduceTransparency = j.optBoolean("reduceTransparency", false),
         roundedCorners = j.optBoolean("roundedCorners", false), cornerRadius = j.optDouble("cornerRadius", 40.0).toFloat().coerceIn(16f, 72f), dimWallpaperDark = j.optBoolean("dimWallpaperDark", true),
         iconTintFromWallpaper = j.optBoolean("iconTintFromWallpaper", false),
-        tintNotifications = j.optBoolean("tintNotifications", true), tintMedia = j.optBoolean("tintMedia", true),
+        tintNotifications = j.optBoolean("tintNotifications", true),
         dockMagnify = j.optBoolean("dockMagnify", false), appPanels = j.optBoolean("appPanels", true), haptics = j.optBoolean("haptics", true),
-        featureScopes = j.optJSONObject("featureScopes")?.let { o -> o.keys().asSequence().associateWith { id ->
+        featureScopes = j.optJSONObject("featureScopes")?.let { o -> o.keys().asSequence().filterNot { it in retiredTweakIds }.associateWith { id ->
             o.optJSONObject(id)?.let { inner -> inner.keys().asSequence().associateWith { inner.getString(it) } }.orEmpty()
         } } ?: emptyMap(),
         tweakOptions = TweakOptions.cleaned(j.optJSONObject("tweakOptions")?.let { o -> o.keys().asSequence().associateWith { id ->
             o.optJSONObject(id)?.let { inner -> inner.keys().asSequence().associateWith { inner.optString(it) } }.orEmpty()
         } } ?: emptyMap()),
-        notificationAppRow = j.optBoolean("notificationAppRow", true), pageScrub = j.optBoolean("pageScrub", true), reduceMotion = j.optBoolean("reduceMotion", false),
+        pageScrub = j.optBoolean("pageScrub", true),
         liveIcons = j.optBoolean("liveIcons", true),
         liveIconLook = j.optString("liveIconLook", "AUTO").takeIf { it in setOf("AUTO", "LIGHT", "DARK") } ?: "AUTO",
-        triggerActions = j.optJSONObject("triggerActions")?.let { o -> o.keys().asSequence().associateWith { o.getString(it) } } ?: emptyMap(),
+        triggerActions = j.optJSONObject("triggerActions")?.let { o -> o.keys().asSequence().associateWith { o.getString(it) }
+            .filterValues { name -> TwinAction.entries.any { it.name == name } } } ?: emptyMap(),
         todayWidgets = j.optJSONArray("todayWidgets")?.let { a -> (0 until a.length()).mapNotNull { i ->
             a.optJSONObject(i)?.let { o ->
                 // A span saved by this build, or a size word saved by an older one, read as the
@@ -2337,12 +2200,6 @@ internal fun decodeLauncherState(raw: String, legacyRaw: String?, dockMirror: St
         iconStacks = j.optJSONObject("iconStacks")?.let { o -> o.keys().asSequence().associateWith { key ->
             o.optJSONArray(key)?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf(String::isNotBlank) } }.orEmpty()
         }.filterValues { it.isNotEmpty() } } ?: emptyMap(),
-        buttonBar = j.optBoolean(SettingKeys.BUTTON_BAR, false),
-        buttonBarHeight = j.optDouble(SettingKeys.BUTTON_BAR_HEIGHT, 52.0).toFloat().coerceIn(44f, 60f),
-        buttonBarWidth = j.optDouble(SettingKeys.BUTTON_BAR_WIDTH, .5).toFloat().coerceIn(.3f, .8f),
-        buttonBarAndroidOrder = j.optBoolean(SettingKeys.BUTTON_BAR_ANDROID_ORDER, false),
-        buttonBarLight = j.optBoolean(SettingKeys.BUTTON_BAR_LIGHT, false),
-        buttonBarFade = j.optBoolean(SettingKeys.BUTTON_BAR_FADE, true),
         // Automatic is the new default, but it must not rearrange a Home that already exists: a save written before
         // this release comes back fixed at the four rows it was drawn with, and Settings › Home Screen & Dock offers
         // Automatic to anyone who wants the taller screens filled. A fresh install has no save at all (no schema), so it
@@ -2352,16 +2209,15 @@ internal fun decodeLauncherState(raw: String, legacyRaw: String?, dockMirror: St
         homeFitCompact = j.optInt("homeFitCompact", 0).takeIf { it in BASE_APP_ROWS..MAX_APP_ROWS } ?: 0,
         homeFitExpanded = j.optInt("homeFitExpanded", 0).takeIf { it in BASE_APP_ROWS..MAX_APP_ROWS } ?: 0,
         homeFitUpright = j.optInt("homeFitUpright", 0).takeIf { it in BASE_APP_ROWS..MAX_APP_ROWS } ?: 0,
-        simple = j.optJSONObject("simple")?.let(SimpleSetup::fromJson))
+    )
         .let { st ->
             val saved = j.optJSONArray("installedTweaks")
             when {
-                saved != null -> st.copy(installedTweaks = (0 until saved.length()).mapNotNull { saved.optString(it).takeIf(String::isNotBlank) }.toSet())
+                saved != null -> st.copy(installedTweaks = (0 until saved.length()).mapNotNull { saved.optString(it).takeIf { name -> name.isNotBlank() && name !in retiredTweakIds } }.toSet())
                 // Updating from before the Tweak Library: every tweak that's on counts as installed, so nothing changes.
                 legacyRaw != null -> st.copy(installedTweaks = TweakFeatures.filter { it.get(st) || it.id in st.featureScopes }.mapTo(mutableSetOf()) { it.id })
                 // A new install starts clean: tweaks are added from the Tweak Library when wanted.
-                else -> st.copy(installedTweaks = emptySet(), appPanels = false, dockMagnify = false, notificationAppRow = false,
-                    tintNotifications = false, tintMedia = false)
+                else -> st.copy(installedTweaks = emptySet(), appPanels = false, dockMagnify = false, tintNotifications = false)
             }
         }
         // The fold animation was built in before it became Duet, and on by default. A save from before Duet keeps it
@@ -2380,7 +2236,7 @@ internal fun LauncherState.withPageEffect(value: PageEffect): LauncherState =
 internal fun LauncherState.withPageEffectOn(on: Boolean): LauncherState =
     copy(pageEffect = if (on) lastPageEffect else PageEffect.NONE)
 
-/** Reduce Transparency: nearly solid widgets, Side Bar and dock, with a clearer edge (the saved values stay as they are). */
+/** Keep text legible when Android high contrast is enabled. */
 fun LauncherState.withSolidGlass(): LauncherState =
     copy(widgetGlass = maxOf(widgetGlass, .9f), glassOutline = maxOf(glassOutline, .45f), statusStyle = statusStyle.copy(railGlass = maxOf(statusStyle.railGlass, .9f)))
 

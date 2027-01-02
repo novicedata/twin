@@ -328,7 +328,7 @@ internal fun HomeDialogs(
             launcherActivity.backups.applyImport(); onSheetChange("")
         }, onCancel = launcherActivity.backups::cancelImport)
     }
-    // A short confirmation ("Layout backup saved.") is a notice in Home's island, which nothing has to dismiss; a problem,
+    // A short confirmation ("Layout backup saved.") is a toast, which nothing has to dismiss; a problem,
     // or a long message the person has to read (what a restore did, which widgets to reconnect), keeps its dialog.
     launcherActivity.backups.successMessage?.takeIf { launcherActivity.backups.errorMessage == null && it.length <= shortConfirmation }?.let { message ->
         LaunchedEffect(message) { TwinNotice.show(launcherActivity, message); launcherActivity.backups.clearMessage() }

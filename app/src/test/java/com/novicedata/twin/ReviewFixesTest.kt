@@ -23,9 +23,4 @@ class ReviewFixesTest {
         assertTrue(apply.split("themeLock.withLock").size == 3) // one in apply, one in undo
     }
 
-    @Test fun `the Focus switch is named for the mode and its state is said once`() {
-        val panel = source("TopPanels.kt")
-        assertFalse(panel.contains("turn_off_mode"))
-        assertTrue(panel.contains("RoundToggle(mode.icon(), mode.name, current != null,"))
-    }
 }

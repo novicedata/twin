@@ -34,11 +34,10 @@ class DragLandingTest {
         assertEquals(Offset.Zero, drag.releaseVelocity())
     }
 
-    @Test fun `an icon's cell is hidden while its copy is in the air, and fades in under Reduce Motion`() {
-        assertEquals(1f, DragLanding.cellAlpha("maps", flyingId = "gmail", reduced = false, copyAlpha = 1f), 0f)
-        assertEquals(1f, DragLanding.cellAlpha("maps", flyingId = null, reduced = false, copyAlpha = 1f), 0f)
-        assertEquals(0f, DragLanding.cellAlpha("gmail", flyingId = "gmail", reduced = false, copyAlpha = .4f), 0f)
-        assertEquals(.6f, DragLanding.cellAlpha("gmail", flyingId = "gmail", reduced = true, copyAlpha = .4f), .001f)
+    @Test fun `an icon's cell is hidden while its copy is in the air`() {
+        assertEquals(1f, DragLanding.cellAlpha("maps", flyingId = "gmail"), 0f)
+        assertEquals(1f, DragLanding.cellAlpha("maps", flyingId = null), 0f)
+        assertEquals(0f, DragLanding.cellAlpha("gmail", flyingId = "gmail"), 0f)
     }
 
     private fun fly(flight: BounceFlight, target: (Int) -> Offset, speed: Float = 1f, frames: Int = 120): Int {
@@ -74,7 +73,7 @@ class DragLandingTest {
 
     @Test fun `without the motion pass a drag keeps the old copy`() {
         val landing = DragLanding()
-        landing.begin(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined), "gmail", Offset(10f, 10f), pass = false, reduceMotion = false)
+        landing.begin(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined), "gmail", Offset(10f, 10f), pass = false)
         assertEquals(false, landing.lifted)
         landing.land(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined), "gmail", Offset(10f, 10f), Offset.Zero)
         assertEquals(null, landing.flyingId)

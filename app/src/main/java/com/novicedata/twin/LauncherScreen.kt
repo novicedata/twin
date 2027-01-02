@@ -165,7 +165,6 @@ internal fun LauncherScreen(
     overlays: HomeOverlays,
     homeEdit: HomeEditMode,
 ) {
-    if (simpleHomeShown(state, model, homeRequests, onLaunch)) return // Simple Mode draws its own Home (SimpleHome.kt)
     val cancelLabel = stringResource(R.string.cancel)
     var sheet by rememberSaveable { mutableStateOf("") }
     // Customize (icon looks over Home), opened from the Edit menu.
@@ -365,11 +364,11 @@ internal fun LauncherScreen(
     val pageFling = androidx.compose.foundation.pager.PagerDefaults.flingBehavior(nativePager, pagerSnapDistance = pageGestures,
         snapAnimationSpec = TwinMotion.spring(PagerFeel.PageSpring))
     // Page Effects, resolved once here so nothing about the feature is consulted where it doesn't apply (REL-4a):
-    // NONE adds no layer, no pager read and no per-frame work at all. Gated until 0.6.8, off with Reduce Motion
-    // (DYN-11, A11Y-14), and off while an icon or widget is being moved, because a drop lands by coordinates and a
+    // Disable page effects while moving icons or widgets.
+    // Drops use coordinates in the original page layout. A displaced
     // layer transform would move the coordinates under the finger.
     val pageEffectsOpen = rememberGateOpen(FeatureGate.PAGE_EFFECTS)
-    val pageEffect = if (pageEffectsOpen && !LocalReduceMotion.current && !drag.active && !resize.active && widgetSession == null)
+    val pageEffect = if (pageEffectsOpen && !drag.active && !resize.active && widgetSession == null)
         state.pageEffect.spec else PageEffect.NONE.spec
     var nativeMotion by remember { mutableStateOf(false) }
     DisposableEffect(nativePager) {
@@ -559,7 +558,7 @@ internal fun LauncherScreen(
     // predictive-back registration closes it first, and this root handler stands down while a
     // folder is open, so the press is never spent twice — in the folder's own window it was the
     // Dialog's dispatcher that kept the two apart.
-    BackHandler(enabled = sheet.isEmpty() && overlays.folder == null && !launcherActivity.spotlightVisible.value && launcherActivity.topPanel.value == null) { if (resize.active) resize.stop() else if (drag.active) {
+    BackHandler(enabled = sheet.isEmpty() && overlays.folder == null && !launcherActivity.spotlightVisible.value) { if (resize.active) resize.stop() else if (drag.active) {
         // Cancelling a carry goes back to the page it started on.
         val destination = drag.originPage.coerceAtMost(homePages - 1)
         drag.clear()
@@ -617,13 +616,12 @@ internal fun LauncherScreen(
     }
     // A light tick each time the dragged item snaps to a new spot.
     LaunchedEffect(insertionTarget) { if (insertionTarget != null && drag.moved) haptic.perform(TwinHaptic.Step) }
-    // A full dock turns an app away out loud: a refusal tick, and the dock shakes its head. Reduce Motion keeps the tick.
+    // A full dock turns an app away out loud: a refusal tick, and the dock shakes its head.
     val dockShake = remember { Animatable(0f) }
-    val dockReduceMotion = LocalReduceMotion.current
     LaunchedEffect(blockedDock) {
         if (!blockedDock) return@LaunchedEffect
         haptic.perform(TwinHaptic.Refuse)
-        if (!dockReduceMotion) listOf(-8f, 8f, -5f, 5f, 0f).forEach { dockShake.animateTo(it, tween(55)) }
+        listOf(-8f, 8f, -5f, 5f, 0f).forEach { dockShake.animateTo(it, tween(55)) }
     }
     val widgetRawTarget = widgetSession?.let { session -> drag.regions.values.firstOrNull {
         it.target is DropTarget.Home && it.page in eligibleDragPages && it.bounds.contains(session.pointer)
@@ -817,8 +815,8 @@ internal fun LauncherScreen(
         // Only Google Discover's hosted feed needs it; with Today View an extra offscreen pass just costs frames.
         compositingStrategy = if (!hostedDiscover) androidx.compose.ui.graphics.CompositingStrategy.Auto
             else androidx.compose.ui.graphics.CompositingStrategy.Offscreen
-        // The 0.6.9 motion pass (MO5): Home steps back a little while a folder is open; not under Reduce Motion.
-        if (TwinMotion.v2 && !dockReduceMotion && FolderOpening.id != null) {
+        // The 0.6.9 motion pass (MO5): Home steps back a little while a folder is open.
+        if (TwinMotion.v2 && FolderOpening.id != null) {
             val s = FolderOpening.homeScale(FolderOpening.progress); scaleX = s; scaleY = s
         }
     }.onSizeChanged { LiveDiscover.fullSize = androidx.compose.ui.geometry.Size(it.width.toFloat(), it.height.toFloat()) }.testTag("launcher-root").onGloballyPositioned { drag.landing.rootInWindow = it.boundsInWindow().topLeft }.homeDragInput(drag,
@@ -829,7 +827,7 @@ internal fun LauncherScreen(
             // The 0.6.9 motion pass: an app carried from Home or the dock lifts where it is and later lands (DragLanding).
             val carried = drag.source?.takeIf { (it.target is DropTarget.Home || it.target is DropTarget.Dock) && it.folderId == null }
                 ?.appId?.takeUnless(::isFolderId)
-            drag.landing.begin(scope, carried, drag.pointer - drag.rootOrigin, TwinMotion.v2, dockReduceMotion)
+            drag.landing.begin(scope, carried, drag.pointer - drag.rootOrigin, TwinMotion.v2)
             // iPhone: holding an app shows its menu right away (no Android-style pick-up). Moving while still
             // holding dismisses the menu, picks the app up and starts jiggle mode (see the effect below).
             drag.source?.let { src ->
@@ -848,7 +846,7 @@ internal fun LauncherScreen(
         val basePalette = LocalDuoPalette.current
         val tintAmount = state.glassTintAmount
         val tinted = if (tintAmount > 0f) remember(basePalette, tone.primary, tintAmount) { basePalette.copy(glass = tintedGlass(basePalette.glass, tone.primary, tintAmount)) } else basePalette
-        // Reduce Transparency: nearly solid glass must still contrast with the text on it, so it's dark under white text
+        // Android high contrast: nearly solid glass must still contrast with the text on it, so it's dark under white text
         // and light under dark text (whatever the appearance), keeping a little of the wallpaper tint.
         val palette = if (LocalSolidGlass.current) tinted.copy(glass = tintedGlass(
             if (homeInk.dark) TwinColors.LightBackground else TwinColors.SecondaryBackground, tone.primary, tintAmount * .5f)) else tinted
@@ -904,7 +902,7 @@ internal fun LauncherScreen(
                     (state.dock + state.homeSlots).filterNotNull().distinct().mapNotNull(appsById::get)
                 }
                 MicroHome(microApps, deviceStatus, maxWidth, maxHeight, onLaunch = onLaunch,
-                    onNotifications = { launcherActivity.openSystemShade(ShadePanel.NOTIFICATIONS) },
+                    onNotifications = { launcherActivity.openAndroidShade(ShadePanel.NOTIFICATIONS) },
                     onSearch = { launcherActivity.openSpotlight() }, onSettings = { sheet = "settings" })
                 return@BoxWithConstraints
             }
@@ -1025,7 +1023,7 @@ internal fun LauncherScreen(
                 hinge = hinge, contentWidth = contentWidth, pagerWidth = pagerWidth, controlsSpace = controlsSpace,
                 dockUnderControls = dockUnderControls, screenCenterShift = screenCenterShift,
                 nativePager = nativePager, dockScroll = dockScroll,
-                dockShake = dockShake, dockReduceMotion = dockReduceMotion, wide = wide,
+                dockShake = dockShake, wide = wide,
                 dockAwayForToday = dockAwayForToday, dockStepsAsideForToday = dockStepsAsideForToday,
                 dockTopShown = dockTopShown, dockHeightShown = dockHeightShown)
             HomePageStrip(geometry = geometry, preset = preset, state = state, pager = pager,
@@ -1055,8 +1053,6 @@ internal fun LauncherScreen(
                     model.undoEdit()
                 }
             )
-            // Unfolded, a camera off the middle puts the island pill over the far page's edit pills: Done then sits to the right of the pill and
-            // the other pills to its left. Judged from where the pill is and where the bar's pills run, not from the layout that results.
             val editControlsOnRail = JiggleBar(density = density, pagerWidth = pagerWidth, geometry = geometry, state = state,
                 homeEdit = homeEdit, windowHeightDp = windowHeightDp, barBoxTopPx = barBoxTopPx,
                 onBarBoxTopChange = { barBoxTopPx = it }, sheet = sheet, onSheetChange = { sheet = it }, pager = pager,
@@ -1092,7 +1088,7 @@ internal fun LauncherScreen(
             LaunchedEffect(wide) {
                 if (wide && FirstUseHints.pending(launcherActivity, FirstUseHint.UNFOLD)) {
                     kotlinx.coroutines.delay(2_500)
-                    // The island holds one notice, so the unfold hint waits out the hold hint instead of replacing it.
+                    // Allow the previous toast to finish first.
                     if (FirstUseHints.pending(launcherActivity, FirstUseHint.HOLD)) kotlinx.coroutines.delay(TwinNotice.NOTICE_SHOW_MS + 1_000)
                     FirstUseHints.show(launcherActivity, FirstUseHint.UNFOLD)
                 }
@@ -1128,7 +1124,7 @@ internal fun LauncherScreen(
             // the shade at once no longer takes the stack, or the lane Home reserves for it,
             // away with it.
             // The notifications' own marks under the ring: the shade's small icons, two across,
-            // a tap anywhere on them opening the phone's Notification Center.
+            // a tap anywhere on them opening the phone's notification panel.
             val railNotifications = IslandListenerService.notifications.collectAsStateWithLifecycle().value
             StatusRail(deviceStatus,
                 Modifier.align(railTop(state.leftHanded)).railEdge(state.leftHanded, 12.dp + caseFitInset)
@@ -1139,14 +1135,14 @@ internal fun LauncherScreen(
                     },
                 compact = contentHeight < COMPACT_DOCK_MAX_HEIGHT_DP.dp, iconSize = dockIconSize(geometry.iconSize).dp,
                 focus = state.focusModes.firstOrNull { it.id == state.activeFocus },
-                island = if (homeEdit.active || drag.active) null else ({ ink ->
+                notificationIcons = if (homeEdit.active || drag.active) null else ({ ink ->
                     NotificationIconGrid(railNotifications, ink) { launcherActivity.openAndroidShade(ShadePanel.NOTIFICATIONS) }
                 }),
                 // A tap opens the system's Quick Settings, always: Twin's own panels never
                 // stand in for it here, whatever their setting says (and not while Home is
                 // being edited or an icon is dragged).
                 onOpen = if (homeEdit.active || drag.active) null else ({ launcherActivity.openAndroidShade(ShadePanel.QUICK_SETTINGS) }),
-                openLabel = stringResource(R.string.control_center))
+                openLabel = stringResource(R.string.action_a11y_quicksettings))
         DragGhostOverlay(drag = drag, appsById = appsById, state = state, widgets = widgets,
             launcherActivity = launcherActivity, pager = pager, homePages = homePages, edge = edge, blockedDock = blockedDock,
             target = target, expandedWorkspace = expandedWorkspace, caseFitInset = caseFitInset)
@@ -1220,7 +1216,7 @@ internal fun PreviewBar(onUseAsHome: () -> Unit, onExit: () -> Unit) {
     }
 }
 
-/** A backup message this short is shown as an island notice; longer ones stay a dialog, because they have to be read. */
+/** A backup message this short is shown as a toast; longer ones stay a dialog, because they have to be read. */
 private const val SHORT_CONFIRMATION = 48
 
 /**

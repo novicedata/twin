@@ -8,11 +8,8 @@ import androidx.compose.ui.unit.sp
  * point at the same values. Use these instead of writing hex colors in a screen.
  */
 internal object TwinColors {
-    /** The frosted glass behind panels over another app (see FrostedBackdrop): its dark base, and the three patches' colors when the wallpaper gives none. */
     val FrostBase = Color(0xFF16171A)
-    val FrostPatchA = Color(0xFF3A4A5E)
-    val FrostPatchB = Color(0xFF4A3A5E)
-    val FrostPatchC = Color(0xFF3A5E52)
+
     /**
      * The palette as ARGB numbers, for the places that hold a color as a value rather than a `Color`: a tweak's
      * tint, a Focus mode, a saved layout's icon tint. One source of truth, so a number and a color can't drift.
@@ -293,7 +290,7 @@ internal object TwinRow {
 
 /**
  * Twin's shared springs as (damping, stiffness) pairs. Always run them through [MotionSpeed.spring] so they follow
- * Settings › Gestures › Animation Speed; Reduce Motion is handled by the callers.
+ * Settings › Gestures › Animation Speed.
  */
 internal object TwinMotion {
     /** How long the Gauge takes to sweep to a new battery level: long enough to read as movement, short enough to ignore. */
@@ -307,7 +304,7 @@ internal object TwinMotion {
     val Glide = 1f to 170f
     /** Firm, no-bounce snaps (dismissals). */
     val Firm = 1f to 700f
-    /** A panel, island or overlay appearing or resizing: a little overshoot, unhurried. */
+    /** An overlay appearing or resizing: a little overshoot, unhurried. */
     val Appear = .78f to 400f
     /** Small controls answering a finger (switch thumbs, segments, a pressed card, a released pull): quick and a touch bouncy. */
     val Control = .75f to 1500f
@@ -323,93 +320,17 @@ internal object TwinMotion {
     /** A settle that starts with the finger's speed (a flick, a drop): visibly passes the line and eases back. Never for a tap. */
     val Bounce = .7f to 480f
 
-    /**
-     * True while the 0.6.9 motion pass is on for this phone. It follows [FeatureGate.MOTION_V2] when the app starts, and
-     * on Twin Dev a switch in Settings › Accessibility can override it, to compare the old motion with the
-     * new. It is Compose state, so a screen that reads it redraws the moment the switch is flipped.
-     */
     private val v2State = androidx.compose.runtime.mutableStateOf(false)
     val v2: Boolean get() = v2State.value
-
-    /** What the switch says, if it was ever used: on, off, or null for "follow the gate". */
-    fun resolve(override: Boolean?, gateOpen: Boolean) = override ?: gateOpen
-
-    /**
-     * The saved switch counts only while the pass is still on trial. Once the gate is open for everyone the switch is gone from Settings,
-     * so a "off" saved during a beta would leave that tester on the old motion with no way back; it is ignored then.
-     */
-    fun overrideInEffect(saved: Boolean?, gateOpenForEveryone: Boolean): Boolean? = saved.takeUnless { gateOpenForEveryone }
-
-    private const val PREFS = "twin_motion"
-    private const val OVERRIDE = "motionPassOverride"
-
-    /** Sets [v2] from the gate and the saved switch; called once when the app starts. */
-    fun initialize(context: android.content.Context) {
-        val saved = context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
-        val override = if (saved.contains(OVERRIDE)) saved.getBoolean(OVERRIDE, false) else null
-        use(resolve(overrideInEffect(override, FeatureGate.MOTION_V2.open), FeatureGate.MOTION_V2.isOpen(context)))
-    }
-
-    /** The switch in Settings › Accessibility. Takes effect at once for what is on screen and for everything opened after. */
-    fun setEnabled(context: android.content.Context, on: Boolean) {
-        context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).edit().putBoolean(OVERRIDE, on).apply()
-        use(on)
-    }
-
-    /** Turns the pass on or off in memory only. The switch and the tests both go through here. */
+    fun initialize(context: android.content.Context) { use(FeatureGate.MOTION_V2.isOpen(context)) }
     internal fun use(on: Boolean) { v2State.value = on }
-
-    /** Whether the switch is shown: only while the pass is still on trial in Twin Dev. */
-    fun switchVisible(context: android.content.Context) = !FeatureGate.MOTION_V2.open && FeatureGate.MOTION_V2.isOpen(context)
-
     /** The new spring when the motion pass is on, and the numbers the caller used before it when it is not. */
     fun pick(old: Pair<Float, Float>, new: Pair<Float, Float>) = if (v2) new else old
     fun <T> spring(pair: Pair<Float, Float>, visibilityThreshold: T? = null) = MotionSpeed.spring(pair.first, pair.second, visibilityThreshold)
 
-    /** Reduce Motion's stand-in for anything that would slide or grow in: a fade where it lands, this long. */
-    const val FADE_MS = 150
-
-
     /** A (damping, stiffness) pair with its stiffness scaled by [multiplier]; 1 gives the pair back unchanged. */
     fun scaled(pair: Pair<Float, Float>, multiplier: Float) = if (multiplier == 1f) pair else pair.first to pair.second * multiplier
 
-    /**
-     * Reduce Motion keeps motion that shows a state (a switch thumb, a segment) but takes out the overshoot: the same
-     * stiffness at damping 1. Under Android's Remove animations Compose ends it at once anyway.
-     */
-    fun calm(pair: Pair<Float, Float>, reduce: Boolean) = if (reduce) 1f to pair.second else pair
-}
-
-/**
- * The Dynamic Island's own look options (Settings › Dynamic Island › Advanced island). Every default is what the island
- * did before the options existed, so nothing changes for anyone who never opens the page.
- */
-internal object TwinIsland {
-    /** The island's colors as ARGB numbers: Black is the default, and the only one drawn while the island wraps a real camera hole. */
-    const val Black = 0xFF000000L
-    const val Graphite = 0xFF1C1C1EL
-    const val Navy = 0xFF1D2B53L
-    const val Plum = 0xFF3A1D2EL
-    const val White = 0xFFFFFFFFL
-
-    /** Text on the island must reach this contrast against the island (WCAG 1.4.3), measured for the secondary text strength below. */
-    const val TEXT_MIN_CONTRAST = 4.5
-    /** How strong the island's secondary text is (subtitles, labels): the dimmest text the contrast rule is measured at. */
-    const val SECONDARY_TEXT_ALPHA = .6f
-    /** One step of lightness, 0 to 1, when a custom color is moved until its text is readable. */
-    const val NUDGE_STEP = .01f
-
-    /** Corner radius steps as a share of the fully round pill (half its height). Round is exactly today's pill. */
-    const val CORNERS_ROUND = 1f
-    const val CORNERS_SOFT = .72f
-    const val CORNERS_SQUARER = .5f
-    /** The expanded card's corner radius per step, in dp. Round is today's 34. */
-    const val CARD_ROUND = 34f
-    const val CARD_SOFT = 26f
-    const val CARD_SQUARER = 18f
-
-    /** How far a swipe up on the island must travel to count, in dp (the same as putting a card away). */
-    const val SWIPE_UP_DP = 24
 }
 
 /**

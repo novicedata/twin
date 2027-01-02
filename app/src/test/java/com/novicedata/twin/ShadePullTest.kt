@@ -5,9 +5,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The pull down from the top edge of other apps: which panel, what counts as a pull, how thick the strip is, and when it exists. */
+/** The top edge of Home when the status bar is hidden. */
 class ShadePullTest {
-    @Test fun `the left half opens Notification Center and the right half Control Center`() {
+    @Test fun `the left half opens notifications and the right half opens quick settings`() {
         assertEquals(ShadePanel.NOTIFICATIONS, pullPanel(0f, 1080f))
         assertEquals(ShadePanel.NOTIFICATIONS, pullPanel(539.9f, 1080f))
         assertEquals(ShadePanel.QUICK_SETTINGS, pullPanel(540f, 1080f))
@@ -29,15 +29,6 @@ class ShadePullTest {
         assertEquals(96, pullStripHeight(96, 3f))
         assertEquals(144, pullStripHeight(400, 3f))
         assertEquals(24, pullStripHeight(10, 1f))
-    }
-
-    @Test fun `the strip exists only when both switches are on and nothing else owns the top edge`() {
-        assertTrue(pullStripWanted(true, true, true, false, false))
-        assertFalse("pull off", pullStripWanted(false, true, true, false, false))
-        assertFalse("panels over apps off", pullStripWanted(true, false, true, false, false))
-        assertFalse("Twin's panels off", pullStripWanted(true, true, false, false, false))
-        assertFalse("Home is in front", pullStripWanted(true, true, true, true, false))
-        assertFalse("a full screen app", pullStripWanted(true, true, true, false, true))
     }
 
     @Test fun `the strip stands over Home only when the status bar is hidden there`() {

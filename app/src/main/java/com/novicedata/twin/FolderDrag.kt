@@ -86,14 +86,13 @@ internal fun Modifier.folderDragInput(
 ): Modifier {
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
-    val reduceMotion = LocalReduceMotion.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val reorder by rememberUpdatedState(onReorder)
     val startCarry by rememberUpdatedState(onCarryStart)
     val finishCarry by rememberUpdatedState(onCarryFinish)
     fun toHome(point: Offset) = point - drag.landing.rootInWindow + drag.rootOrigin
 
-    return pointerInput(folder, members, pager, rtl, reduceMotion) {
+    return pointerInput(folder, members, pager, rtl) {
         val band = 30.dp.toPx()
         val overshoot = if (pager == null) 0f else 24.dp.toPx()
         awaitEachGesture {
@@ -150,8 +149,7 @@ internal fun Modifier.folderDragInput(
                                 held.target = folderPageTarget(held.pointer, card, next, members.lastIndex, rtl)
                                     .takeUnless { it == index }
                                 slide = scope.launch {
-                                    if (reduceMotion) pager.scrollToPage(next)
-                                    else pager.animateScrollToPage(next, animationSpec = tween(FOLDER_SLIDE_MS))
+                                    pager.animateScrollToPage(next, animationSpec = tween(FOLDER_SLIDE_MS))
                                 }
                             }
                         }
@@ -164,7 +162,7 @@ internal fun Modifier.folderDragInput(
                             drag.origin = toHome(initial)
                             drag.originPage = homePage
                             drag.moved = true
-                            drag.landing.begin(scope, pickup.translate(-drag.rootOrigin), drag.origin - drag.rootOrigin, reduceMotion)
+                            drag.landing.begin(scope, pickup.translate(-drag.rootOrigin), drag.origin - drag.rootOrigin)
                             held.target = null
                             carrying = true
                             carry()

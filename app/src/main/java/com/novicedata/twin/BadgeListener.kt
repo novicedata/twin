@@ -14,14 +14,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/**
- * One notification, cut down to what an app icon's badge is counted from — all that is left of what this file used
- * to hold. The badge count ([BadgeTally.of]) reads seven things and nothing else: the notification's key, its app,
- * its profile, its group and the count its group summary carries, the count the notification itself can be
- * trusted for, and whether it is an ongoing one. The title, the text, the picture, the tap and reply actions and
- * the rest of what Twin used to read for its island and Notification Center are not read at all any more, so
- * there is nothing of another app's content in memory to show, store or leak.
- */
 data class NotificationItem(val key: String, val packageName: String,
     /** The profile it was posted for, null for the one Twin runs in: a Dual Messenger copy has the same package name as the original. */
     val user: UserHandle? = null,
@@ -52,13 +44,11 @@ private fun isMediaNotification(n: Notification): Boolean {
 }
 
 /**
- * Twin's notification listener, kept for one job: counting what each app's badge should say. It publishes the
- * active notifications cut down to [NotificationItem]'s ten fields; Twin no longer shows, opens, answers or
- * dismisses a notification anywhere — the system's own shade does that now. Nothing is stored or sent anywhere.
+ * Badge counts and rail icons only. Keep the registered class name so existing notification access survives upgrades.
  */
 class IslandListenerService : NotificationListenerService() {
     // All reading happens off the main thread, coalesced so bursts of posts cost one pass.
-    private val worker = android.os.HandlerThread("twin-island").apply { start() }
+    private val worker = android.os.HandlerThread("twin-badges").apply { start() }
     private val workerHandler = android.os.Handler(worker.looper)
     private val publishPass = Runnable { publishNow() }
 

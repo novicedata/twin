@@ -15,11 +15,6 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <!-- Android gives a Wi-Fi network's name only to apps with precise location. Twin reads just the name, and only after the person taps Show Wi-Fi network name in Settings. -->
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-    <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
-    <!-- Optional direct Night Light control. See PERMISSIONS.md. -->
-    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <!-- Android lets only an app with All files access read the phone's own wallpaper image. Duet uses it to blur that image with the fold. Optional: asked for only from Duet's settings. -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
@@ -107,7 +102,7 @@
             android:taskAffinity="com.novicedata.twin.foldbridge" android:excludeFromRecents="true"
             android:noHistory="true" android:resizeableActivity="true"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|density" />
-        <service android:name=".IslandListenerService" android:label="@string/label_island_listener"
+        <service android:name=".IslandListenerService" android:label="@string/label_badge_listener"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="true">
             <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
         </service>
@@ -211,20 +206,6 @@
             android:icon="@drawable/ic_tile_search" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>
-        <service android:name=".ControlCenterTileService" android:exported="true" android:label="@string/tile_twin_control_center"
-            android:icon="@drawable/ic_tile_control_center" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
-        </service>
-
-        <!-- How much room Big Buttons take at the bottom, so a keyboard can stay clear of them. One number, no
-             permission: Android tells no app about another app's overlay, and asking for a permission to avoid
-             covering a button would be the worse trade. The authority carries the application id, so a debug build
-             and a release build can sit side by side. -->
-        <provider
-            android:name=".ButtonsRoomProvider"
-            android:authorities="${applicationId}.buttons"
-            android:exported="true"
-            android:grantUriPermissions="false" />
         <!-- A bug report is written to a file and handed to the share sheet through this, so an email app can attach
              it. Not exported: an app reaches a report only when Twin gives it one, and only that one file. -->
         <provider

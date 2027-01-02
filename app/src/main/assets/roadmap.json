@@ -1260,6 +1260,18 @@
           "status": "done"
         }
       ]
+    },
+    {
+      "release": "1.0.25",
+      "items": [
+        {
+          "icon": "settings",
+          "color": "#8E8E93",
+          "title": "System panels · 시스템 패널 · 系统面板",
+          "detail": "Swipe down on Home for Spotlight. Pull from the status bar for system notifications and Quick Settings. 홈에서 아래로 쓸면 Spotlight가 열립니다. 상태 표시줄을 내려 시스템 알림창과 빠른 설정창을 여세요. 在主屏幕下滑打开 Spotlight。从状态栏下拉打开系统通知栏和快捷设置。",
+          "status": "done"
+        }
+      ]
     }
   ]
 }

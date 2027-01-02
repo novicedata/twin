@@ -80,14 +80,6 @@ class SpotlightRankingTest {
     }
 }
 
-class ShadeZonesTest {
-    @Test fun topLeftTopRightAndLower() {
-        assertEquals(ShadePanel.NOTIFICATIONS, shadePanelForStart(10f, 10f, 400f, 120f))
-        assertEquals(ShadePanel.QUICK_SETTINGS, shadePanelForStart(200f, 10f, 400f, 120f))
-        assertEquals(ShadePanel.SEARCH, shadePanelForStart(10f, 120f, 400f, 120f))
-    }
-}
-
 class StatusStyleJsonTest {
     @Test fun roundTrip() {
         val style = StatusStyle(railGlass = .5f)

@@ -133,14 +133,12 @@ internal fun PageOverview(
     var status by remember { mutableStateOf("") }
     TwinDialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         TwinDialogWindow(dim = 0f)
-        // Reduce Motion: the page fades in where it is instead of rising into place (A11Y-14). Nothing here pulses or flashes.
         val appear = rememberEntrance(TwinMotion.pick(old = 1f to 520f, new = TwinMotion.Sheet), scenario = PerfScenario.SHEET)
-        val fade = rememberReducedFade()
         androidx.compose.runtime.CompositionLocalProvider(LocalOverlayExit provides exit) {
             MaterialTheme(colorScheme = TwinSheetColors, typography = MaterialTheme.typography) {
                 val sketches = remember(layout, hidden, appRows) { sketchPages(layout, hidden) }
                 val rows = remember(sketches, appRows) { sketches.maxOf { shownHomeRows(appRows, it.cells, it.widgets) } }
-                Box(Modifier.fillMaxSize().graphicsLayer { alpha = appear.value.coerceIn(0f, 1f) * fade.value * OverlayExits.alpha(exit.progress.value, fades = true, reduce = exit.reduce) }
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = appear.value.coerceIn(0f, 1f) * OverlayExits.alpha(exit.progress.value, fades = true) }
                     .pointerInput(Unit) { detectTapGestures { dismiss() } }) {
                     DuneWallpaper(Modifier.fillMaxSize())
                     FoldAvoidingBox(Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = TwinSpace.XL.dp)) {

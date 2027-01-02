@@ -5,7 +5,7 @@ import kotlin.random.Random
 /*
  * Crackgate: a joke easter egg, a pretend Duo hinge fault drawn over the screen. This file is only the rules it follows, with no UI and
  * no Android classes. The rules are built so the joke can never flicker: it appears once, changes at most a few times, never closer
- * together than MIN_STEP_GAP_MS, never in red, never at all with reduce motion on, and clears itself.
+ * together than MIN_STEP_GAP_MS, never in red, and clears itself.
  */
 
 /** A shake counts only when the acceleration is above this many g. */
@@ -167,12 +167,12 @@ internal enum class CrackgateStep { BAR_HEIGHT, BAR_LENGTH, HAIRLINE_BRIGHT, ICO
 internal data class CrackgateGlitch(val delayMs: Long, val step: CrackgateStep)
 
 /**
- * Plans the changes after the fault appears. Empty when [reduceMotion] is on or [glitchy] is off. Otherwise 1 to [MAX_GLITCH_STEPS]
+ * Plans the changes after the fault appears. Empty when [glitchy] is off. Otherwise 1 to [MAX_GLITCH_STEPS]
  * changes, each waiting [STEP_DELAY_MIN_MS] to [STEP_DELAY_MAX_MS], so none are closer than [MIN_STEP_GAP_MS], and never the same
  * step twice in a row.
  */
-internal fun planCrackgateGlitches(random: Random, reduceMotion: Boolean, glitchy: Boolean): List<CrackgateGlitch> {
-    if (reduceMotion || !glitchy) return emptyList()
+internal fun planCrackgateGlitches(random: Random, glitchy: Boolean): List<CrackgateGlitch> {
+    if (!glitchy) return emptyList()
     val steps = CrackgateStep.entries
     val count = random.nextInt(1, MAX_GLITCH_STEPS + 1)
     val plan = ArrayList<CrackgateGlitch>(count)

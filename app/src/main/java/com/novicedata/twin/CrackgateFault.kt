@@ -25,7 +25,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.random.Random
 
-/** The single fade in when the fault appears. Nothing else ever fades, and with Reduce Motion this does not run. */
+/** The single fade in when the fault appears. Nothing else ever fades,. */
 private const val FADE_IN_MS = 300
 
 /** A change moves one element once, over a time picked between these. */
@@ -45,15 +45,13 @@ private val BAR_GRADIENT = arrayOf(0f to CrackgateColors.BarTop, .3f to Crackgat
 @Composable
 internal fun CrackgateFault(shown: CrackgateShown) {
     val look = shown.look
-    val reduce = CrackgateOwner.reduceMotion.collectAsStateWithLifecycle()
-    val fade = remember(shown) { Animatable(if (reduce.value) 1f else 0f) }
+    val fade = remember(shown) { Animatable(0f) }
     val barTop = remember(shown) { Animatable(look.barTopPercent) }
     val endGap = remember(shown) { Animatable(look.barEndGapPercent) }
     val brightFrom = remember(shown) { Animatable(look.brightFromPercent) }
     LaunchedEffect(shown) {
-        if (reduce.value) { fade.snapTo(1f); return@LaunchedEffect }
-        val fadeJob = launch { fade.animateTo(1f, tween(FADE_IN_MS, easing = LinearEasing)) }
-        val stepsJob = launch {
+        launch { fade.animateTo(1f, tween(FADE_IN_MS, easing = LinearEasing)) }
+        launch {
             val dice = Random(shown.startedAtMs)
             for (glitch in shown.plan) {
                 delay(glitch.delayMs)
@@ -66,10 +64,6 @@ internal fun CrackgateFault(shown: CrackgateShown) {
                 }
             }
         }
-        // Reduce Motion turned on while it is up: no more fade and no more changes. Elements stay where they are; only a fade in progress ends at once.
-        snapshotFlow { reduce.value }.first { it }
-        fadeJob.cancelAndJoin(); stepsJob.cancelAndJoin()
-        fade.snapTo(1f)
     }
     Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }) {
         drawHairline(brightFrom.value)

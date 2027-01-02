@@ -61,7 +61,6 @@ internal fun DuneWallpaper(modifier: Modifier = Modifier) {
     // there, and a re-read of the same kept file is the same picture again — so the fade is only for a picture
     // whose content changed on the screen already showing it. Until this was keyed on the file rather than the
     // bitmap instance, every fold faded (and sprang) between the two screens' pictures (found on device, 2026-12-01).
-    val reduceMotion = LocalReduceMotion.current
     val firstRevision = remember { revision }
     var settled by remember { mutableStateOf(photo) }
     var settledKey by remember { mutableStateOf(key) }
@@ -73,7 +72,7 @@ internal fun DuneWallpaper(modifier: Modifier = Modifier) {
     // Made anew for each picture, so the first frame of a change already has the new one at zero and never flashes it at full.
     val fade = remember(photo) {
         val newContent = settledKey == key && settledIdentity != identity
-        val fades = backgroundFades(revision != firstRevision, reduceMotion, newContent)
+        val fades = backgroundFades(revision != firstRevision, newContent)
         layers.change(photo, fades)
         Animatable(if (fades) 0f else 1f).also { layers.fade = it }
     }
@@ -104,7 +103,7 @@ internal fun DuneWallpaper(modifier: Modifier = Modifier) {
 }
 
 /** A new background fades in over the old one only when it arrives after the screen was up, motion is on, and it really is a different picture. */
-internal fun backgroundFades(arrivedLate: Boolean, reduceMotion: Boolean, changed: Boolean) = arrivedLate && !reduceMotion && changed
+internal fun backgroundFades(arrivedLate: Boolean, changed: Boolean) = arrivedLate && changed
 
 /**
  * The pictures a change leaves under the new one: each earlier picture that was still fading in, with how visible it had got, lowest first.

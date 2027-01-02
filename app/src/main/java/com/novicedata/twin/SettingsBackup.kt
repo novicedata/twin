@@ -17,13 +17,12 @@ import java.io.File
  * What is carried, by store:
  * - `launcher` prefs beside the state (wallpaper blur, the suggestions-clear time, `initialized`), and
  *   the saved state JSON itself as `launcherState` — that one object holds nearly every setting: icon look and
- *   zoom, badges, search, Focus modes, tweaks and their options, control-centre layout, folder colours and
- *   sizes, page styles, button-bar size, Simple Mode, and every numeric value among them.
- * - `appearance` (dark appearance mode, accent, place), `glass_lab` (every Glass Lab value), `twin_motion`,
- *   `side_key`, `simple_mode`, `setup_experience`, `first_use_hints`,
- *   and from `twin` the fold timings, motion, detents and button-bar lifts.
- * - `focus_rules`' `dismissed_until` only, the custom icon pictures in `filesDir/app-icons`, and
- *   `filesDir/simple_restore.json` for restoring pre-Simple settings.
+ *   zoom, badges, search, Focus modes, tweaks and their options, folder colours and
+ *   sizes, page styles, and every numeric value among them.
+ * - `appearance` (dark appearance mode, accent, place), `glass_lab` (every Glass Lab value),
+ *   `side_key`, `setup_experience`, `first_use_hints`,
+ *   and from `twin` the fold timings, motion, and detents.
+ * - The Focus dismissal time and custom icon pictures in `filesDir/app-icons`.
  *
  * What is left out on purpose, because it belongs to this install, this device or an account rather than to the
  * person's settings: the layout-backup identity scope and any pending backup transaction,
@@ -37,19 +36,43 @@ import java.io.File
  */
 internal const val SETTINGS_BACKUP_FORMAT = 1
 
+// A full backup includes even empty stores. Skip retired files before validating the remaining names.
+internal val retiredTweakIds = setOf("notificationAppRow", "tintMedia")
+private val retiredStores = setOf("screenshot_swap", "system_bridge", "simple_mode", "twin_motion", "folio_motion")
+
+// Older installations can still have these in the raw JSON before the next launcher save.
+private fun JSONObject.discardRetiredSettings() = apply {
+    for (key in keys().asSequence().toList()) {
+        if (key.startsWith("cc") || key.startsWith("buttonBar") || key.startsWith("shadePull") ||
+            key in retiredStateKeys || key in retiredTweakIds) remove(key)
+    }
+    for (id in retiredTweakIds) {
+        optJSONObject("featureScopes")?.remove(id)
+        optJSONObject("tweakOptions")?.remove(id)
+    }
+    optJSONArray("installedTweaks")?.let { ids ->
+        for (i in ids.length() - 1 downTo 0) if (ids.optString(i) in retiredTweakIds) ids.remove(i)
+    }
+}
+
+private val retiredStateKeys = setOf(
+    "layoutHistory", "folioPanels", "twinPanels", "simple", "swipeDownHome", "swipeDownSearch",
+    "reduceMotion", "reduceTransparency", "panelBlur", "shadeOverApps", "pullTarget",
+)
+
 /** Preference files whose settings travel in a full backup. Install-specific stores are filtered by key below. */
 internal val SETTINGS_BACKUP_PREFS = listOf(
-    "launcher", "appearance", "glass_lab", "twin_motion", "focus_rules", "side_key",
-    "simple_mode", "setup_experience", "first_use_hints", "twin",
+    "launcher", "appearance", "glass_lab", "focus_rules", "side_key",
+    "setup_experience", "first_use_hints", "twin",
 )
 
 /**
  * Backups written before the rename (27.b.8.14.0) name the old app: its preference stores were `folio` and
- * `folio_motion`, its own app entry was `com.mccal.folio(.dev)/com.mccal.folio.FolioSettingsApp`, the state
- * key was `folioPanels` and the teal accent value was `FOLIO_TEAL`. A restore translates those names to
+ * `folio`, its own app entry was `com.mccal.folio(.dev)/com.mccal.folio.FolioSettingsApp`,
+ * and the teal accent value was `FOLIO_TEAL`. A restore translates those names to
  * Twin's as it reads, so a Folio backup lands whole; a backup written now only ever carries the new names.
  */
-internal val LEGACY_BACKUP_PREFS = mapOf("folio" to "twin", "folio_motion" to "twin_motion")
+internal val LEGACY_BACKUP_PREFS = mapOf("folio" to "twin")
 
 /** The store a backup entry belongs in now: a pre-rename store name becomes its Twin name. */
 internal fun legacyBackupStore(file: String): String = LEGACY_BACKUP_PREFS[file] ?: file
@@ -60,13 +83,12 @@ internal fun translateLegacyBackupText(value: String): String = value
     .replace("com.mccal.folio.dev", "com.novicedata.twin.dev")
     .replace("com.mccal.folio", "com.novicedata.twin")
     .replace("FOLIO_TEAL", "TWIN_TEAL")
-    .replace("\"folioPanels\"", "\"twinPanels\"")
 
 /** A backup JSON tree with every pre-rename name translated: keys, string values, nested objects and arrays. */
 internal fun translateLegacyBackupJson(value: Any?): Any? = when (value) {
     is JSONObject -> JSONObject().also { out ->
         for (key in value.keys()) {
-            val renamed = if (key == "folioPanels") "twinPanels" else translateLegacyBackupText(key)
+            val renamed = translateLegacyBackupText(key)
             out.put(renamed, translateLegacyBackupJson(value.get(key)))
         }
     }
@@ -83,7 +105,7 @@ internal fun settingsBackupKeyTravels(file: String, key: String): Boolean = when
     "launcher" -> key == "initialized" || key == "blurWallpaperCopy" || key == SettingKeys.SUGGESTIONS_CLEARED_AT
     "focus_rules" -> key == "dismissed_until"
     "twin" -> key == "fold_open_ms" || key == "fold_close_ms" || key.startsWith("fold_motion_") ||
-        key == HingeDetentOptions.KEY_ON || key == HingeDetentOptions.KEY_STRENGTH || key.startsWith("button_bar_lift_")
+        key == HingeDetentOptions.KEY_ON || key == HingeDetentOptions.KEY_STRENGTH
     else -> true
 }
 
@@ -118,11 +140,6 @@ internal fun decodeSettingsValue(item: JSONObject): Any = when (val type = item.
     else -> error("Unknown setting type $type in this backup")
 }
 
-/** Earlier Simple Mode files also held a duplicate Home layout, obsolete now. */
-private fun simpleSettingsOnly(raw: String): String = runCatching {
-    JSONObject(raw).apply { remove("layout") }.toString()
-}.getOrDefault(raw)
-
 /** The `settings` object for a backup being written now, read from this install's stores. */
 internal fun encodeFullSettings(context: Context): JSONObject {
     val prefs = JSONObject()
@@ -139,14 +156,12 @@ internal fun encodeFullSettings(context: Context): JSONObject {
     val settings = JSONObject().put("format", SETTINGS_BACKUP_FORMAT).put("prefs", prefs)
     // An older state may still contain settings that the current serializer no longer writes.
     context.getSharedPreferences(SettingKeys.PREFS, Context.MODE_PRIVATE)
-        .getString(SettingKeys.STATE, null)?.let { settings.put("launcherState", JSONObject(it).apply { remove("layoutHistory") }) }
+        .getString(SettingKeys.STATE, null)?.let { settings.put("launcherState", JSONObject(it).discardRetiredSettings()) }
     // Custom icon pictures: 192px PNGs named by a hash of the app id, so the same names land in the new install.
     val pictures = JSONObject()
     File(context.filesDir, "app-icons").listFiles { file -> file.isFile && file.name.endsWith(".png") }
         ?.forEach { file -> pictures.put(file.name, Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)) }
     if (pictures.length() > 0) settings.put("iconPictures", pictures)
-    File(context.filesDir, "simple_restore.json").takeIf { it.isFile }
-        ?.let { settings.put("simpleRestore", simpleSettingsOnly(it.readText())) }
     return settings
 }
 
@@ -170,7 +185,7 @@ internal fun restoreFullSettings(context: Context, settings: JSONObject) {
         // A backup from before the rename names the old stores; they land in Twin's stores of the same job.
         val file = legacyBackupStore(named)
         // Older full backups include these stores even if the settings were never used.
-        if (file == "screenshot_swap" || file == "system_bridge") continue
+        if (file in retiredStores) continue
         // Only stores this Twin knows travel; an unknown file in a hand-edited backup is refused, not written.
         require(file in SETTINGS_BACKUP_PREFS) { "This backup carries settings for an unknown store: $named" }
         val entries = prefs.getJSONObject(named)
@@ -194,9 +209,9 @@ internal fun restoreFullSettings(context: Context, settings: JSONObject) {
         check(editor.commit()) { "Settings for $file could not be written" }
     }
     settings.optJSONObject("launcherState")?.let { written ->
-        val saved = translateLegacyBackupJson(written) as JSONObject
+        val saved = (translateLegacyBackupJson(written) as JSONObject).discardRetiredSettings()
         val launcherPrefs = context.getSharedPreferences(SettingKeys.PREFS, Context.MODE_PRIVATE)
-        val current = JSONObject(launcherPrefs.getString(SettingKeys.STATE, "{}") ?: "{}")
+        val current = JSONObject(launcherPrefs.getString(SettingKeys.STATE, "{}") ?: "{}").discardRetiredSettings()
         for (key in saved.keys()) {
             if (key !in SETTINGS_OVERLAY_SKIPPED_STATE_KEYS) current.put(key, saved.get(key))
         }
@@ -210,7 +225,4 @@ internal fun restoreFullSettings(context: Context, settings: JSONObject) {
             File(dir, name).writeBytes(Base64.decode(pictures.getString(name), Base64.NO_WRAP))
         }
     }
-    val simpleRestore = settings.optString("simpleRestore").takeIf { it.isNotBlank() }?.let(::translateLegacyBackupText)
-    val simpleFile = File(context.filesDir, "simple_restore.json")
-    if (simpleRestore != null) simpleFile.writeText(simpleSettingsOnly(simpleRestore)) else simpleFile.delete()
 }

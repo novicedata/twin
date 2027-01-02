@@ -116,8 +116,6 @@ internal fun SheetHost(
                             page = activeCustomizationPage, onPage = { onCustomizationPageChange(it); onSheetChange("settings") },
                             onMakeDefault = { onSheetChange(""); onMakeDefault() },
                             onClose = { sheetExit.closeWithExit { onSheetChange("") } }, onEditPins = { onSheetChange("pins") },
-                            // Settings > Control Center > Edit controls: Settings closes and Control Center opens in edit mode.
-                            onEditControlCenter = { onSheetChange(""); CcEditRequest.request(); launcherActivity.openSystemShade(ShadePanel.QUICK_SETTINGS) },
                             onWidget = { picker.slot = it; picker.anyApp(); onSheetChange("widgets") },
                             onRemoveWidget = widgets::remove,
                             onExportLayout = { onSheetChange(""); launcherActivity.backups.startExport() },

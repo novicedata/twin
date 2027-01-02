@@ -710,12 +710,10 @@ private fun OpenLibraryCategory(
     onClosed: () -> Unit,
 ) {
     var closing by remember { mutableStateOf(false) }
-    val reduce = LocalReduceMotion.current
     BackHandler { closing = true }
-    LaunchedEffect(closing, reduce) {
+    LaunchedEffect(closing) {
         val target = if (closing) 0f else 1f
-        if (reduce) progress.snapTo(target)
-        else progress.animateTo(target, tween(if (closing) 300 else 380,
+        progress.animateTo(target, tween(if (closing) 300 else 380,
             easing = CubicBezierEasing(.2f, .75f, .25f, 1f)))
         if (closing) onClosed()
     }

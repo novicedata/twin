@@ -79,8 +79,6 @@ class DuoApplication : Application() {
         // The app's own faces stand before any surface composes (27.b.8.11.22): DuoTheme and the picker
         // activities read TwinFonts' families as already stood.
         TwinFonts.install(this)
-        // Before anything can post a notice or a toast: Simple Mode keeps quiet from the first moment, not Home's first frame.
-        SimpleQuiet.start(SimpleRestoreStore.of(this))
         DiscoverEmbedding.initialize(this)
         DiscoverBounds.initialize(this)
         TwinMotion.initialize(this)

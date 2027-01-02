@@ -66,8 +66,7 @@ internal fun rememberEntrance(spring: Pair<Float, Float>, from: Float = 0f, to: 
 /** [scenario] tells the Performance log what these frames are, so a slow sheet or menu shows up by name. */
 internal fun rememberEntrance(stiffness: Float, dampingRatio: Float = 1f, from: Float = 0f, to: Float = 1f, scenario: PerfScenario? = null):
     androidx.compose.animation.core.Animatable<Float, androidx.compose.animation.core.AnimationVector1D> {
-    val reduceMotion = LocalReduceMotion.current
-    val entrance = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(if (reduceMotion) to else from) }
+    val entrance = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(from) }
     // The animation runs in the composition, which is where the frame clock lives.
     androidx.compose.runtime.LaunchedEffect(Unit) {
         // With the motion pass on, an entrance follows Settings › Gestures › Animation Speed like every other spring.
@@ -88,24 +87,6 @@ internal fun rememberEntrance(stiffness: Float, dampingRatio: Float = 1f, from: 
 }
 
 private const val ENTRANCE_TIMEOUT_MS = 900L
-
-/**
- * Reduce Motion's entrance, used next to [rememberEntrance]: with Reduce Motion on, the entrance starts in place and this
- * fades the surface in over [TwinMotion.FADE_MS]; with it off this stays at 1. Like the entrance, it never leaves the
- * surface invisible when frames stop.
- */
-@Composable
-internal fun rememberReducedFade(): androidx.compose.runtime.State<Float> {
-    val reduceMotion = LocalReduceMotion.current
-    val fade = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(if (reduceMotion) 0f else 1f) }
-    androidx.compose.runtime.LaunchedEffect(Unit) { if (fade.value < 1f) fade.animateTo(1f, androidx.compose.animation.core.tween(TwinMotion.FADE_MS)) }
-    DisposableEffect(Unit) {
-        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main.immediate)
-        scope.launch { kotlinx.coroutines.delay(ENTRANCE_TIMEOUT_MS); if (fade.value != 1f) fade.snapTo(1f) }
-        onDispose { scope.cancel() }
-    }
-    return fade.asState()
-}
 
 /**
  * A 0–1 overlay progress that springs to [target] and, like [rememberEntrance], snaps there if frames stall (Twin in
@@ -217,7 +198,6 @@ private fun FullScreenPage(onDismissRequest: () -> Unit, content: @Composable Co
             }
         }
         val slide = rememberEntrance(TwinMotion.pick(old = 1f to 500f, new = TwinMotion.Sheet), from = 1f, to = 0f, scenario = PerfScenario.SHEET)
-        val pageFade = rememberReducedFade()
         // Once the page covers Home, drawing and blurring Home is work nobody sees, and it shows up as stutter
         // while you're moving between Twin and Android's permission screens. It comes back the moment it's needed.
         // A closing page uncovers Home the moment the close starts, and slides only after Home's first frames back are done
@@ -228,7 +208,7 @@ private fun FullScreenPage(onDismissRequest: () -> Unit, content: @Composable Co
         // the slider stays readable (a capsule drawn where it is).
         val peek = SettingsPeek.value
         val fade = androidx.compose.animation.core.animateFloatAsState(if (peek != null) .14f else 1f,
-            if (LocalReduceMotion.current) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(250), label = "settings peek")
+            androidx.compose.animation.core.tween(250), label = "settings peek")
         DisposableEffect(Unit) { onDispose { SettingsPeek.value = null } }
         androidx.compose.runtime.CompositionLocalProvider(LocalOverlayExit provides exit) {
         MaterialTheme(colorScheme = TwinSheetColors, typography = MaterialTheme.typography) {
@@ -241,8 +221,8 @@ private fun FullScreenPage(onDismissRequest: () -> Unit, content: @Composable Co
                 androidx.compose.material3.Surface(Modifier.fillMaxSize().graphicsLayer {
                     val leave = exit.progress.value
                     translationX = size.width * slide.value + size.width * .08f * back +
-                        size.width * OverlayExits.pageShift(leave, exit.reduce)
-                    alpha = pageFade.value * OverlayExits.alpha(leave, fades = false, reduce = exit.reduce)
+                        size.width * OverlayExits.pageShift(leave)
+                    alpha = OverlayExits.alpha(leave, fades = false)
                     scaleX = 1f - .1f * back; scaleY = scaleX
                     shape = androidx.compose.foundation.shape.RoundedCornerShape((28 * back).dp); clip = back > 0f
                 }, color = Color.Black.copy(alpha = fade.value), contentColor = Color.White) {
@@ -298,10 +278,9 @@ private fun FormSheet(onDismissRequest: () -> Unit, dismissOnBack: Boolean, widt
             dismissOnBackPress = dismissOnBack)) {
         TwinDialogWindow(dim = 0f)
         val appear = rememberEntrance(TwinMotion.pick(old = 1f to 520f, new = TwinMotion.Sheet), scenario = PerfScenario.SHEET)
-        val fade = rememberReducedFade()
         androidx.compose.runtime.CompositionLocalProvider(LocalOverlayExit provides exit) {
         MaterialTheme(colorScheme = TwinSheetColors, typography = MaterialTheme.typography) {
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = appear.value * fade.value * OverlayExits.alpha(exit.progress.value, fades = true, reduce = exit.reduce) }
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = appear.value * OverlayExits.alpha(exit.progress.value, fades = true) }
                 .background(Color.Black.copy(alpha = if (lightScrim) .08f else if (LocalWallpaperField.current != null && !LocalSolidGlass.current) 0f else .35f))
                 .then(dismissScrim(dismiss)))
             FoldAvoidingBox(Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(TwinSpace.XXL.dp)) {
@@ -311,8 +290,8 @@ private fun FormSheet(onDismissRequest: () -> Unit, dismissOnBack: Boolean, widt
                         .graphicsLayer {
                             // Slides up into place, like a sheet presented on iPad.
                             val leave = exit.progress.value
-                            alpha = appear.value * fade.value * OverlayExits.alpha(leave, fades = true, reduce = exit.reduce)
-                            translationY = (1f - appear.value) * size.height * .12f + OverlayExits.formDrop(leave, exit.reduce) * size.height
+                            alpha = appear.value * OverlayExits.alpha(leave, fades = true)
+                            translationY = (1f - appear.value) * size.height * .12f + OverlayExits.formDrop(leave) * size.height
                         },
                         shape = RoundedCornerShape(TwinRadius.CARD.dp), color = TwinColors.SecondaryBackground, contentColor = Color.White) {
                         androidx.compose.foundation.layout.Column(Modifier.padding(top = TwinSpace.COMFY.dp), content = content)
@@ -341,7 +320,6 @@ internal fun AlertDialog(onDismissRequest: () -> Unit, confirmButton: @Composabl
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         TwinDialogWindow(dim = .3f)
         val appear = rememberEntrance(TwinMotion.pick(old = .85f to 900f, new = TwinMotion.Menu), scenario = PerfScenario.MENU)
-        val fade = rememberReducedFade()
         val base = MaterialTheme.typography
         // The accent's ink, not its fill: the alert is always dark, and a fill-weight color on its grey fails
         // contrast (iOS blue measures 3.82:1 there).
@@ -353,8 +331,8 @@ internal fun AlertDialog(onDismissRequest: () -> Unit, confirmButton: @Composabl
                 androidx.compose.foundation.layout.Column(modifier.width(270.dp)
                     .graphicsLayer {
                         val leave = exit.progress.value
-                        alpha = appear.value * fade.value * OverlayExits.alpha(leave, fades = true, reduce = exit.reduce)
-                        scaleX = (1.12f - .12f * appear.value) * OverlayExits.alertScale(leave, exit.reduce); scaleY = scaleX
+                        alpha = appear.value * OverlayExits.alpha(leave, fades = true)
+                        scaleX = (1.12f - .12f * appear.value) * OverlayExits.alertScale(leave); scaleY = scaleX
                     }
                     .clip(RoundedCornerShape(TwinRadius.CARD.dp)).background(TwinColors.SheetSurface.copy(alpha = .98f))) {
                     androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().padding(start = TwinSpace.LARGE.dp, end = TwinSpace.LARGE.dp, top = 19.dp, bottom = TwinSpace.LARGE.dp),

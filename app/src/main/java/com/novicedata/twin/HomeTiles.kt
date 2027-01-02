@@ -149,7 +149,6 @@ internal fun DockAppColumn(
     val interactions = remember(savedDock.size) { List(savedDock.size) { MutableInteractionSource() } }
     val touches = remember(savedDock.size) { List(savedDock.size) { IconTouch() } }
     val menuId = LocalOpenMenuId.current
-    val reduceMotion = LocalReduceMotion.current
     // The icon stays dipped for a moment after a tap, until the app is up.
     var launchingSlot by remember { mutableIntStateOf(-1) }
     LaunchedEffect(launchingSlot) { if (launchingSlot >= 0) { delay(PressFeedback.HOLD_MS); launchingSlot = -1 } }
@@ -157,8 +156,8 @@ internal fun DockAppColumn(
         val pressed by interactions[index].collectIsPressedAsState()
         val launching = launchingSlot == index
         // The long-press grow is slow (Duo takes about 0.55 s to peak); every other move answers on Quick.
-        val growing = TwinMotion.v2 && !reduceMotion && pressed && !launching
-        animateFloatAsState(PressFeedback.scale(pressed, menuId != null && menuId == savedDock[index], reduceMotion, PressFeedback.Kind.DOCK, TwinMotion.v2, launching), TwinMotion.spring(if (growing) PressFeedback.GROW_SPRING else PressFeedback.springFor(PressFeedback.Kind.DOCK, TwinMotion.v2)), label = "dock press $index")
+        val growing = TwinMotion.v2 && pressed && !launching
+        animateFloatAsState(PressFeedback.scale(pressed, menuId != null && menuId == savedDock[index], false, PressFeedback.Kind.DOCK, TwinMotion.v2, launching), TwinMotion.spring(if (growing) PressFeedback.GROW_SPRING else PressFeedback.springFor(PressFeedback.Kind.DOCK, TwinMotion.v2)), label = "dock press $index")
     }
     val slotAlphas = savedDock.indices.map { index ->
         val pressed by interactions[index].collectIsPressedAsState()
@@ -533,17 +532,15 @@ internal fun AppTile(app: AppEntry, size: Float, labels: Boolean, modifier: Modi
         // Bounds are read outside the wiggle layer so jiggling doesn't report a new position every frame.
         Box(Modifier.size(iconSize).onGloballyPositioned { bounds.set(it.boundsInWindow().toAndroidBounds()); IconBounds.update(app.id, bounds) }
             .jiggle(app.id).foldMotionIcon()) {
-            // The folder plate grows behind the icon and the icon shrinks into it; under Reduce Motion the plate only fades in.
-            val still = LocalReduceMotion.current
             if (plate != null) Box(Modifier.matchParentSize().graphicsLayer {
                 val p = plate()
-                alpha = if (still) p else if (p > .001f) 1f else 0f
-                val grown = 1f + FolderOrRoom.PLATE_GROWTH * (if (still) 1f else p); scaleX = grown; scaleY = grown
+                alpha = if (p > .001f) 1f else 0f
+                val grown = 1f + FolderOrRoom.PLATE_GROWTH * p; scaleX = grown; scaleY = grown
             }.background(Glass.copy(alpha = .72f), TileIconShape).border(1.dp, Color.White.copy(alpha = .55f), TileIconShape))
             if (app.id in LocalStackedApps.current) StackPeek(iconSize)
             AppIcon(app, null, Modifier.fillMaxSize()
                 .graphicsLayer {
-                    if (plate != null && !still) { val inside = 1f - (1f - FolderOrRoom.ICON_INSIDE) * plate(); scaleX = inside; scaleY = inside }
+                    if (plate != null) { val inside = 1f - (1f - FolderOrRoom.ICON_INSIDE) * plate(); scaleX = inside; scaleY = inside }
                     // An app that is turned off keeps its place, dimmed, until it comes back (see keptWhileDisabled).
                     if (!app.available) alpha = UNAVAILABLE_APP_ALPHA
                 }

@@ -8,6 +8,11 @@ from 27.b.1.4.3 this fork numbered its builds IOS.b.MAJOR.MINOR.BUILD. This file
 (28000000 + MAJOR × 100000 + MINOR × 1000 + PATCH × 10 + HOTFIX from 1.0.0, above every 27.b code), so every
 release sorts correctly and installs over the one before it.
 
+## [1.0.25] - Unreleased
+
+### Added
+- **System panels · 시스템 패널 · 系统面板** Swipe down on Home for Spotlight. Pull from the status bar for system notifications and Quick Settings. 홈에서 아래로 쓸면 Spotlight가 열립니다. 상태 표시줄을 내려 시스템 알림창과 빠른 설정창을 여세요. 在主屏幕下滑打开 Spotlight。从状态栏下拉打开系统通知栏和快捷设置。 <!-- beta 0 -->
+
 ## [1.0.24] - Unreleased
 
 ### Added

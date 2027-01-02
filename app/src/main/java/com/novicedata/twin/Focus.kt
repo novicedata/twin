@@ -412,9 +412,8 @@ internal fun FocusLockNotice(trigger: Int, lock: FocusLock?, modifier: androidx.
     var visible by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(trigger) { if (trigger > 0 && lock != null) { visible = true; kotlinx.coroutines.delay(2_600); visible = false } }
     androidx.compose.animation.AnimatedVisibility(visible && lock != null, modifier.windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.twinSafeTop).padding(top = TwinSpace.MEDIUM.dp),
-        // Reduce Motion: the pill fades where it lands instead of sliding down from the top edge (A11Y-14).
-        enter = if (LocalReduceMotion.current) androidx.compose.animation.fadeIn() else androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInVertically { -it },
-        exit = if (LocalReduceMotion.current) androidx.compose.animation.fadeOut() else androidx.compose.animation.fadeOut() + androidx.compose.animation.slideOutVertically { -it }) {
+        enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInVertically { -it },
+        exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.slideOutVertically { -it }) {
         val l = lock ?: return@AnimatedVisibility
         val m = l.mode
         androidx.compose.foundation.layout.Row(androidx.compose.ui.Modifier.clip(androidx.compose.foundation.shape.CircleShape)

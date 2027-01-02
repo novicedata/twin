@@ -39,18 +39,15 @@ class DiscoverModelTest {
 
     @After fun clear() { discoverStore.clear(); homeStore.clear(); TwinSettingsBridge.liveModel = null }
 
-    @Test fun `a tile change made after a Discover visit is still there after Home's next save`() {
+    @Test fun `Discover leaves Home in charge of saving settings`() {
         val home = model(homeStore, ViewModelProvider.AndroidViewModelFactory())
         model(discoverStore, LauncherModel.readOnlyFactory)
         discoverStore.clear() // Discover closes
 
-        // A tile change, then any later change on Home that saves.
-        TwinSettingsBridge.set(context, SettingKeys.BUTTON_BAR, true) { model, value -> model.setButtonBar(value) }
         home.setLeftHanded(true)
 
-        assertTrue(saved().getBoolean(SettingKeys.BUTTON_BAR))
         assertTrue(saved().getBoolean(SettingKeys.LEFT_HANDED))
-        assertSame("Home stays the model tiles and Focus go through", home, TwinSettingsBridge.liveModel?.get())
+        assertSame("Home stays the model Focus goes through", home, TwinSettingsBridge.liveModel?.get())
     }
 
     @Test fun `Discover's model never saves`() {

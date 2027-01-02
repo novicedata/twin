@@ -105,8 +105,7 @@ internal fun fanSpring() = TwinMotion.pick(old = .68f to 520f, new = TwinMotion.
 @Composable
 internal fun IconStackFan(anchor: AppEntry, apps: List<AppEntry>, onDismiss: () -> Unit, onLaunch: (AppEntry) -> Unit) {
     val density = LocalDensity.current
-    val reduceMotion = LocalReduceMotion.current
-    val progress = remember(apps.size) { apps.map { Animatable(if (reduceMotion) 1f else 0f) } }
+    val progress = remember(apps.size) { apps.map { Animatable(0f) } }
     LaunchedEffect(Unit) {
         kotlinx.coroutines.coroutineScope {
             progress.forEachIndexed { i, p ->

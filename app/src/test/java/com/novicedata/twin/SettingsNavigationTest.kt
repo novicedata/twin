@@ -35,6 +35,11 @@ class SettingsNavigationTest {
             R.string.performance_share), rows(CustomizationPage.ADVANCED))
     }
 
+    @Test fun `search directs corner size and dock width to their controls`() {
+        assertEquals(CustomizationPage.WALLPAPER, SettingsEntries.single { it.first == R.string.size }.third)
+        assertEquals(CustomizationPage.HOME, SettingsEntries.single { it.first == R.string.width }.third)
+    }
+
     @Test fun `Back names the page it returns to`() {
         assertEquals(R.string.general, settingsBackLabel(CustomizationPage.SOFTWARE_UPDATE, columns = 1))
         assertEquals(R.string.wallpaper_appearance, settingsBackLabel(CustomizationPage.THEMES, columns = 1))

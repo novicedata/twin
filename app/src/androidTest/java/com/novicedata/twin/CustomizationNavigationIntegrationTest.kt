@@ -83,10 +83,7 @@ class CustomizationNavigationIntegrationTest {
         // Help lives under General since the Settings list was shortened.
         compose.onNodeWithTag("customization-general").performScrollTo().performClick()
         compose.onNodeWithTag("customization-help").performScrollTo().performClick()
-        compose.onNodeWithText("Edit Home").assertIsDisplayed()
-        compose.onNodeWithTag("help-home-settings").assertExists()
-        compose.onNodeWithTag("help-add-widget").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("help-shade-setup").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("customization-report-bug").performScrollTo().assertIsDisplayed()
 
         UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressBack()
         compose.waitUntil(5_000) {

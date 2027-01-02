@@ -7,7 +7,7 @@ import org.junit.Test
 
 class HomeStateReportTest {
     private val info = HomeStateInfo(TwinScreen.INNER, position = 1, shownPages = 4, totalPages = 5, hidden = setOf(2),
-        coverRest = 0, innerRest = 1, focusOn = false, focusLimitsPages = false, profile = "custom")
+        coverRest = 0, innerRest = 1, focusOn = false, focusLimitsPages = false)
 
     @Test fun `the report says the screen, the page, the hidden pages and what each screen rested on`() {
         val text = HomeStateReport.text(info)
@@ -15,7 +15,6 @@ class HomeStateReportTest {
         assertTrue(text, "Pages: 5, 1 hidden (3)" in text)
         assertTrue(text, "Each screen last rested on: cover page 1, inner page 2" in text)
         assertTrue(text, "Focus: off" in text)
-        assertTrue(text, "Profile: custom" in text)
     }
 
     @Test fun `the pager's other stops are named`() {

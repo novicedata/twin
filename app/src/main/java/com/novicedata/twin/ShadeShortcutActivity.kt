@@ -19,7 +19,7 @@ abstract class ShadeShortcutActivity(private val panelName: String) : Activity()
         when (SystemShadeAccessibilityService.open(this, panel)) {
             ShadeOpenResult.SERVICE_DISABLED -> startActivity(Intent(this, MainActivity::class.java)
                 .putExtra("duo_destination", "shade_setup").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            ShadeOpenResult.SERVICE_STARTING -> TwinNotice.show(this, getString(R.string.twin_gestures_are_starting_swipe_down_a))
+            ShadeOpenResult.SERVICE_STARTING -> TwinNotice.show(this, getString(R.string.gestures_starting))
             ShadeOpenResult.OPENED, ShadeOpenResult.ACTION_REJECTED -> Unit
         }
         finish()

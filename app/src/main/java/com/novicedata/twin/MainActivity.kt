@@ -612,7 +612,7 @@ class MainActivity : ComponentActivity() {
         when (SystemShadeAccessibilityService.open(this, panel)) {
             ShadeOpenResult.OPENED -> Unit
             ShadeOpenResult.SERVICE_DISABLED -> showShadeSetup()
-            ShadeOpenResult.SERVICE_STARTING -> TwinNotice.show(this, getString(R.string.twin_gestures_are_starting_swipe_down_a))
+            ShadeOpenResult.SERVICE_STARTING -> TwinNotice.show(this, getString(R.string.gestures_starting))
             ShadeOpenResult.ACTION_REJECTED -> TwinNotice.show(this, getString(R.string.android_couldn_t_open_the_system_panel))
         }
     }

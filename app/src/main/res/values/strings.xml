@@ -46,7 +46,7 @@
     <string name="today_view_is_iphone_s_widget_page_searc">Today View is iPhone\'s widget page: search, suggestions and your widgets. Google Discover needs the Google app.</string>
     <string name="when_unfolded">When unfolded</string>
     <string name="search">Search</string>
-    <string name="tap_search_for_spotlight">Tap Search for Spotlight</string>
+    <string name="swipe_for_spotlight">Swipe down on Home for Spotlight</string>
     <string name="drag_page_dots_to_flip_pages">Drag page dots to flip pages</string>
     <string name="haptic_feedback">Haptic feedback</string>
     <string name="search_button_opens_the_google_app">Search opens the Google app</string>
@@ -453,7 +453,7 @@
     <string name="unfolded_layout">Unfolded layout</string>
     <string name="folded_layout">Folded layout</string>
     <string name="home_hidden">Home hidden</string>
-    <string name="twin_gestures_are_starting_swipe_down_a">Twin gestures are starting. Swipe down again.</string>
+    <string name="gestures_starting">Twin gestures are starting. Try again in a moment.</string>
     <string name="android_couldn_t_open_the_system_panel">Android couldn’t open the system panel.</string>
     <string name="turn_on_twin_gestures">Turn On Twin Gestures</string>
     <string name="shade_setup_steps">Android asks you to turn this on yourself:\n\n1. Tap Open Settings, find “%1$s” (often under Installed apps) and turn it on.\n2. If it\'s greyed out, or you see “App was denied access” or “Restricted setting”, tap App Info below, open the ⋮ menu (top right), choose “Allow restricted settings” and confirm, then come back and turn it on. Android does this for apps installed from a browser or file; it\'s a one-time step.\n\n</string>

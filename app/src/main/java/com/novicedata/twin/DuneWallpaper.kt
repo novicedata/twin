@@ -102,7 +102,7 @@ internal fun DuneWallpaper(modifier: Modifier = Modifier) {
     }
 }
 
-/** A new background fades in over the old one only when it arrives after the screen was up, motion is on, and it really is a different picture. */
+/** A new background fades in over the old one only when it arrives after the screen was up and it really is a different picture. */
 internal fun backgroundFades(arrivedLate: Boolean, changed: Boolean) = arrivedLate && changed
 
 /**

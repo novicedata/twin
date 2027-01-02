@@ -6,7 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The snap loader: an endless loop that must not jump, flash or run when motion is off. */
+/** The snap loader: an endless loop that must not jump or flash. */
 class SnapLoaderTest {
     private val root = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "CHANGELOG.md").exists() }
     private fun source(name: String) = File(root, "app/src/main/java/com/novicedata/twin/$name").readText()

@@ -450,7 +450,7 @@ internal fun LauncherScreen(
         val real = model.state.value
         HomeStateInfo(homeScreen, pager.currentPage, FocusPages.shown(real).size, real.layout.pageCount, real.hiddenPages,
             homeMemory.cover.takeIf { it >= 0 }, homeMemory.inner.takeIf { it >= 0 },
-            focusOn = real.activeFocus != null, focusLimitsPages = FocusPages.lockingFocus(real) != null, profile = real.profile().name.lowercase())
+            focusOn = real.activeFocus != null, focusLimitsPages = FocusPages.lockingFocus(real) != null)
     }
     DisposableEffect(Unit) { Diagnostics.homeStatus = { homeStatusNow.value() }; onDispose { Diagnostics.homeStatus = null } }
     LaunchedEffect(homePages, state.editRevision) {

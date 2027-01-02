@@ -2,7 +2,7 @@ package com.novicedata.twin
 
 /**
  * Where Home was when a report was made: which screen, which page, how many pages, which are hidden, what each screen
- * last rested on, whether a Focus is limiting the pages, and the profile. Reports about folding, the Page overview and
+ * last rested on, and whether a Focus is limiting the pages. Reports about folding, the Page overview and
  * Focus depend on these and nothing else in a report says them. Counts and numbers only: no app names, no page names.
  *
  * Page numbers are what the person sees (counting from 1); [hidden] are real pages, which hidden ones are numbered among.
@@ -19,7 +19,6 @@ internal data class HomeStateInfo(
     val innerRest: Int?,
     val focusOn: Boolean,
     val focusLimitsPages: Boolean,
-    val profile: String,
 )
 
 internal object HomeStateReport {
@@ -47,11 +46,10 @@ internal object HomeStateReport {
         appendLine("  Screen: ${info.screen.name.lowercase()}, showing ${showing(info)}")
         appendLine("  Pages: ${pages(info)}")
         appendLine("  Each screen last rested on: ${rested(info)}")
-        appendLine("  Focus: ${focus(info)}")
-        append("  Profile: ${info.profile}")
+        append("  Focus: ${focus(info)}")
     }
 
     /** The same facts on one line, for the short summary that goes in a link. */
     fun line(info: HomeStateInfo?): String = if (info == null) "Home: not read yet" else
-        "Home: ${info.screen.name.lowercase()}, ${showing(info)}; pages ${pages(info)}; rested ${rested(info)}; Focus ${focus(info)}; profile ${info.profile}"
+        "Home: ${info.screen.name.lowercase()}, ${showing(info)}; pages ${pages(info)}; rested ${rested(info)}; Focus ${focus(info)}"
 }

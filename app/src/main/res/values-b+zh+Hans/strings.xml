@@ -53,7 +53,7 @@
     <string name="today_view_is_iphone_s_widget_page_searc">“今天”视图是 iPhone 的小组件页面：搜索、建议和你的小组件。Google Discover 需要 Google App。</string>
     <string name="when_unfolded">展开时</string>
     <string name="search">搜索</string>
-    <string name="tap_search_for_spotlight">轻点搜索打开 Spotlight</string>
+    <string name="swipe_for_spotlight">在主屏幕下滑打开 Spotlight</string>
     <string name="drag_page_dots_to_flip_pages">拖动页面圆点翻页</string>
     <string name="haptic_feedback">触感反馈</string>
     <string name="search_button_opens_the_google_app">搜索打开 Google App</string>
@@ -459,7 +459,7 @@
     <string name="unfolded_layout">展开布局</string>
     <string name="folded_layout">折叠布局</string>
     <string name="home_hidden">主屏幕已隐藏</string>
-    <string name="twin_gestures_are_starting_swipe_down_a">Twin 手势正在启动。请再下滑一次。</string>
+    <string name="gestures_starting">Twin 手势正在启动。请稍后重试。</string>
     <string name="android_couldn_t_open_the_system_panel">Android 无法打开系统面板。</string>
     <string name="turn_on_twin_gestures">开启 Twin 手势</string>
     <string name="shade_setup_steps">Android 需要你自己手动开启：\n\n1. 点按“打开设置”，找到“%1$s”（通常在“已安装的应用”下）并开启。\n2. 如果该选项是灰色的，或提示应用被拒绝访问或受限制的设置，请点按下方的“应用信息”，打开右上角的 ⋮ 菜单，选择“允许受限制的设置”并确认，然后返回再开启。从浏览器或文件安装的应用，Android 都会这样处理，只需操作一次。\n\n</string>

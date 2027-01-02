@@ -2069,11 +2069,7 @@ private fun DuoRing(
                 }
             }
         }
-        // The mark itself, in its box at 62% of the circle: the control centre's own Wi-Fi
-        // and cellular marks (27.b.8.7.66 — the hand-drawn fan and bars read as the other
-        // platform's beside them), the airplane at the seat it always held, and the drawn
-        // searching fan while there is no connection. A change of mark crossfades: the old
-        // one shrinks away as the new one grows in, never a hard swap.
+        // Crossfade the Wi-Fi, cellular, airplane and searching marks inside the ring.
         AnimatedContent(targetState = glyph, transitionSpec = { statusGlyphTransition() },
             contentAlignment = Alignment.Center,
             modifier = Modifier.size(DUO_RING_DIAMETER * DUO_RING_GLYPH_FRACTION), label = "ring glyph") { kind -> // english-only
@@ -2322,8 +2318,7 @@ private enum class RingGlyph { Wifi, Cellular, Airplane, Searching, None }
 
 /**
  * A status mark's change (27.b.8.7.66): never a hard swap — the old mark fades and shrinks
- * away as the new one fades and grows into its place, briefly and softly. A plain crossfade
- * at once when motion is reduced.
+ * away as the new one fades and grows into its place, briefly and softly.
  */
 private fun statusGlyphTransition(): ContentTransform =
     (fadeIn(tween(160)) + scaleIn(initialScale = .72f, animationSpec = tween(160))) togetherWith
@@ -2392,7 +2387,7 @@ private fun seatDigitHalo(digit: String, measurer: androidx.compose.ui.text.Text
 
 /**
  * The ring's number, with each digit rolling on its own: only the digits that changed move, upward when the charge rises and
- * downward when it falls, clipped to the number's own box. Stands still when motion is reduced.
+ * downward when it falls, clipped to the number's own box.
  *
  * The face is the rounded one (27.b.8.11.25): the owner's Duo stills, set against renders of the two faces,
  * read rounded in the stack's figures — the 7's corner and the 4's apex rounded off, the 0 plump, every
@@ -2495,8 +2490,7 @@ private fun setFrameRate(view: android.view.View, rate: Float?) {
 
 /**
  * The ring's one slow loop, as a state to be read while drawing (so nothing recomposes each frame): a breath
- * under 10% unplugged, one slow fade about three seconds a cycle. Null when it isn't running or motion is
- * reduced. The drift the charge used to ride is gone with the comet (27.b.8.7.65): charging draws plain now.
+ * under 10% unplugged, one slow fade about three seconds a cycle.
  */
 @Composable
 private fun rememberRingBreath(charging: Boolean, level: Int?): State<Float>? =

@@ -177,7 +177,7 @@ internal fun Onboarding(isDefaultHome: Boolean, onMakeDefault: () -> Unit, onSha
                     if (p.key == "done") {
                         val tips = listOf(
                             Icons.Rounded.TouchApp to context.getString(R.string.onboarding_tip_hold_app),
-                            Icons.Rounded.Search to context.getString(R.string.tap_search_for_spotlight),
+                            Icons.Rounded.Search to context.getString(R.string.swipe_for_spotlight),
                             Icons.Rounded.Settings to context.getString(R.string.onboarding_tip_settings),
                             Icons.Rounded.SwipeUp to context.getString(
                                 if (NavigationTip.of(remember(tick) { gestureNavigation(context) }) == NavigationTip.GESTURES) R.string.onboarding_tip_nav_gestures
@@ -373,7 +373,7 @@ internal enum class NavChoice { KEEP, SYSTEM }
 
 /**
  * Only for the Android starting point (McCal, 4 and 7 Oct 2026): Twin follows whatever navigation Android is on, and offers
- * three ways forward. It never changes system navigation itself; "Change it in Android" opens Android's own settings.
+ * two ways forward. It never changes system navigation itself; "Change it in Android" opens Android's own settings.
  */
 @Composable
 private fun NavigationPage(choice: NavChoice, onChoice: (NavChoice) -> Unit, tick: Int) {

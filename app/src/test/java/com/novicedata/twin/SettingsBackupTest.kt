@@ -90,6 +90,8 @@ class SettingsBackupTest {
         stores.put("system_bridge", JSONObject().put("off", encodeSettingsValue(true)))
         stores.getJSONObject("launcher").put("privateWhileRecording", encodeSettingsValue(true))
         backup.getJSONObject("launcherState").put("layoutHistory", true)
+            .put("swipeDownHome", "NOTIFICATIONS").put("simple", JSONObject())
+            .put("installedTweaks", org.json.JSONArray(listOf("dockMagnify", "tintMedia")))
         prefs("launcher").edit().clear().commit()
 
         restoreFullSettings(context, backup)
@@ -97,7 +99,13 @@ class SettingsBackupTest {
         assertTrue(prefs("screenshot_swap").all.isEmpty())
         assertTrue(prefs("system_bridge").all.isEmpty())
         assertFalse(prefs("launcher").contains("privateWhileRecording"))
-        assertFalse(JSONObject(prefs("launcher").getString("state", "{}")).has("layoutHistory"))
+        val state = JSONObject(prefs("launcher").getString("state", "{}"))
+        assertFalse(state.has("layoutHistory"))
+        assertFalse(state.has("swipeDownHome"))
+        assertFalse(state.has("simple"))
+        val installed = state.getJSONArray("installedTweaks")
+        assertEquals(1, installed.length())
+        assertEquals("dockMagnify", installed.getString(0))
         assertTrue(prefs("launcher").getBoolean("blurWallpaperCopy", false))
     }
 

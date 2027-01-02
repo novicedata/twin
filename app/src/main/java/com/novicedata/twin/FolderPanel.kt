@@ -194,8 +194,7 @@ internal fun FolderPanel(
         // takes the mean scale, 2.595: about 296.9 × 353.5 pt. A size set by dragging
         // keeps its own values, as before.
         if (folderH < 0f) folderH = (if (regular) 348f else 353.5f).coerceIn(minFolderH, effectiveMaxFolderH)
-        // A fold/unfold while open moves the ceiling live, and so does the header's own height (e.g. Reduce
-        // Motion toggling text scale); follow both instead of leaving the card sitting where it no longer fits.
+        // Follow changes to the available height when folding or resizing the header.
         LaunchedEffect(minFolderH, effectiveMaxFolderH) {
             folderH = folderH.coerceIn(minFolderH, effectiveMaxFolderH)
         }

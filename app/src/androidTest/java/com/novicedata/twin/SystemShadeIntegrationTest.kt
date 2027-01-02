@@ -5,13 +5,10 @@ import android.app.UiAutomation
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.test.*
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -123,7 +120,7 @@ class SystemShadeIntegrationTest {
         }
     }
 
-    @Test fun disabledGestureExplainsSetupOnlyWhenInvokedAndCancelPreservesHome() {
+    @Test fun systemPanelExplainsSetupOnlyWhenInvokedAndCancelPreservesHome() {
         check(android.os.Build.HARDWARE in listOf("ranchu", "goldfish"))
         val saved = baseline()
         val model = ViewModelProvider(compose.activity)[LauncherModel::class.java]
@@ -135,13 +132,7 @@ class SystemShadeIntegrationTest {
             await { !SystemShadeAccessibilityService.isConnected() }
 
             assertTrue("No setup prompt may appear at startup", findText(compose.activity.getString(R.string.turn_on_twin_gestures)) == null)
-            compose.onNodeWithTag("launcher-root").performTouchInput {
-                swipe(
-                    start = Offset(width * .5f, height * .2f),
-                    end = Offset(width * .5f, height * .55f),
-                    durationMillis = 300,
-                )
-            }
+            compose.runOnIdle { compose.activity.openAndroidShade(ShadePanel.NOTIFICATIONS) }
             await { findText(compose.activity.getString(R.string.turn_on_twin_gestures)) != null }
             assertEquals("Opening setup must not edit Home", layout, model.state.value.layout)
             assertTrue("The native setup dialog must own Discover before Settings is opened",
@@ -152,7 +143,7 @@ class SystemShadeIntegrationTest {
             assertTrue("Recreated setup must retain Discover ownership",
                 LiveDiscover.hasExternalResultPending("main", "shade-service-setup"))
 
-            clickSystemText("Not now")
+            clickSystemText(compose.activity.getString(R.string.not_now))
             await { findText(compose.activity.getString(R.string.turn_on_twin_gestures)) == null }
             await { !LiveDiscover.hasExternalResultPending("main", "shade-service-setup") }
             val recreatedModel = ViewModelProvider(compose.activity)[LauncherModel::class.java]

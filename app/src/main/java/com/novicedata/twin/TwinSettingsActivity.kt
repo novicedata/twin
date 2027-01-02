@@ -5,7 +5,7 @@ import android.content.Intent
 import android.os.Bundle
 
 /**
- * Entry point Android's own screens use to open Twin's settings: the gear on Twin's Accessibility page,
+ * Entry point Android's own screens use to open Twin's settings: the gear beside the gestures service in Android Settings,
  * long-pressing a Twin Quick Settings tile, and the live wallpaper's Settings button. It hands off to
  * Home, which opens the settings sheet, and closes itself.
  */

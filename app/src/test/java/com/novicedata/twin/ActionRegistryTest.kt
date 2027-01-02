@@ -58,7 +58,7 @@ class ActionRegistryTest {
         assertEquals(ActionVerdict.Allowed, registry.verdict(ref(TwinAction.DND_OFF), env(policy = true)))
     }
 
-    @Test fun `the flashlight and the panels need nothing`() {
+    @Test fun `the flashlight, Spotlight and Focus work without extra permissions`() {
         val registry = ActionRegistry.standard
         listOf(TwinAction.TORCH, TwinAction.SPOTLIGHT, TwinAction.FOCUS_WORK).forEach {
             assertEquals(ActionVerdict.Allowed, registry.verdict(ref(it), env(accessibility = false, policy = false)))
@@ -75,7 +75,7 @@ class ActionRegistryTest {
         assertEquals(ActionVerdict.Allowed, registry.verdict(ActionRef("new"), env(sdk = 36)))
     }
 
-    @Test fun `lock and screenshot are marked disruptive and the panels are not`() {
+    @Test fun `lock and screenshot are disruptive and Spotlight is observational`() {
         val registry = ActionRegistry.standard
         assertEquals(OperationRisk.DISRUPTIVE, registry.spec("LOCK")!!.risk)
         assertEquals(OperationRisk.DISRUPTIVE, registry.spec("SCREENSHOT")!!.risk)

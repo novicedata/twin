@@ -348,11 +348,19 @@ internal fun tintOptionsFor(state: LauncherState, wide: Boolean): TintOptions {
     )
 }
 
-/** How strong Home's glass is: widget frost and the outline around widgets and Side Bar capsules (Settings › Glass). */
-internal data class GlassLook(val widget: Float = .26f, val outline: Float = .16f) {
+/** The Classic materials, with the same Android high-contrast override as before. */
+internal enum class GlassLook(val widget: Float, val rail: Float, val outline: Float) {
+    CLASSIC(.26f, .33f, .16f),
+    HIGH_CONTRAST(.9f, .9f, .45f);
+
     val outlineColor get() = androidx.compose.ui.graphics.Color.White.copy(alpha = outline)
+
+    companion object {
+        const val WALLPAPER_TINT = .50f
+        const val TINT_AMOUNT = .56f * WALLPAPER_TINT
+    }
 }
-internal val LocalGlassLook = androidx.compose.runtime.staticCompositionLocalOf { GlassLook() }
+internal val LocalGlassLook = androidx.compose.runtime.staticCompositionLocalOf { GlassLook.CLASSIC }
 
 /** Settings › Home Screen & Dock › Folders. */
 enum class FolderBackground(@androidx.annotation.StringRes val label: Int) { GLASS(R.string.glass), SOLID(R.string.solid), CLEAR(R.string.clear) }

@@ -116,8 +116,8 @@ internal fun BoxScope.DockSection(
     // slider move rebuilds the dock's backdrop effects at once.
     val glassRecipe = rememberGlassRecipe()
     // The rail form's tint stands fixed at its own share since 27.b.8.7.93 (TWIN_RAIL_TINT_ALPHA),
-    // off the shared recipe and the status style; the bottom bar keeps the reading it always had.
-    val dockGlassAlpha = if (geometry.horizontalDock) glassRecipe.tintAlpha ?: state.statusStyle.railGlass
+    // independent of the shared recipe; the bottom bar keeps the reading it always had.
+    val dockGlassAlpha = if (geometry.horizontalDock) glassRecipe.tintAlpha ?: LocalGlassLook.current.rail
         else TWIN_RAIL_TINT_ALPHA
     val rimHighlight = rememberTwinRimHighlight()
     // 27.b.8.7.61: in coordinate mode the plain bottom bar stands at the geometry's placed top,

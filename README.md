@@ -62,7 +62,7 @@ I found jailbreaking in middle school and loved it. iOS keeps getting more locke
 open (for now, until Google locks theirs down too). I also have an app in testing on the App Store, and that alone was
 a three-month process, so I'll do what it takes to make what I want.
 
-**Have an idea? Tell me!** And if you want to help build Twin, or make a theme or a tweak for it, [let me know](#get-involved).
+**Have an idea? Tell me!** And if you want to help build Twin, or make a tweak for it, [let me know](#get-involved).
 
 ## A few of my favorite parts
 
@@ -71,8 +71,7 @@ way of bringing that back:
 
 - **Badges that match the app.** Badges can take the color of each app's icon, like the ColorBadges tweak. It was more
   complex than I expected, but it's neat, so check it out (Settings › Icons & Side Bar › Badge color).
-- **Themes, and more on top.** I loved SnowBoard. Android already has icon packs and themes, so Twin builds on them
-  with its own themes you can save and share.
+- **Wallpaper.** Pick a photo for each screen and save blurred copies to your gallery.
 - **The iPhone Duo Side Bar.** The status bar and dock live on the right edge. Thanks to
   [DuoLauncher](https://github.com/jakesgoodapps/DuoLauncher), whose dev made it possible for me to build on top of their work.
 - **Left-handed mode and Spotlight.** Flip the Side Bar to the left, and search everything from Spotlight.
@@ -115,7 +114,7 @@ There's a lot to this launcher, and it's fun. I hope you have as much fun with i
 
 <sub>Screenshots use the Minimal O icon pack, and the wallpaper is my own. Song details and album art are hidden.</sub>
 
-> Icon packs and themes (like the iOS-style ones I use) are made by independent designers. If you use one, please buy it
+> Icon packs (like the iOS-style ones I use) are made by independent designers. If you use one, please buy it
 > from its designer on Google Play and support their work. Much love.
 
 ## What it does
@@ -140,9 +139,8 @@ There's a lot to this launcher, and it's fun. I hope you have as much fun with i
 - Get the ones you want from the Tweak Library, Sileo-style. Only those show up in Settings, and you can remove them any time.
 - Turn a tweak on for just the cover or just the inner screen.
 
-**Themes**
-- Save your look as a theme file, import one, or share a `.json` theme straight to Twin from Files or Chrome.
-- Grab community themes (or add yours) in [`themes/`](themes/).
+**Wallpaper and icons**
+- Save each available blurred wallpaper to `Pictures/Twin` from **Wallpaper & Appearance**.
 - Pick an app icon (Teal, Soft or Olive), and live Clock and Calendar icons that match your other icons.
 
 **Dock**
@@ -238,13 +236,12 @@ Look under General › Advanced for crash reports and performance recording. See
   - `StatusRail.kt` and `BadgeListener.kt` provide the Side Bar status and notification icons.
   - `CustomizationSheet.kt`, `IosControls.kt`, `TwinSheet.kt`: Settings and the iOS controls
 - `app/src/test/`: unit tests, including the screen size tests
-- `themes/`: community themes and the theme format
 - `docs/`: [user guide](docs/user-guide.md), [troubleshooting](docs/troubleshooting.md), [architecture](docs/architecture.md)
 
 ## Get involved
 
 **Bug reports, please!** That's the help I need most right now. Once there's a community, I'll give a shoutout (or
-something for whoever finds the most). Themes and code can come later. I'm one person doing this, but anyone who's
+something for whoever finds the most). Code can come later. I'm one person doing this, but anyone who's
 interested is welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first. No GPL code and nothing that needs root.
 
 - Found a bug? In Twin, go to Settings › General › Help › **Report a Bug**, or use the [bug form](https://github.com/McCal-Codes/folio/issues/new/choose).

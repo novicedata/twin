@@ -4,7 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
 
 /**
- * Twin's shared colors: Apple's dark-appearance system colors, named once so screens and themes
+ * Twin's shared colors: Apple's dark-appearance system colors, named once so screens
  * point at the same values. Use these instead of writing hex colors in a screen.
  */
 internal object TwinColors {
@@ -16,7 +16,6 @@ internal object TwinColors {
      */
     object Value {
         const val Blue = 0xFF0A84FFL
-        const val BlueDeep = 0xFF0A6FD6L
         const val BlueOnDark = 0xFF6CB4FFL
         const val Red = 0xFFFF453AL
         const val RedLight = 0xFFFF3B30L
@@ -45,11 +44,6 @@ internal object TwinColors {
     }
 
     val Blue = Color(Value.Blue)
-    /**
-     * Blue deep enough for white text to clear 4.5:1 (4.93): filled buttons. iOS puts white on [Blue] itself, which
-     * measures 3.65 and fails WCAG AA for text this size, so Twin's filled buttons sit a shade deeper (A11Y-9).
-     */
-    val BlueDeep = Color(Value.BlueDeep)
     /** Blue for text and links on a dark surface, where [Blue] is too dark to read (6.19:1 on a sheet). */
     val BlueOnDark = Color(Value.BlueOnDark)
     val Red = Color(Value.Red)
@@ -158,21 +152,11 @@ internal object TwinColors {
  */
 internal data class TwinAccent(val fill: Color, val ink: Color)
 
-/** What Settings offers under Accent. Twin's own teal is the default; Apple's blue is there for whoever wants it. */
-enum class AccentChoice(val id: String) { TWIN_TEAL("teal"), APPLE_BLUE("blue") }
-
 internal object TwinAccents {
     /** Twin's app icon, which ships in teal (#173D43 to #2E5E66), and the soft icon's mint for text. */
     val Teal = TwinAccent(fill = Color(0xFF2A6A70), ink = Color(0xFF6DB7B4))
-    /** iOS's blue, deep enough for white text to pass AA. */
-    val Blue = TwinAccent(fill = TwinColors.BlueDeep, ink = TwinColors.BlueOnDark)
-    fun of(choice: AccentChoice) = when (choice) {
-        AccentChoice.TWIN_TEAL -> Teal
-        AccentChoice.APPLE_BLUE -> Blue
-    }
 }
 
-/** The accent in force, from Settings › Wallpaper & Appearance › Accent. */
 internal val LocalAccent = androidx.compose.runtime.staticCompositionLocalOf { TwinAccents.Teal }
 
 /**

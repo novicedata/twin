@@ -54,14 +54,6 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.doOnPreDraw
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.activity.result.contract.ActivityResultContracts
-import android.content.pm.PackageManager
-import android.location.LocationManager
-import android.os.CancellationSignal
-import androidx.core.content.ContextCompat
-import android.content.BroadcastReceiver
-import android.content.Context
-import android.content.IntentFilter
 
 /** Elapsed time includes binder waits. No timer, sampling loop or per-frame logging. */
 internal inline fun <T> homeReturnStep(step: String, work: () -> T): T {
@@ -91,25 +83,8 @@ class MainActivity : ComponentActivity() {
     internal val settingsRequestsSeen = RequestLatch()
     private val defaultHome = mutableStateOf(false)
     private val showFirstRun = mutableStateOf(false)
-    /** A theme shared to Twin, waiting for Apply or Cancel. */
-    private val sharedTheme = mutableStateOf<TwinTheme?>(null)
     private lateinit var setupExperience: SetupExperience
     private lateinit var status: DeviceStatusMonitor
-    private lateinit var appearance: AppearanceStore
-    private var appearanceLocationGeneration = 0
-    private var appearancePermissionGeneration = -1
-    private var appearanceLocationCancellation: CancellationSignal? = null
-    private var timeReceiverRegistered = false
-    private val timeReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) { appearance.refresh(systemDark()) }
-    }
-    private val locationPermission = activityResultRegistry.register("duo.appearance.location", this,
-        ActivityResultContracts.RequestPermission(), permissionResult@{ granted ->
-        if (appearancePermissionGeneration != appearanceLocationGeneration || isDestroyed) return@permissionResult
-        appearancePermissionGeneration = -1
-        if (granted) requestAppearanceLocation(keepPending = true)
-        else finishAppearanceLocation(getString(R.string.location_permission_wasn_t_granted_using))
-    })
     private var openingDiscover = false
     private var shadeSetupDialog: android.app.AlertDialog? = null
     private var returningFromShadeSettings = false
@@ -143,7 +118,6 @@ class MainActivity : ComponentActivity() {
             SetupEntryDecision.SHOW
         returningFromShadeSettings = savedInstanceState?.getBoolean(SHADE_SETTINGS_PENDING) == true
         val restoreShadeDialog = savedInstanceState?.getBoolean(SHADE_DIALOG_VISIBLE) == true
-        appearance = AppearanceStore(this)
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         widgets = WidgetController(this, model) { active ->
@@ -160,16 +134,12 @@ class MainActivity : ComponentActivity() {
             settingsRequests.intValue++
         }
         intent.removeExtra("duo_destination")
-        // A recreated activity (rotation, fold, process restart) keeps the pending alert; the launch intent is used once.
-        if (savedInstanceState == null) { takeSharedTheme(intent) }
-        else sharedTheme.value = savedInstanceState.getString(PENDING_THEME)?.let(TwinTheme::fromJson)
         setContent {
             val savedState = model.state.collectAsStateWithLifecycle().value
             // Home is fully drawn once its own apps are in; at a start they come ahead of the rest.
             androidx.activity.compose.ReportDrawnWhen { savedState.homeReady }
             val solidGlass = rememberSystemHighContrast()
             val state = FocusPages.effective(savedState)
-                .let { if (solidGlass) it.withSolidGlass() else it }
             val unreported = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<java.io.File?>(null) }
             androidx.compose.runtime.LaunchedEffect(Unit) {
                 unreported.value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Diagnostics.unaskedFailure(this@MainActivity) }
@@ -226,7 +196,7 @@ class MainActivity : ComponentActivity() {
             val overlayShowing = spotlightVisible.value
             androidx.compose.runtime.LaunchedEffect(overlayShowing) { if (overlayShowing) OverlayBack.swipe.snapTo(0f) }
             // Sheets can use a cached wallpaper. A Home folder always needs the scene.
-            val wallpaperField = rememberWallpaperField(state.dimWallpaperDark && appearance.state.dark)
+            val wallpaperField = rememberWallpaperField()
             val backdropBlurPx = with(androidx.compose.ui.platform.LocalDensity.current) {
                 WallpaperFrost.liveRadius(wallpaperField != null, 32.dp.toPx())
             }
@@ -255,7 +225,7 @@ class MainActivity : ComponentActivity() {
             // 27.b.8.10.6 (see the layer below); this drive is the category folder's share now.
             val folderFieldBlur = androidx.compose.runtime.remember { FolderFieldBlur() }
             val homeLayer = androidx.compose.ui.graphics.rememberGraphicsLayer()
-            DuoTheme(appearance.state.dark) { val notificationItems = IslandListenerService.notifications.collectAsStateWithLifecycle().value
+            DuoTheme { val notificationItems = IslandListenerService.notifications.collectAsStateWithLifecycle().value
             // Progress ticks for every install session on the phone. Kept as a State that nothing here reads, so a tick
             // reaches only the icons that are installing (see LocalInstallProgress) instead of recomposing all of Home.
             val installProgress = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(emptyMap<String, Float>()) }
@@ -333,7 +303,7 @@ class MainActivity : ComponentActivity() {
                 LocalLibrarySearch provides librarySearch,
                 LocalWallpaperTone provides wallpaperTone,
                 LocalWallpaperField provides wallpaperField,
-                LocalGlassLook provides GlassLook(state.widgetGlass, state.glassOutline),
+                LocalGlassLook provides (if (solidGlass) GlassLook.HIGH_CONTRAST else GlassLook.CLASSIC),
                 LocalSolidGlass provides solidGlass,
                 LocalFolderLook provides FolderLook(state.folderColumns, state.folderBackground,
                     if (folderEditing) state.folderSizes else emptyMap()),
@@ -401,12 +371,6 @@ class MainActivity : ComponentActivity() {
                     isDefaultHome = defaultHome.value, deviceStatus = deviceStatus, onStatusMode = ::setStatusMode,
                     onDiscover = ::openDiscover, searchRequests = searchRequests.intValue, settingsRequests = settingsRequests.intValue,
                     onLaunchFrom = ::launchApp, onGoogleSearch = ::openGoogleSearch,
-                    appearance = appearance.state,
-                    onAppearanceMode = ::selectAppearance,
-                    onAppearanceAccent = { appearance.setAccent(it, systemDark()) },
-                    onAppearanceManual = { place, lat, lon -> cancelAppearanceLocation(); appearance.setManual(place, lat, lon, systemDark()) },
-                    onAppearanceDeviceLocation = ::useAppearanceLocation,
-                    onAppearanceClear = { cancelAppearanceLocation(); appearance.clearLocation(systemDark()) },
                     onShadeSetup = ::showShadeSetup,
                     drag = homeDrag, overlays = homeOverlays, homeEdit = homeEditMode)
                 }
@@ -416,7 +380,7 @@ class MainActivity : ComponentActivity() {
                     val fieldShown by androidx.compose.runtime.remember {
                         androidx.compose.runtime.derivedStateOf { overlayProgress > .001f }
                     }
-                    if (fieldShown) WallpaperFieldImage(wallpaperField.image, colorFilter = wallpaperField.dim) { overlayProgress }
+                    if (fieldShown) WallpaperFieldImage(wallpaperField.image) { overlayProgress }
                 }
                 // The card samples the full-strength field before its animated
                 // opacity and tint. Even an early capture gets the settled colors.
@@ -453,15 +417,6 @@ class MainActivity : ComponentActivity() {
                 // One prompt at a time: the card also waits while the gestures dialog is up, and comes back when it closes.
                 SetupReminderCard(defaultHome.value, blocked = overlayOpen || folderField || showFirstRun.value || !defaultHome.value || shadeSetupUp.value, onMakeDefault = ::makeDefault,
                     onShadeSetup = ::showShadeSetup) { SettingsLink.page = CustomizationPage.PERMISSIONS; settingsRequests.intValue++ }
-                sharedTheme.value?.let { theme ->
-                    AlertDialog(onDismissRequest = { sharedTheme.value = null },
-                        title = { androidx.compose.material3.Text(stringResource(R.string.apply_1, theme.name)) },
-                        text = { androidx.compose.material3.Text(stringResource(R.string.this_changes_icons_badges_glass_text_on)) },
-                        confirmButton = { androidx.compose.material3.TextButton(onClick = { model.applyTheme(theme); sharedTheme.value = null }) {
-                            androidx.compose.material3.Text(getString(R.string.apply)) } },
-                        dismissButton = { androidx.compose.material3.TextButton(onClick = { sharedTheme.value = null }) {
-                            androidx.compose.material3.Text(getString(R.string.cancel)) } })
-                }
                 SpotlightOverlay(spotlightVisible.value, { OverlayBack.shown(spotlightProgress, OverlayBack.swipe.value) }, state, onClose = { spotlightVisible.value = false },
                     onLaunch = { launchApp(it) },
                     // A Twin setting found in Spotlight: Settings opens on its page and scrolls to the row, as a result in Settings search does.
@@ -471,8 +426,6 @@ class MainActivity : ComponentActivity() {
                         model.setPinned(app.id, true)
                         TwinNotice.show(this@MainActivity, getString(R.string.added_to_home, app.label))
                     })
-                // Last, so the corners sit above everything in Home's window.
-                if (state.roundedCorners) RoundedScreenCorners(state.cornerRadius.dp)
             } } }
         }
         FoldRenderExperiment.attach(this)
@@ -508,21 +461,12 @@ class MainActivity : ComponentActivity() {
             listeningForWidgets = true
             Diagnostics.event("Widgets listening") // english-only
         }
-        if (!timeReceiverRegistered) homeReturnStep("timeReceiver") {
-            ContextCompat.registerReceiver(this, timeReceiver, IntentFilter().apply {
-                addAction(Intent.ACTION_TIME_TICK); addAction(Intent.ACTION_TIME_CHANGED)
-                addAction(Intent.ACTION_TIMEZONE_CHANGED); addAction(Intent.ACTION_DATE_CHANGED)
-            }, ContextCompat.RECEIVER_NOT_EXPORTED)
-            timeReceiverRegistered = true
-        }
-        homeReturnStep("appearance.start") { appearance.refresh(systemDark()) }
     }
 
     override fun onStop() {
         homeReturn.cancel()
         stoppedSinceHome = true
         closeOverlays() // never come back to a blurred Home
-        if (timeReceiverRegistered) { unregisterReceiver(timeReceiver); timeReceiverRegistered = false }
         startWork?.cancel()
         if (listeningForWidgets) {
             widgets.host.stopListening()
@@ -537,7 +481,6 @@ class MainActivity : ComponentActivity() {
         recreatingShadeSetup = isChangingConfigurations
         shadeSetupDialog?.dismiss()
         if (!isChangingConfigurations) releaseShadeSetupOwnership()
-        cancelAppearanceLocation()
         super.onDestroy()
     }
     override fun onPause() {
@@ -577,7 +520,6 @@ class MainActivity : ComponentActivity() {
             it.postOnAnimation { if (DiscoverSession.host.get() === discover) DiscoverSession.dismiss() }
         }
         homeReturnStep("scheduleApps") { model.refresh() }
-        homeReturnStep("appearance.resume") { appearance.refresh(systemDark()) }
         window.decorView.post {
             if (!isFinishing && !isDestroyed && !LiveDiscover.viewport.isEmpty)
                 homeReturnStep("discover") { LiveDiscover.prepare(this, LiveDiscover.viewport, LiveDiscover.pageWidth) }
@@ -672,15 +614,7 @@ class MainActivity : ComponentActivity() {
         widgets.save(outState)
         outState.putBoolean(SHADE_DIALOG_VISIBLE, shadeSetupDialog?.isShowing == true && !returningFromShadeSettings)
         outState.putBoolean(SHADE_SETTINGS_PENDING, returningFromShadeSettings)
-        sharedTheme.value?.let { outState.putString(PENDING_THEME, it.toJson().toString()) }
         super.onSaveInstanceState(outState)
-    }
-
-    /** Any app can start Home with this extra, so it's parsed again and only ever applied after the user taps Apply. */
-    private fun takeSharedTheme(intent: Intent?) {
-        val raw = intent?.getStringExtra(ThemeImportActivity.EXTRA_THEME) ?: return
-        intent.removeExtra(ThemeImportActivity.EXTRA_THEME)
-        sharedTheme.value = raw.takeIf { it.length <= ThemeImportActivity.MAX_BYTES }?.let(TwinTheme::fromJson)
     }
 
     override fun onNewIntent(intent: Intent) = homeReturnStep("newIntent") {
@@ -688,7 +622,6 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
 
         setIntent(intent)
-        takeSharedTheme(intent)
         FoldRenderExperiment.onNewIntent(this, intent)
         // Only the app alias needs the role synchronously to route this intent.
         if (fromAppIcon(intent)) updateDefaultHome()
@@ -807,76 +740,6 @@ class MainActivity : ComponentActivity() {
         defaultHome.value = holdsHomeRole()
     }
 
-    internal val homeAppearance get() = appearance.state.mode
-    internal fun selectAppearance(mode: AppearanceMode) {
-        cancelAppearanceLocation()
-        appearance.setMode(mode, systemDark())
-    }
-
-    private fun systemDark() = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
-        android.content.res.Configuration.UI_MODE_NIGHT_YES
-
-    private fun useAppearanceLocation() {
-        cancelAppearanceLocation()
-        appearance.locationStatus(getString(R.string.waiting_for_approximate_device_location))
-        LiveDiscover.setExternalResultPending(this, "main", "appearance-location", true)
-        if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED)
-            requestAppearanceLocation(keepPending = true)
-        else {
-            appearancePermissionGeneration = appearanceLocationGeneration
-            runCatching { locationPermission.launch(android.Manifest.permission.ACCESS_COARSE_LOCATION) }
-                .onFailure { finishAppearanceLocation(getString(R.string.location_permission_couldn_t_be_requeste)) }
-        }
-    }
-
-    private fun requestAppearanceLocation(keepPending: Boolean = false) {
-        if (!keepPending) LiveDiscover.setExternalResultPending(this, "main", "appearance-location", true)
-        val generation = ++appearanceLocationGeneration
-        val manager = getSystemService(LocationManager::class.java)
-        if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            finishAppearanceLocation(getString(R.string.location_permission_isn_t_available_usin)); return
-        }
-        val cached = runCatching { manager.getProviders(true).mapNotNull { manager.getLastKnownLocation(it) }
-            .maxByOrNull { it.time }?.takeIf { System.currentTimeMillis() - it.time <= 15 * 60_000 } }.getOrNull()
-        if (cached != null) {
-            if (generation == appearanceLocationGeneration) appearance.setDeviceLocation(cached.latitude, cached.longitude, systemDark())
-            finishAppearanceLocation(null); return
-        }
-        val provider = runCatching { when {
-            manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) -> LocationManager.NETWORK_PROVIDER
-            manager.isProviderEnabled(LocationManager.PASSIVE_PROVIDER) -> LocationManager.PASSIVE_PROVIDER
-            else -> null
-        } }.getOrNull() ?: run { finishAppearanceLocation(getString(R.string.no_approximate_location_provider_is_avai)); return }
-        val cancellation = CancellationSignal()
-        appearanceLocationCancellation = cancellation
-        window.decorView.postDelayed({
-            if (generation == appearanceLocationGeneration && appearanceLocationCancellation === cancellation) {
-                cancellation.cancel(); finishAppearanceLocation(getString(R.string.location_timed_out_using_the_system_them))
-            }
-        }, 10_000)
-        runCatching { manager.getCurrentLocation(provider, cancellation, ContextCompat.getMainExecutor(this)) { location ->
-            if (generation != appearanceLocationGeneration || isDestroyed) return@getCurrentLocation
-            if (location != null) appearance.setDeviceLocation(location.latitude, location.longitude, systemDark())
-            finishAppearanceLocation(if (location == null) getString(R.string.location_is_unavailable_using_the_system) else null)
-        } }.onFailure { finishAppearanceLocation(getString(R.string.location_is_unavailable_using_the_system)) }
-    }
-
-    private fun cancelAppearanceLocation() {
-        appearanceLocationGeneration++
-        appearancePermissionGeneration = -1
-        appearanceLocationCancellation?.cancel(); appearanceLocationCancellation = null
-        if (::appearance.isInitialized) appearance.locationStatus(null)
-        LiveDiscover.setExternalResultPending(this, "main", "appearance-location", false)
-    }
-
-    private fun finishAppearanceLocation(message: String?) {
-        appearanceLocationGeneration++
-        appearancePermissionGeneration = -1
-        appearanceLocationCancellation = null
-        appearance.locationStatus(message)
-        LiveDiscover.setExternalResultPending(this, "main", "appearance-location", false)
-    }
-
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
         // Folding, Display size, Smallest width or split screen can bring Android's status bar back over the Side Bar
@@ -905,7 +768,6 @@ class MainActivity : ComponentActivity() {
     private companion object {
         const val SHADE_DIALOG_VISIBLE = "duo.shade.dialog_visible"
         const val SHADE_SETTINGS_PENDING = "duo.shade.settings_pending"
-        const val PENDING_THEME = "twin.theme.pending"
     }
 }
 

@@ -19,7 +19,7 @@ import java.io.File
  *   the saved state JSON itself as `launcherState` — that one object holds nearly every setting: icon look and
  *   zoom, badges, search, Focus modes, tweaks and their options, folder colours and
  *   sizes, page styles, and every numeric value among them.
- * - `appearance` (dark appearance mode, accent, place), `glass_lab` (every Glass Lab value),
+ * - `glass_lab` (every Glass Lab value),
  *   `side_key`, `setup_experience`, `first_use_hints`,
  *   and from `twin` the fold timings, motion, and detents.
  * - The Focus dismissal time and custom icon pictures in `filesDir/app-icons`.
@@ -38,7 +38,7 @@ internal const val SETTINGS_BACKUP_FORMAT = 1
 
 // A full backup includes even empty stores. Skip retired files before validating the remaining names.
 internal val retiredTweakIds = setOf("notificationAppRow", "tintMedia")
-private val retiredStores = setOf("screenshot_swap", "system_bridge", "simple_mode", "twin_motion", "folio_motion")
+private val retiredStores = setOf("appearance", "screenshot_swap", "system_bridge", "simple_mode", "twin_motion", "folio_motion")
 
 // Older installations can still have these in the raw JSON before the next launcher save.
 private fun JSONObject.discardRetiredSettings() = apply {
@@ -56,21 +56,22 @@ private fun JSONObject.discardRetiredSettings() = apply {
 }
 
 private val retiredStateKeys = setOf(
+    "homeInk", "glassTint", "tintedGlass", "widgetGlass", "glassOutline", "statusStyle",
+    "dimWallpaperDark", "roundedCorners", "cornerRadius",
     "layoutHistory", "folioPanels", "twinPanels", "simple", "swipeDownHome", "swipeDownSearch",
     "reduceMotion", "reduceTransparency", "panelBlur", "shadeOverApps", "pullTarget",
 )
 
 /** Preference files whose settings travel in a full backup. Install-specific stores are filtered by key below. */
 internal val SETTINGS_BACKUP_PREFS = listOf(
-    "launcher", "appearance", "glass_lab", "focus_rules", "side_key",
+    "launcher", "glass_lab", "focus_rules", "side_key",
     "setup_experience", "first_use_hints", "twin",
 )
 
 /**
- * Backups written before the rename (27.b.8.14.0) name the old app: its preference stores were `folio` and
- * `folio`, its own app entry was `com.mccal.folio(.dev)/com.mccal.folio.FolioSettingsApp`,
- * and the teal accent value was `FOLIO_TEAL`. A restore translates those names to
- * Twin's as it reads, so a Folio backup lands whole; a backup written now only ever carries the new names.
+ * Backups written before the rename (27.b.8.14.0) name the old app: its preference store was `folio` and
+ * its own app entry was `com.mccal.folio(.dev)/com.mccal.folio.FolioSettingsApp`.
+ * Restore translates both names. New backups only carry the current names.
  */
 internal val LEGACY_BACKUP_PREFS = mapOf("folio" to "twin")
 
@@ -82,7 +83,6 @@ internal fun translateLegacyBackupText(value: String): String = value
     .replace("com.mccal.folio.FolioSettingsApp", "com.novicedata.twin.TwinSettingsApp") // english-only: the old app entry's class name
     .replace("com.mccal.folio.dev", "com.novicedata.twin.dev")
     .replace("com.mccal.folio", "com.novicedata.twin")
-    .replace("FOLIO_TEAL", "TWIN_TEAL")
 
 /** A backup JSON tree with every pre-rename name translated: keys, string values, nested objects and arrays. */
 internal fun translateLegacyBackupJson(value: Any?): Any? = when (value) {

@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -57,7 +58,8 @@ internal class DiscoverFrame(private val activity: Activity, private val vertica
             private val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = 0x66ffffff; style = Paint.Style.STROKE; strokeWidth = resources.displayMetrics.density
             }
-            private val cover = Paint()
+            private val cover = Paint().apply { color = LightDuoPalette.glass.toArgb() }
+            private val backdropColor = LightDuoPalette.glass.copy(alpha = 235f / 255f).toArgb()
             private val clipPath = Path() // reused every frame (no allocation while drawing)
             override fun onAttachedToWindow() {
                 super.onAttachedToWindow()
@@ -101,7 +103,7 @@ internal class DiscoverFrame(private val activity: Activity, private val vertica
                         painter.draw(Density(d), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(canvas),
                             LiveDiscover.fullSize) {
                             if (!usesSystemWallpaper(activity)) {
-                                drawLauncherBackground(SystemWallpaperCache.bitmapForAspect(size.width / size.height)?.asImageBitmap(), DuoAppearanceRuntime.dark)
+                                drawLauncherBackground(SystemWallpaperCache.bitmapForAspect(size.width / size.height)?.asImageBitmap())
                             }
                             translate(LiveDiscover.pagerOrigin.x, LiveDiscover.pagerOrigin.y) { drawLayer(layer) }
                         }
@@ -123,15 +125,13 @@ internal class DiscoverFrame(private val activity: Activity, private val vertica
                 painter.draw(Density(d), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(canvas),
                     if (fullSize == Size.Zero) Size(width.toFloat(), height.toFloat()) else fullSize) {
                         if (!usesSystemWallpaper(activity)) {
-                            drawLauncherBackground(SystemWallpaperCache.bitmapForAspect(size.width / size.height)?.asImageBitmap(), DuoAppearanceRuntime.dark)
+                            drawLauncherBackground(SystemWallpaperCache.bitmapForAspect(size.width / size.height)?.asImageBitmap())
                         }
                     }
-                if (DiscoverBounds.available) canvas.drawColor(
-                    if (DuoAppearanceRuntime.dark) 0xeb263a43.toInt() else 0xebe8eff2.toInt())
+                if (DiscoverBounds.available) canvas.drawColor(backdropColor)
                 canvas.restoreToCount(saved)
                 canvas.drawPath(path, border)
                 if (coverAlpha > 0f) {
-                    cover.color = if (DuoAppearanceRuntime.dark) 0xff263a43.toInt() else 0xffe8eff2.toInt()
                     cover.alpha = (coverAlpha * 255).toInt()
                     canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), cover)
                 }

@@ -106,7 +106,7 @@ internal class SettingsScroll(private var page: CustomizationPage, offset: Int) 
     }
 }
 
-internal enum class CustomizationPage { OVERVIEW, WALLPAPER, HOME, STATUS, GESTURES, FOLD, BACKUP, HELP, SIDE_KEY, TWEAKS, TWEAK, ADVANCED, SEARCH, TODAY, PERMISSIONS, FOCUS, FOCUS_MODE, THEMES, TWEAK_LIBRARY, SOFTWARE_UPDATE, LIBRARY_TWEAK, GENERAL, FOLD_TWEAK, ICON_ACTIONS;
+internal enum class CustomizationPage { OVERVIEW, WALLPAPER, HOME, STATUS, GESTURES, FOLD, BACKUP, HELP, SIDE_KEY, TWEAKS, TWEAK, ADVANCED, SEARCH, TODAY, PERMISSIONS, FOCUS, FOCUS_MODE, TWEAK_LIBRARY, SOFTWARE_UPDATE, LIBRARY_TWEAK, GENERAL, FOLD_TWEAK, ICON_ACTIONS;
 
     /** The page Back returns to: the nav bar button and the system Back gesture both use it. */
     val parent: CustomizationPage get() = when (this) {
@@ -116,7 +116,6 @@ internal enum class CustomizationPage { OVERVIEW, WALLPAPER, HOME, STATUS, GESTU
         FOCUS_MODE -> FOCUS
         SOFTWARE_UPDATE, BACKUP, ADVANCED, HELP, PERMISSIONS -> GENERAL
         ICON_ACTIONS -> GESTURES
-        THEMES -> WALLPAPER // a theme is a look: wallpaper, accent and icons together
         else -> OVERVIEW
     }
 
@@ -137,7 +136,6 @@ internal enum class CustomizationPage { OVERVIEW, WALLPAPER, HOME, STATUS, GESTU
         SIDE_KEY -> R.string.side_key
         TWEAKS -> R.string.tweaks
         FOCUS, FOCUS_MODE -> R.string.focus
-        THEMES -> R.string.themes
         TWEAK, LIBRARY_TWEAK, FOLD_TWEAK -> R.string.tweak
         ADVANCED -> R.string.advanced
         SEARCH -> R.string.search
@@ -173,9 +171,7 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
     onMakeDefault: () -> Unit, onClose: () -> Unit, onEditPins: () -> Unit, onWidget: (Int) -> Unit,
     onRemoveWidget: (Int) -> Unit,
     onExportLayout: () -> Unit, onImportLayout: () -> Unit, onSaveLayoutToFolder: (String) -> Unit = {},
-    appearance: AppearanceState, onAppearanceMode: (AppearanceMode) -> Unit, onAppearanceAccent: (AccentChoice) -> Unit = {},
-    onAppearanceManual: (String, Double, Double) -> Unit, onAppearanceDeviceLocation: () -> Unit,
-    onAppearanceClear: () -> Unit, homePage: Int = 0,
+    homePage: Int = 0,
     onShadeSetup: () -> Unit = {},
 ) {
     var wide by rememberSaveable { mutableStateOf(initiallyWide) }
@@ -305,11 +301,6 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                 }
                 CustomizationPage.WALLPAPER -> {
                     val wallpaperContext = androidx.compose.ui.platform.LocalContext.current
-                    // Home's background is a standing copy of Android's wallpaper (SystemWallpaperCopy.kt), read
-                    // and refreshed on its own — unless a screen has a picture of Twin's own set for it in the
-                    // card below (TwinWallpaper.kt), which that screen's copy then stands on instead. What
-                    // remains on this page is the copy's status and those settings, then the look drawn over
-                    // the wallpaper: themes, the colors, the text, the glass and the screen's corners.
                     val twinScope = rememberCoroutineScope()
                     var twinPendingKey by remember { mutableStateOf<WallpaperCopyKey?>(null) }
                     val twinPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -332,24 +323,13 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                             WallpaperCopyKey.values().map { twinPictureInfo(wallpaperContext, it) }
                         }
                     }
-                    // A standing report, not a control: the copy of Android's wallpaper is kept on its own
-                    // (SystemWallpaperCopy.kt), and this only says whether it is working, and why not when it
-                    // isn't — each read names its ending in brackets (the original file's read apart from
-                    // the framed one), so it can be read off a screenshot.
-                    // Without access the row itself opens the system's screen for it, as Home's prompt offers.
                     SettingsCard(stringResource(R.string.wallpaper_copy)) {
                         val copyState = SystemWallpaperCopyStatus.state
-                        val copyStage = SystemWallpaperCopyStatus.stage
                         val copyNote = when (copyState) {
-                            WallpaperCopyState.ACTIVE -> {
-                                val base = stringResource(R.string.wallpaper_copy_status_on, SystemWallpaperCopyStatus.width, SystemWallpaperCopyStatus.height)
-                                if (copyStage != null) "$base ($copyStage)" else base
-                            }
+                            WallpaperCopyState.ACTIVE -> stringResource(R.string.wallpaper_copy_status_on,
+                                SystemWallpaperCopyStatus.width, SystemWallpaperCopyStatus.height)
                             WallpaperCopyState.NO_ACCESS -> stringResource(R.string.wallpaper_copy_status_no_access)
-                            WallpaperCopyState.INACTIVE -> {
-                                val base = stringResource(if (copyStage?.startsWith("live") == true) R.string.wallpaper_copy_status_live else R.string.wallpaper_copy_status_failed)
-                                if (copyStage != null && !copyStage.startsWith("live")) "$base ($copyStage)" else base
-                            }
+                            WallpaperCopyState.INACTIVE -> stringResource(R.string.wallpaper_copy_status_failed)
                         }
                         if (copyState == WallpaperCopyState.NO_ACCESS) {
                             Box(Modifier.fillMaxWidth().clickable {
@@ -363,99 +343,35 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                         CardNote(copyNote)
                         SettingsSwitch(stringResource(R.string.blur_wallpaper_copy), SystemWallpaperCache.blurred,
                             { WallpaperFrost.select(wallpaperContext, it) }, "blur-wallpaper-copy")
-                        CardNote(stringResource(R.string.blur_wallpaper_copy_note))
-                        // A picture of Twin's own, per screen (TwinWallpaper.kt): chosen here, kept whole in
-                        // Twin's files, and baked into that screen's copy cropped to fill it, so the copy —
-                        // and every backdrop sampled from it — stands on the chosen picture until it is stood
-                        // down again. The status above keeps reporting the copy itself, Twin bake included.
-                        CardNote(stringResource(R.string.twin_wallpaper_note))
-                        val coverPicture = twinPictures.firstOrNull { it.key == WallpaperCopyKey.COVER }
-                        CardNote(stringResource(R.string.twin_wallpaper_cover))
-                        if (coverPicture?.designated == true) {
-                            CardNote(stringResource(R.string.twin_wallpaper_status_on, coverPicture.width, coverPicture.height))
-                        } else {
-                            CardNote(stringResource(R.string.twin_wallpaper_status_off))
-                        }
-                        IosActionRow(stringResource(R.string.twin_wallpaper_pick_cover), "twin-wallpaper-pick-cover") {
-                            twinPendingKey = WallpaperCopyKey.COVER
-                            twinPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                        }
-                        if (coverPicture?.designated == true) {
-                            IosActionRow(stringResource(R.string.twin_wallpaper_use_system), "twin-wallpaper-clear-cover") {
-                                twinScope.launch {
-                                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                        clearTwinWallpaper(wallpaperContext, WallpaperCopyKey.COVER)
+                        SaveBlurredWallpapersRow()
+                        for (key in WallpaperCopyKey.entries) {
+                            val picture = twinPictures.firstOrNull { it.key == key }
+                            val picker = when (key) {
+                                WallpaperCopyKey.COVER -> R.string.twin_wallpaper_pick_cover
+                                WallpaperCopyKey.INNER_PORTRAIT -> R.string.twin_wallpaper_pick_portrait
+                                WallpaperCopyKey.INNER_LANDSCAPE -> R.string.twin_wallpaper_pick_landscape
+                            }
+                            val tag = key.name.substringAfterLast('_').lowercase()
+                            IosActionRow(stringResource(picker), "twin-wallpaper-pick-$tag") {
+                                twinPendingKey = key
+                                twinPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            }
+                            if (picture?.designated == true) {
+                                CardNote(stringResource(R.string.twin_wallpaper_status_on, picture.width, picture.height))
+                                IosActionRow(stringResource(R.string.twin_wallpaper_use_system), "twin-wallpaper-clear-$tag") {
+                                    twinScope.launch {
+                                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                            clearTwinWallpaper(wallpaperContext, key)
+                                        }
                                     }
                                 }
+                            } else if (picture != null) {
+                                CardNote(stringResource(R.string.twin_wallpaper_status_off))
                             }
-                        }
-                        val portraitPicture = twinPictures.firstOrNull { it.key == WallpaperCopyKey.INNER_PORTRAIT }
-                        CardNote(stringResource(R.string.twin_wallpaper_portrait))
-                        if (portraitPicture?.designated == true) {
-                            CardNote(stringResource(R.string.twin_wallpaper_status_on, portraitPicture.width, portraitPicture.height))
-                        } else {
-                            CardNote(stringResource(R.string.twin_wallpaper_status_off))
-                        }
-                        IosActionRow(stringResource(R.string.twin_wallpaper_pick_portrait), "twin-wallpaper-pick-portrait") {
-                            twinPendingKey = WallpaperCopyKey.INNER_PORTRAIT
-                            twinPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                        }
-                        if (portraitPicture?.designated == true) {
-                            IosActionRow(stringResource(R.string.twin_wallpaper_use_system), "twin-wallpaper-clear-portrait") {
-                                twinScope.launch {
-                                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                        clearTwinWallpaper(wallpaperContext, WallpaperCopyKey.INNER_PORTRAIT)
-                                    }
-                                }
-                            }
-                        }
-                        val landscapePicture = twinPictures.firstOrNull { it.key == WallpaperCopyKey.INNER_LANDSCAPE }
-                        CardNote(stringResource(R.string.twin_wallpaper_landscape))
-                        if (landscapePicture?.designated == true) {
-                            CardNote(stringResource(R.string.twin_wallpaper_status_on, landscapePicture.width, landscapePicture.height))
-                        } else {
-                            CardNote(stringResource(R.string.twin_wallpaper_status_off))
-                        }
-                        IosActionRow(stringResource(R.string.twin_wallpaper_pick_landscape), "twin-wallpaper-pick-landscape") {
-                            twinPendingKey = WallpaperCopyKey.INNER_LANDSCAPE
-                            twinPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                        }
-                        if (landscapePicture?.designated == true) {
-                            IosActionRow(stringResource(R.string.twin_wallpaper_use_system), "twin-wallpaper-clear-landscape") {
-                                twinScope.launch {
-                                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                        clearTwinWallpaper(wallpaperContext, WallpaperCopyKey.INNER_LANDSCAPE)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    // Themes change the look as a set (wallpaper, accent, icons), so they open here, just before the colors.
-                    SheetGroup {
-                        TweakRow(Icons.Rounded.Palette, TwinColors.Value.Pink, stringResource(R.string.themes), "customization-themes",
-                            TwinTheme.PRESETS.firstOrNull { state.looksLike(it) }?.name ?: stringResource(R.string.custom)) { onPage(CustomizationPage.THEMES) }
-                    }
-                    AppearanceSettings(appearance, onAppearanceMode, onAppearanceManual, onAppearanceDeviceLocation,
-                        onAppearanceClear, onAppearanceAccent) {
-                        // A property of the mode, not of the text: One UI files "Dim wallpaper when Dark mode is on"
-                        // right under its wallpaper and color entries, and that is where it reads correctly.
-                        MenuDivider()
-                        // The Appearance rows pad themselves (they're a SheetGroup, not a SettingsCard), so this one matches them.
-                        Box(Modifier.padding(horizontal = TwinSpace.LARGE.dp)) {
-                            SettingsSwitch(stringResource(R.string.dark_appearance_dims_wallpaper), state.dimWallpaperDark, model::setDimWallpaperDark, "dim-wallpaper-switch")
                         }
                     }
                     SettingsCard(stringResource(R.string.text_on_home)) {
-                        IosMenuRow(stringResource(R.string.text_color), listOf("AUTO" to stringResource(R.string.automatic), "LIGHT" to stringResource(R.string.light), "DARK" to stringResource(R.string.dark)), state.homeInk, model::setHomeInk, tag = "home-ink")
                         IosMenuRow(stringResource(R.string.status_ring_color), listOf("AUTO" to stringResource(R.string.automatic), "LIGHT" to stringResource(R.string.light), "DARK" to stringResource(R.string.dark)), state.railInk, model::setRailInk, tag = "rail-ink")
-                        CardNote(stringResource(R.string.labels_status_page_dots_and_widget_text))
-                    }
-                    GlassCardSettings(state, model)
-                    SettingsCard(stringResource(R.string.screen_corners)) {
-                        SettingsSwitch(stringResource(R.string.rounded_corners), state.roundedCorners, model::setRoundedCorners, "rounded-corners-switch")
-                        if (state.roundedCorners) CustomizationSlider(stringResource(R.string.size), stringResource(R.string.dp_value, state.cornerRadius.toInt()), state.cornerRadius, 16f..72f,
-                            onChange = model::setCornerRadius)
-                        CardNote(stringResource(R.string.draws_iphone_style_rounded_corners_over))
                     }
                 }
                 CustomizationPage.HOME -> {
@@ -573,7 +489,7 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                             onColor = { model.setIconTintFromWallpaper(false); model.setIconStyle(IconStyle.TINTED, it) })
                         IosMenuRow(stringResource(R.string.icon_pack), listOf<Pair<String?, String>>(null to stringResource(R.string.app_icons)) + packs.map { it.packageName to it.label },
                             state.iconPack, { IconPacks.clear(); model.setIconPack(it) }, tag = "icon-pack")
-                        CardNote(stringResource(R.string.icon_packs_and_themes_are_made_by_indepe))
+                        CardNote(stringResource(R.string.support_icon_pack_designers))
                         if (packs.isEmpty()) CardNote(stringResource(R.string.install_any_icon_pack_made_for_nova_styl))
                         IosMenuRow(stringResource(R.string.shape), IconShape.entries.map { it to stringResource(it.label) }, state.iconShape, model::setIconShape, tag = "icon-shape")
                         // Live Clock and Calendar: the app's own icon, or live icons that match the others, or always light/dark.
@@ -600,7 +516,6 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                         SettingsSwitch(stringResource(R.string.left_handed_layout_rail_on_the_left), state.leftHanded, model::setLeftHanded, "left-handed-switch")
                         SettingsSwitch(stringResource(R.string.show_app_names), state.labels, model::setLabels, "label-switch")
                         if (state.labels) IosMenuRow(stringResource(R.string.name_size), LabelSize.entries.map { it to stringResource(it.label) }, state.labelSize, model::setLabelSize, tag = "label-size")
-                        CardNote(stringResource(R.string.frost_and_outline_are_in_wallpaper_appea))
                     }
                     if (page == CustomizationPage.STATUS) SettingsCard(stringResource(R.string.status)) {
                         SettingsSwitch(stringResource(R.string.show_status_in_the_rail), state.verticalStatus, model::setVerticalStatus, "status-switch")
@@ -756,7 +671,6 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                 CustomizationPage.SOFTWARE_UPDATE -> SoftwareUpdatePage()
                 CustomizationPage.ICON_ACTIONS -> IconActionsSettingsPage(state.apps, state.iconActions, model::setIconActions, model::setAllIconActions)
                 CustomizationPage.PERMISSIONS -> PermissionsPage(isDefaultHome, onMakeDefault, onShadeSetup)
-                CustomizationPage.THEMES -> ThemesPage(state, model)
                 CustomizationPage.FOCUS -> FocusListPage(state, model) { focusId = it; onPage(CustomizationPage.FOCUS_MODE) }
                 CustomizationPage.FOCUS_MODE -> state.focusModes.firstOrNull { it.id == focusId }?.let { FocusModePage(it, state, model) }
                     ?: LaunchedEffect(Unit) { onPage(CustomizationPage.FOCUS) }
@@ -1046,20 +960,14 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
 
 /** Where each setting lives, for Settings search: its title as shown, and words people search for (settings_keywords_*). */
 internal val SettingsIndex: List<Triple<Int, Int, CustomizationPage>> = listOf(
-    Triple(R.string.settings_background_wallpaper, R.string.settings_keywords_background_wallpaper, CustomizationPage.WALLPAPER),
-    Triple(R.string.text_on_home, R.string.settings_keywords_text_on_home, CustomizationPage.WALLPAPER),
+    Triple(R.string.wallpaper_appearance, R.string.settings_keywords_background_wallpaper, CustomizationPage.WALLPAPER),
     Triple(R.string.status_ring_color, R.string.settings_keywords_status_ring_color, CustomizationPage.WALLPAPER),
     Triple(R.string.settings_dock_and_status_position, R.string.settings_keywords_dock_and_status_position, CustomizationPage.HOME),
-    Triple(R.string.settings_rounded_screen_corners, R.string.settings_keywords_rounded_screen_corners, CustomizationPage.WALLPAPER),
-    Triple(R.string.glass, R.string.settings_keywords_glass, CustomizationPage.WALLPAPER),
     Triple(R.string.folders, R.string.settings_keywords_folders, CustomizationPage.HOME),
     Triple(R.string.software_update, R.string.settings_keywords_software_update, CustomizationPage.SOFTWARE_UPDATE),
     Triple(R.string.tweak_library, R.string.settings_keywords_tweak_library, CustomizationPage.TWEAK_LIBRARY),
     Triple(R.string.settings_animation_speed, R.string.settings_keywords_animation_speed, CustomizationPage.GESTURES),
     Triple(R.string.settings_app_name_size, R.string.settings_keywords_app_name_size, CustomizationPage.STATUS),
-    Triple(R.string.tint_glass_with_wallpaper_color, R.string.settings_keywords_tint_glass_with_wallpaper_color, CustomizationPage.WALLPAPER),
-    Triple(R.string.dark_appearance_dims_wallpaper, R.string.settings_keywords_dark_appearance_dims_wallpaper, CustomizationPage.WALLPAPER),
-    Triple(R.string.settings_appearance_light_dark_sunset, R.string.settings_keywords_appearance_light_dark_sunset, CustomizationPage.WALLPAPER),
     Triple(R.string.settings_grid_icon_size_dock, R.string.settings_keywords_grid_icon_size_dock, CustomizationPage.HOME),
     Triple(R.string.folder_background, R.string.settings_keywords_folder_background, CustomizationPage.HOME),
     Triple(R.string.rows, R.string.settings_keywords_rows, CustomizationPage.HOME),
@@ -1079,7 +987,6 @@ internal val SettingsIndex: List<Triple<Int, Int, CustomizationPage>> = listOf(
     Triple(R.string.actions, R.string.settings_keywords_actions, CustomizationPage.GESTURES),
     Triple(R.string.side_key, R.string.settings_keywords_side_key, CustomizationPage.SIDE_KEY),
     Triple(R.string.fold_animation, R.string.settings_keywords_fold_animation, CustomizationPage.FOLD),
-    Triple(R.string.themes, R.string.settings_keywords_themes, CustomizationPage.THEMES),
     Triple(R.string.focus, R.string.settings_keywords_focus, CustomizationPage.FOCUS),
     Triple(R.string.tweaks, R.string.settings_keywords_tweaks, CustomizationPage.TWEAKS),
     Triple(R.string.general, R.string.settings_keywords_general, CustomizationPage.GENERAL),
@@ -1138,9 +1045,10 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.search_button_opens_the_google_app to CustomizationPage.SEARCH,
     R.string.search_with_enter to CustomizationPage.SEARCH,
     R.string.stay_awake_on_the_cover_screen to CustomizationPage.FOLD,
-    R.string.text_color to CustomizationPage.WALLPAPER,
     R.string.wallpaper_copy to CustomizationPage.WALLPAPER,
     R.string.blur_wallpaper_copy to CustomizationPage.WALLPAPER,
+    R.string.save_blurred_wallpapers to CustomizationPage.WALLPAPER,
+    R.string.status_ring_color to CustomizationPage.WALLPAPER,
     R.string.twin_wallpaper_pick_cover to CustomizationPage.WALLPAPER,
     R.string.twin_wallpaper_pick_portrait to CustomizationPage.WALLPAPER,
     R.string.twin_wallpaper_pick_landscape to CustomizationPage.WALLPAPER,
@@ -1175,11 +1083,6 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.name_size to CustomizationPage.STATUS,
     R.string.shape to CustomizationPage.STATUS,
     R.string.suggestions to CustomizationPage.TODAY,
-    R.string.rounded_corners to CustomizationPage.WALLPAPER,
-    R.string.size to CustomizationPage.WALLPAPER,
-    R.string.outline to CustomizationPage.WALLPAPER,
-    R.string.style to CustomizationPage.WALLPAPER,
-    R.string.wallpaper_tint to CustomizationPage.WALLPAPER,
     R.string.dark_appearance to CustomizationPage.FOCUS,
     R.string.dim_wallpaper to CustomizationPage.FOCUS,
     R.string.grayscale to CustomizationPage.FOCUS,
@@ -1190,8 +1093,6 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.reset_this_layout to CustomizationPage.HOME,
     R.string.allow_do_not_disturb_access to CustomizationPage.FOCUS,
     R.string.check_for_updates to CustomizationPage.SOFTWARE_UPDATE,
-    R.string.import_theme to CustomizationPage.THEMES,
-    R.string.save_current_look_as_theme to CustomizationPage.THEMES,
     R.string.refresh_icons to CustomizationPage.STATUS,
     R.string.reset_fold_timing to CustomizationPage.FOLD,
     R.string.restore_from_backup to CustomizationPage.BACKUP,
@@ -1473,51 +1374,6 @@ internal fun searchableTweaks(context: android.content.Context): List<Pair<Tweak
     }
 }
 
-/** Themes (after SnowBoard): built-in looks with a live preview, plus saving and importing theme files. */
-@Composable private fun ThemesPage(state: LauncherState, model: LauncherModel) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val scope = rememberCoroutineScope()
-    var message by remember { mutableStateOf<String?>(null) }
-    var undo by remember { mutableStateOf(model.themeUndo != null) }
-    val open = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch {
-            val theme = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                readThemeText(context, uri)?.let(TwinTheme::fromJson)
-            }
-            if (theme == null) message = context.getString(R.string.that_file_isn_t_a_twin_theme)
-            else { model.applyTheme(theme); undo = true; message = context.getString(R.string.applied, theme.name) }
-        }
-    }
-    MiniHomePreview(state, 220.dp)
-    SheetGroup {
-        TwinTheme.PRESETS.forEachIndexed { index, theme ->
-            if (index > 0) MenuDivider()
-            val current = state.looksLike(theme)
-            Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { model.applyTheme(theme); undo = true; message = null }
-                .padding(horizontal = TwinSpace.LARGE.dp).testTag("theme-${theme.name.lowercase()}"), verticalAlignment = Alignment.CenterVertically) {
-                Text(theme.name, color = androidx.compose.ui.graphics.Color.White, fontSize = TwinType.BODY.sp, modifier = Modifier.weight(1f))
-                if (current) Icon(Icons.Rounded.Check, null, tint = LocalAccent.current.ink, modifier = Modifier.size(20.dp))
-            }
-        }
-    }
-    CardNote(stringResource(R.string.a_theme_changes_icons_badges_glass_text), Modifier.padding(horizontal = TwinSpace.TINY.dp))
-    SheetGroup {
-        IosActionRow(stringResource(R.string.save_current_look_as_theme), "theme-save") {
-            scope.launch {
-                val name = TwinFiles.datedName("twin-theme")
-                val saved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    TwinFiles.save(context, name, "application/json", TwinTheme.of(state, context.getString(R.string.my_twin_theme)).toJson().toString(2).toByteArray())
-                }
-                message = if (saved != null) context.getString(R.string.saved_to_as, TwinFiles.displayPath, TwinFiles.displayName(context, saved) ?: name) else context.getString(R.string.the_theme_couldn_t_be_saved)
-            }
-        }
-        MenuDivider()
-        IosActionRow(stringResource(R.string.import_theme), "theme-import") { open.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
-        if (undo) { MenuDivider(); IosActionRow(stringResource(R.string.undo_theme_change), "theme-undo") { model.undoTheme(); undo = false; message = null } }
-    }
-    message?.let { CardNote(it, Modifier.padding(horizontal = TwinSpace.TINY.dp)) }
-}
-
 /**
  * The line under a Focus in the list. Without Do Not Disturb access a Focus only changes Home (Android is not told to
  * silence anything), so an "on" Focus says so instead of promising more than it does (A-17).
@@ -1724,9 +1580,9 @@ internal val LocalDeviceStatus = androidx.compose.runtime.compositionLocalOf { D
     val copyInHand = remember(copyRevision) { SystemWallpaperCache.anyBitmap() != null }
     val apps = remember(state.apps) { state.apps.associateBy { it.id } }
     val tone = LocalWallpaperTone.current
-    val ink = homeInkFor(state.homeInk, tone.prefersDarkText)
+    val ink = homeInkFor(tone.prefersDarkText)
     val basePalette = LocalDuoPalette.current
-    val glass = if (state.glassTintAmount > 0f) tintedGlass(basePalette.glass, tone.primary, state.glassTintAmount) else basePalette.glass
+    val glass = tintedGlass(basePalette.glass, tone.primary)
     // Home page 1 drawn at a real cover-screen size with Twin's own layout math and parts (widget cards, icons,
     // status rail, dock, search pill), then scaled down, so the preview matches Home instead of approximating it.
     val refW = 420f; val refH = 720f
@@ -1759,8 +1615,6 @@ internal val LocalDeviceStatus = androidx.compose.runtime.compositionLocalOf { D
                 if (copyInHand) DuneWallpaper()
                 else Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(
                     androidx.compose.ui.graphics.Color(tone.primary ?: 0xFF5A6B78.toInt()), androidx.compose.ui.graphics.Color(tone.secondary ?: tone.primary ?: 0xFF2E3A42.toInt())))))
-                val previewDim = if (state.dimWallpaperDark && basePalette.dark) .3f else 0f
-                if (previewDim > 0f) Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = previewDim)))
                 }
                 CompositionLocalProvider(LocalHomeInk provides ink, LocalDuoPalette provides basePalette.copy(glass = glass)) {
                     Box(Modifier.offset(x = (if (left) refW - 16f - geometry.gridWidth else 16f).dp, y = geometry.contentTop.dp).width(geometry.gridWidth.dp).height((cells.height(shownRows)).dp)) {
@@ -1796,7 +1650,7 @@ internal val LocalDeviceStatus = androidx.compose.runtime.compositionLocalOf { D
                     // A bottom dock bar: beside the status Side Bar, or the whole width when there is none (Full-Width Home).
                     if (sideBar && geometry.horizontalDock) Box(Modifier.align(if (!geometry.dockBesideRail) Alignment.BottomCenter else if (left) Alignment.BottomEnd else Alignment.BottomStart)
                         .width((if (geometry.dockBesideRail) refW - homePreset.dockWidth - 28f else refW).dp).padding(bottom = 58.dp), contentAlignment = Alignment.Center) { Row(Modifier
-                        .height(geometry.dockBarHeight.dp).background(glass.copy(alpha = state.statusStyle.railGlass), RoundedCornerShape(TwinRadius.RAIL.dp))
+                        .height(geometry.dockBarHeight.dp).background(glass.copy(alpha = LocalGlassLook.current.rail), RoundedCornerShape(TwinRadius.RAIL.dp))
                         .border(1.dp, LocalGlassLook.current.outlineColor, RoundedCornerShape(TwinRadius.RAIL.dp)).padding(horizontal = TwinSpace.SMALL.dp), verticalAlignment = Alignment.CenterVertically) {
                         state.dock.forEach { id ->
                             Box(Modifier.width(geometry.dockPitch.dp), contentAlignment = Alignment.Center) {
@@ -1805,7 +1659,7 @@ internal val LocalDeviceStatus = androidx.compose.runtime.compositionLocalOf { D
                         }
                     } }
                     else if (sideBar) Column(Modifier.align(railAlign).then(railEdge).offset(y = geometry.dockTop.dp).width(homePreset.dockWidth.dp)
-                        .height(geometry.dockHeight.dp).background(glass.copy(alpha = state.statusStyle.railGlass), RoundedCornerShape(TwinRadius.RAIL.dp))
+                        .height(geometry.dockHeight.dp).background(glass.copy(alpha = LocalGlassLook.current.rail), RoundedCornerShape(TwinRadius.RAIL.dp))
                         .border(1.dp, LocalGlassLook.current.outlineColor, RoundedCornerShape(TwinRadius.RAIL.dp)).padding(vertical = TwinSpace.SNUG.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         state.dock.forEach { id ->
                             Box(Modifier.fillMaxWidth().height(geometry.dockRowHeight.dp), contentAlignment = Alignment.Center) {
@@ -2236,26 +2090,31 @@ internal fun twinIconBitmap(context: android.content.Context, size: Int = 216): 
     }
 }
 
-/** Settings › Wallpaper & Appearance › Glass: one style menu for most people, sliders to fine-tune. */
-@Composable private fun GlassCardSettings(state: LauncherState, model: LauncherModel) {
-    val presets = listOf("CLEAR" to .08f, "LIGHT" to .16f, "FROSTED" to .26f, "SOLID" to .55f)
-    val rail = state.statusStyle.railGlass
-    val current = presets.firstOrNull { (_, v) -> kotlin.math.abs(state.widgetGlass - v) < .005f && kotlin.math.abs(rail - v) < .005f }?.first ?: "CUSTOM"
-    val solid = LocalSolidGlass.current
-    SettingsCard(stringResource(R.string.glass)) {
-        IosMenuRow(stringResource(R.string.style), listOf("CLEAR" to stringResource(R.string.clear), "LIGHT" to stringResource(R.string.light), "FROSTED" to stringResource(R.string.frosted), "SOLID" to stringResource(R.string.solid)) +
-            (if (current == "CUSTOM") listOf("CUSTOM" to stringResource(R.string.custom)) else emptyList()), current,
-            { key -> presets.firstOrNull { it.first == key }?.let { model.setGlassPreset(it.second) } }, tag = "glass-style")
-        CustomizationSlider(stringResource(R.string.widgets), "${(state.widgetGlass * 100).toInt()}%", state.widgetGlass, 0f..0.8f, onChange = model::setWidgetGlass)
-        CustomizationSlider(stringResource(R.string.side_rail), "${(rail * 100).toInt()}%", rail, 0f..0.8f) { model.setStatusStyle(state.statusStyle.copy(railGlass = it)) }
-        CustomizationSlider(stringResource(R.string.outline), if (state.glassOutline < .01f) stringResource(R.string.off) else "${(state.glassOutline * 100).toInt()}%", state.glassOutline, 0f..0.5f, onChange = model::setGlassOutline)
-        // Clear ↔ Tinted, like iOS: all the way left is clear glass, the middle is Twin's usual wallpaper tint.
-        val tint = if (state.tintedGlass) state.glassTint else 0f
-        CustomizationSlider(stringResource(R.string.wallpaper_tint), when { tint < .01f -> stringResource(R.string.clear); tint > .99f -> stringResource(R.string.tinted); else -> "${(tint * 100).toInt()}%" },
-            tint, 0f..1f, default = .5f, peek = true, onChange = model::setGlassTint)
-        CardNote(if (solid) stringResource(R.string.glass_is_nearly_solid_because_android_s)
-            else stringResource(R.string.frost_is_how_see_through_widgets_and_the))
+@Composable
+private fun SaveBlurredWallpapersRow() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf("") }
+    IosActionRow(stringResource(R.string.save_blurred_wallpapers), "save-blurred-wallpapers", enabled = !saving) {
+        saving = true
+        result = ""
+        scope.launch {
+            val outcomes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                saveBlurredWallpapers(context)
+            }
+            result = outcomes.entries.joinToString("\n") { (key, outcome) ->
+                val screen = when (key) {
+                    WallpaperCopyKey.COVER -> R.string.twin_wallpaper_cover
+                    WallpaperCopyKey.INNER_PORTRAIT -> R.string.twin_wallpaper_portrait
+                    WallpaperCopyKey.INNER_LANDSCAPE -> R.string.twin_wallpaper_landscape
+                }
+                context.getString(outcome.message, context.getString(screen))
+            }
+            saving = false
+        }
     }
+    if (result.isNotEmpty()) CardNote(result, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
 }
 
 /** A live sample of the badge settings on a plain icon, so each change shows right away. */
@@ -2481,27 +2340,4 @@ internal fun automaticRowsNote(state: LauncherState, strings: Strings): String {
             imeAction = androidx.compose.ui.text.input.ImeAction.Done),
         decorationBox = { inner -> Box { if (text.isEmpty()) Text("https://example.com/search?q=%s", color = androidx.compose.ui.graphics.Color.White.copy(alpha = .35f), fontSize = TwinType.SUBHEAD.sp); inner() } })
     CardNote(stringResource(when { text.isBlank() -> R.string.custom_search_blank; valid -> R.string.custom_search_note; else -> R.string.custom_search_invalid }))
-}
-
-
-/** A theme file is small text; anything bigger than this is not one, and is never read whole into memory. */
-internal const val MAX_THEME_BYTES = 64_000
-
-internal fun readThemeText(context: android.content.Context, uri: android.net.Uri): String? = runCatching {
-    context.contentResolver.openInputStream(uri)?.use { readCapped(it, MAX_THEME_BYTES)?.decodeToString() }
-}.getOrNull()
-
-/** At most [limit] bytes of [input]; null when there is more than that. */
-internal fun readCapped(input: java.io.InputStream, limit: Int): ByteArray? {
-    val out = java.io.ByteArrayOutputStream()
-    val buffer = ByteArray(8192)
-    var total = 0
-    while (true) {
-        val read = input.read(buffer, 0, minOf(buffer.size, limit + 1 - total))
-        if (read < 0) break
-        total += read
-        if (total > limit) return null
-        out.write(buffer, 0, read)
-    }
-    return out.toByteArray()
 }

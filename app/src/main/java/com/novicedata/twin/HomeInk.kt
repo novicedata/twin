@@ -44,12 +44,7 @@ internal val LocalHomeInk = staticCompositionLocalOf { HomeInk(dark = false) }
 /** The WCAG contrast ratio between two luminances (0..1). */
 internal fun contrastRatio(a: Float, b: Float) = (max(a, b) + .05f) / (min(a, b) + .05f)
 
-/** "AUTO", "LIGHT" (white text) or "DARK" (dark text). */
-internal fun homeInkFor(setting: String, wallpaperPrefersDarkText: Boolean) = HomeInk(when (setting) {
-    "DARK" -> true
-    "LIGHT" -> false
-    else -> wallpaperPrefersDarkText
-}, automatic = setting != "DARK" && setting != "LIGHT")
+internal fun homeInkFor(wallpaperPrefersDarkText: Boolean) = HomeInk(wallpaperPrefersDarkText, automatic = true)
 
 /**
  * The status rail's own ink choice (27.b.8.7.67), read by the rail alone: the rail stands on
@@ -85,13 +80,6 @@ internal data class WallpaperTone(val prefersDarkText: Boolean = false, val prim
     val tertiary: Int? = null, val fromAndroid: Boolean = false, val palette: SystemPalette? = null)
 
 internal val LocalWallpaperTone = staticCompositionLocalOf { WallpaperTone() }
-
-/**
- * The tone of the flat surface Home draws when there is no picture ([FLAT_BACKGROUND_LIGHT], [FLAT_BACKGROUND_DARK]): dark ink on
- * the light one, white on the dark one. Automatic ink follows it, as it follows a picture's tone (27 Oct sweep, F03: white labels
- * on the near-white surface of a fresh install).
- */
-internal fun flatBackgroundTone(darkAppearance: Boolean) = WallpaperTone(prefersDarkText = !darkAppearance)
 
 internal fun WallpaperColors?.tone(fromAndroid: Boolean = false, palette: SystemPalette? = null) = WallpaperTone(prefersDarkText(),
     this?.primaryColor?.toArgb(), this?.secondaryColor?.toArgb(), this?.tertiaryColor?.toArgb(), fromAndroid, palette)
@@ -169,7 +157,7 @@ internal fun rememberWallpaperTone(): WallpaperTone {
 }
 
 /** Blends [base] toward the wallpaper's main color, keeping [base]'s alpha (iOS-style tinted material). */
-internal fun tintedGlass(base: Color, wallpaper: Int?, amount: Float = .28f): Color {
+internal fun tintedGlass(base: Color, wallpaper: Int?, amount: Float = GlassLook.TINT_AMOUNT): Color {
     if (wallpaper == null) return base
     val w = Color(wallpaper)
     return Color(base.red + (w.red - base.red) * amount, base.green + (w.green - base.green) * amount,

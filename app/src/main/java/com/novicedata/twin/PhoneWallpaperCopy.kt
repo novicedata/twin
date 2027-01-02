@@ -39,29 +39,15 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /*
- * Android draws the phone's wallpaper behind Twin's window, so Twin's own blur and shade could not reach it: the icons went
- * soft while the picture stayed sharp. Only an app with All files access may read the wallpaper image (anything less is
- * refused with a security error, even for the home app), so this is optional and off until it is granted from Duet's settings.
- *
- * With it, a copy of the wallpaper is drawn under Twin's screen while a fold plays, over the half that moves, placed exactly
- * where Android places it (the picture scaled to cover the window and centered, then slid by the page offset when it is wider).
- * The fold's blur and shade then treat it like the rest of the screen. The still half, and the screen between folds, keep the
- * system's own wallpaper untouched. Nothing is kept, shown anywhere else, or sent.
+ * Android draws the wallpaper behind Twin's window. With All files access, Twin
+ * can read the picture for Home's per-screen replicas and Duet's fold effect.
+ * A photo selected in Twin can be used without this permission.
  */
 
 /** Where Android has slid a wider-than-the-screen wallpaper to, 0 (left) to 1 (right); centered when nothing moves it. */
 internal object WallpaperPlacement {
     @Volatile var fraction = .5f
 }
-
-/**
- * How the last [loadPhoneWallpaper] read ended, as one short token: "ok 2048x1152", "ok-raster …", "ok-file …" (the
- * original picture served, see [loadWallpaperOriginal]), "live", "nodraw", "nointr <drawable kind>" or
- * "throw <exception kind>". The read's failures are otherwise swallowed whole, and the
- * wallpaper copy's standing (SystemWallpaperCopy.kt) carries this so a dead read can be told from a live one on
- * screen, from a screenshot alone. Written off the main thread, read on it.
- */
-@Volatile internal var lastWallpaperReadStage: String? = null
 
 /** The largest side of the copy, in pixels: the fold blurs it almost at once, so more would only cost memory. */
 private const val COPY_MAX_SIDE = 2048
@@ -129,33 +115,25 @@ internal fun rememberPhoneWallpaper(use: Boolean): ImageBitmap? {
 internal fun loadPhoneWallpaper(context: Context, originalFile: Boolean = false): ImageBitmap? {
     val read = runCatching {
         val manager = WallpaperManager.getInstance(context)
-        // One UI reports its wallpaper service even for a still picture, so a live report is not taken as the
-        // verdict: the read below is tried anyway, and only a read that finds no picture settles the matter.
-        val reportedLive = manager.wallpaperInfo != null
         if (originalFile) loadWallpaperOriginal(context)?.let { original ->
             val sized = capWallpaperCopy(original)
-            lastWallpaperReadStage = "ok-file" + (if (reportedLive) "-live" else "") + " ${sized.width}x${sized.height}"
             return@runCatching sized.asImageBitmap()
         }
-        val drawable = manager.getDrawable() ?: run { lastWallpaperReadStage = "nodraw"; return@runCatching null }
+        val drawable = manager.getDrawable() ?: return@runCatching null
         // One UI hands the wallpaper back as its own drawable kind, not a BitmapDrawable, so anything that is not
         // already a bitmap is drawn onto one at its own size; the scale below still caps the long side afterwards.
-        var raster = false
         val source = (drawable as? BitmapDrawable)?.bitmap ?: run {
             val w = drawable.intrinsicWidth
             val h = drawable.intrinsicHeight
-            if (w <= 0 || h <= 0) { lastWallpaperReadStage = "nointr ${drawable.javaClass.simpleName}"; return@runCatching null }
-            raster = true
+            if (w <= 0 || h <= 0) return@runCatching null
             val drawn = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             drawable.setBounds(0, 0, w, h)
             drawable.draw(Canvas(drawn))
             drawn
         }
         val sized = capWallpaperCopy(source)
-        lastWallpaperReadStage = (if (raster) "ok-raster" else "ok") + (if (reportedLive) "-live" else "") + " ${sized.width}x${sized.height}"
         sized.asImageBitmap()
     }
-    read.exceptionOrNull()?.let { lastWallpaperReadStage = "throw ${it.javaClass.simpleName}" }
     return read.getOrNull()
 }
 

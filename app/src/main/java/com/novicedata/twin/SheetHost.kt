@@ -66,12 +66,6 @@ internal fun SheetHost(
     wide: Boolean,
     layoutScreen: LayoutScreen,
     isDefaultHome: Boolean,
-    appearance: AppearanceState,
-    onAppearanceMode: (AppearanceMode) -> Unit,
-    onAppearanceAccent: (AccentChoice) -> Unit,
-    onAppearanceManual: (String, Double, Double) -> Unit,
-    onAppearanceDeviceLocation: () -> Unit,
-    onAppearanceClear: () -> Unit,
     onShadeSetup: () -> Unit,
     onMakeDefault: () -> Unit,
     widgets: WidgetController,
@@ -121,9 +115,6 @@ internal fun SheetHost(
                             onExportLayout = { onSheetChange(""); launcherActivity.backups.startExport() },
                             onSaveLayoutToFolder = { launcherActivity.backups.saveToTwinFolder(it) },
                             onImportLayout = { onSheetChange(""); launcherActivity.backups.startImport() },
-                            appearance = appearance, onAppearanceMode = onAppearanceMode, onAppearanceAccent = onAppearanceAccent,
-                            onAppearanceManual = onAppearanceManual, onAppearanceDeviceLocation = onAppearanceDeviceLocation,
-                            onAppearanceClear = onAppearanceClear,
                             onShadeSetup = { onSheetChange(""); onShadeSetup() },
                             homePage = pager.currentPage.coerceIn(0, homePages - 1))
                     }

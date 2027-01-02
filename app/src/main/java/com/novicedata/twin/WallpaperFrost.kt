@@ -8,9 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -92,51 +89,45 @@ internal class WallpaperField(
     val originalLayer: LayerBackdrop,
     val layer: LayerBackdrop,
     val onHome: Boolean,
-    val dim: ColorFilter?,
 ) {
     val selectedLayer: LayerBackdrop get() = if (onHome) layer else originalLayer
 
     // Sharp wallpaper is already in the Home recording. In blur mode only the
-    // foreground and the user's dim are recorded, so restore the same baked image.
+    // foreground is recorded, so restore the same baked image.
     val folderUnderlay: ImageBitmap? get() = if (onHome) image else null
 }
 
 internal val LocalWallpaperField = compositionLocalOf<WallpaperField?> { null }
 
 @Composable
-internal fun rememberWallpaperField(dimInDarkMode: Boolean): WallpaperField? {
+internal fun rememberWallpaperField(): WallpaperField? {
     val key = wallpaperCopyKeyFor(LocalConfiguration.current)
     val bitmap = SystemWallpaperCache.frostFor(key) ?: return null
     val sharp = SystemWallpaperCache.originalFor(key) ?: return null
     val original = remember(sharp) { sharp.asImageBitmap() }
     val image = remember(bitmap) { bitmap.asImageBitmap() }
-    // Home already applies this optional user setting above its pager wallpaper.
-    // Glass and the full-screen overlays are outside that dim, so match it in their image draw.
-    val dim = remember(dimInDarkMode) {
-        if (dimInDarkMode) ColorFilter.tint(Color.Black.copy(alpha = .3f), BlendMode.SrcAtop) else null
-    }
     val originalLayer = rememberLayerBackdrop(onDraw = {
-        drawLauncherBackground(original, horizontalFraction = WallpaperPlacement.fraction, colorFilter = dim)
+        drawLauncherBackground(original, horizontalFraction = WallpaperPlacement.fraction)
     })
     val layer = rememberLayerBackdrop(onDraw = {
         TwinRecCounters.noteWallpaper()
-        drawLauncherBackground(image, horizontalFraction = WallpaperPlacement.fraction, colorFilter = dim)
+        drawLauncherBackground(image, horizontalFraction = WallpaperPlacement.fraction)
     })
     val onHome = SystemWallpaperCache.blurred
-    return remember(original, image, originalLayer, layer, onHome, dim) {
-        WallpaperField(image, originalLayer, layer, onHome, dim)
+    return remember(original, image, originalLayer, layer, onHome) {
+        WallpaperField(image, originalLayer, layer, onHome)
     }
 }
 
 /** Fade the finished wallpaper over Home for wallpaper-only transitions. */
 @Composable
-internal fun WallpaperFieldImage(image: ImageBitmap, modifier: Modifier = Modifier, colorFilter: ColorFilter? = null,
+internal fun WallpaperFieldImage(image: ImageBitmap, modifier: Modifier = Modifier,
     opacity: () -> Float = { 1f }) {
     Canvas(modifier.fillMaxSize().graphicsLayer {
         compositingStrategy = CompositingStrategy.ModulateAlpha
         alpha = opacity().coerceIn(0f, 1f)
     }) {
-        drawLauncherBackground(image, horizontalFraction = WallpaperPlacement.fraction, colorFilter = colorFilter)
+        drawLauncherBackground(image, horizontalFraction = WallpaperPlacement.fraction)
     }
 }
 

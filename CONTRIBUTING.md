@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping with Twin! Bug reports, ideas, fixes and themes are all welcome.
+Thanks for helping with Twin! Bug reports, ideas and fixes are all welcome.
 
 ## Before you start
 
@@ -8,7 +8,6 @@ Thanks for helping with Twin! Bug reports, ideas, fixes and themes are all welco
   Include the Twin version, phone, Android version, folded or unfolded, and the steps.
 - **Bigger changes:** open an issue first for new features or changes to dock geometry, fold layout or Google integration.
 - **Security problems:** report privately, see [SECURITY.md](SECURITY.md).
-- **Themes:** see [themes/README.md](themes/README.md).
 - **Not sure yet?** Ask in [the Twin Discord](https://discord.gg/pxQT9Xj2Ed). An issue is the right place for a bug,
   but not every question needs one.
 - Everyone follows the [Code of Conduct](CODE_OF_CONDUCT.md).

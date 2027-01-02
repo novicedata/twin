@@ -135,8 +135,7 @@ private fun decodeTwinOriginal(context: Context, key: WallpaperCopyKey): Bitmap?
  * Bakes [key]'s copy from Twin's own picture: cropped to fill a window of [aspect], capped at the copy's
  * measure, and landed through the standing copy's own store and cache, so every backdrop that samples the
  * copy — Home's layers, the library's ground and body, the fold's bridge — stands on the chosen picture and
- * nothing else has to know. The read stage is named for the bake, so the settings status row tells a Twin
- * bake from a system read on a screenshot. Null when the original cannot be read or the copy cannot be kept,
+ * nothing else has to know. Null when the original cannot be read or the copy cannot be kept,
  * in which case the copy already in hand stands. Off the main thread: a decode and a file write.
  */
 internal fun bakeTwinWallpaperCopy(context: Context, key: WallpaperCopyKey, aspect: Float): Bitmap? {
@@ -152,7 +151,6 @@ internal fun bakeTwinWallpaperCopy(context: Context, key: WallpaperCopyKey, aspe
             (baked.height * scale).roundToInt().coerceAtLeast(1), true)
     }
     if (!storeSystemWallpaperCopy(context, baked, key)) return null
-    lastWallpaperReadStage = "twin ${baked.width}x${baked.height}"
     SystemWallpaperCache.changed(baked, systemWallpaperCopyToken(systemWallpaperCopyFile(context, key)), key, aspect)
     return SystemWallpaperCache.bitmapFor(key)
 }
@@ -187,20 +185,13 @@ internal fun storeTwinWallpaperOriginal(context: Context, key: WallpaperCopyKey,
 }
 
 /**
- * Stands [key] down: the original goes, and the screen follows the system wallpaper again — at once, by a
- * refresh, when it is the screen now showing; by leaving it no copy at all when it is not, so no stale bake
- * can be drawn there later: the keeper reads the system's picture for it when it next goes live. The other
- * screens' copies are reloaded from their files after the cache is cleared, so they keep standing. Off the
- * main thread.
+ * Drop just this screen's photo and its bake before asking Android for a replacement.
+ * A refused read must not leave the cleared photo available for display or export.
  */
-internal fun clearTwinWallpaper(context: Context, key: WallpaperCopyKey) {
+internal fun clearTwinWallpaper(context: Context, key: WallpaperCopyKey) = synchronized(copyWriteLock) {
     twinWallpaperOriginalFile(context, key).delete()
-    if (wallpaperCopyKeyFor(context.resources.configuration) == key) {
-        refreshSystemWallpaperCopy(context, key)
-    } else {
-        systemWallpaperCopyFile(context, key).delete()
-        SystemWallpaperCache.changed(null)
-        for (other in WallpaperCopyKey.values()) if (other != key) loadSystemWallpaperCopy(context, other)
-    }
+    systemWallpaperCopyFile(context, key).delete()
+    SystemWallpaperCache.discard(key)
+    if (wallpaperCopyKeyFor(context.resources.configuration) == key) refreshSystemWallpaperCopy(context, key)
     TwinWallpaperState.bump()
 }

@@ -11,15 +11,6 @@
     <string name="work">업무용</string>
     <string name="turn_on_work_apps">업무용 앱 켜기</string>
     <string name="open">열기</string>
-    <string name="appearance">외관</string>
-    <!-- Settings > Wallpaper & Appearance > Accent: the colour Twin uses for buttons, switches and selection. -->
-    <string name="accent">강조 색상</string>
-    <string name="twin_teal">Twin 청록색</string>
-    <string name="classic_blue">클래식 파란색</string>
-    <string name="place_name">장소 이름</string>
-    <string name="use_this_place">이 장소 사용</string>
-    <string name="use_device_location">기기 위치 사용</string>
-    <string name="clear_location">위치 지우기</string>
     <string name="search_google_without_ai">AI 없이 Google 검색</string>
     <string name="spotlight">Spotlight</string>
     <string name="duckduckgo">DuckDuckGo</string>
@@ -31,9 +22,6 @@
     <string name="status_bar_background">상태 표시줄 배경</string>
     <string name="settings_keywords_folder_background">폴더 배경 유리 블러 모양</string>
     <string name="text_on_home">홈 화면 텍스트</string>
-    <string name="labels_status_page_dots_and_widget_text">배경화면 위의 이름, 상태, 페이지 표시점 및 위젯 글자입니다. 자동으로 설정하면 iPhone처럼 밝은 배경화면에 어두운 글자를 표시합니다. 글자 뒤 어둡게는 iPhone처럼 홈 화면의 위아래에 부드러운 그늘을 더해, 밝은 배경화면에서도 흰 글자가 잘 읽히게 하며, 배경화면의 가운데는 그대로 둡니다.</string>
-    <string name="tint_glass_with_wallpaper_color">배경화면 색상을 글래스에 적용</string>
-    <string name="dark_appearance_dims_wallpaper">다크 모드에서 배경화면 어둡게</string>
     <string name="launcher_background">런처 배경</string>
     <string name="changes_the_image_behind_twin_s_home_sc">Twin 홈 화면의 배경 이미지를 변경합니다.\u0020</string>
     <string name="cancel">취소</string>
@@ -249,7 +237,6 @@
     <string name="backup">백업</string>
     <string name="side_key">측면 버튼</string>
     <string name="tweaks">트윅</string>
-    <string name="themes">테마</string>
     <string name="advanced">고급</string>
     <string name="today_view">오늘 보기</string>
     <string name="privacy_permissions">개인정보 보호 및 권한</string>
@@ -257,10 +244,6 @@
     <string name="settings_accounts">계정</string>
     <string name="software_update">소프트웨어 업데이트</string>
     <string name="custom">사용자 지정</string>
-    <string name="screen_corners">화면 모서리</string>
-    <string name="rounded_corners">둥근 모서리</string>
-    <string name="draws_iphone_style_rounded_corners_over">iPhone Duo처럼 두 화면의 홈 화면 위에 iPhone 스타일의 둥근 모서리를 표시합니다. 다른 앱에는 영향을 주지 않습니다.</string>
-    <string name="text_color">텍스트 색상</string>
     <string name="status_ring_color">상태 링 색상</string>
     <string name="automatic">자동</string>
     <string name="choose_a_different_photo">다른 사진 선택…</string>
@@ -282,7 +265,6 @@
     <string name="badge_look">배지 모양</string>
     <string name="badge_size">배지 크기</string>
     <string name="name_size">이름 크기</string>
-    <string name="frost_and_outline_are_in_wallpaper_appea">반투명 효과와 윤곽선은 배경화면 및 외관 › 글래스에서 설정할 수 있습니다.</string>
     <string name="status_spacing">상태 표시 간격</string>
     <string name="standard">표준</string>
     <string name="silent_mode_icon">무음 모드 아이콘</string>
@@ -323,13 +305,6 @@
     <string name="use_on">사용할 화면</string>
     <string name="default_follows_enabled_on_or_off_applie">기본값은 활성화 설정을 따릅니다. 켜기 또는 끄기는 해당 화면에만 적용됩니다.</string>
     <string name="about">정보</string>
-    <string name="that_file_isn_t_a_twin_theme">Twin 테마 파일이 아닙니다.</string>
-    <string name="a_theme_changes_icons_badges_glass_text">테마는 아이콘, 배지, 글래스, 홈 화면 텍스트 및 상태 막대를 변경합니다. 앱, 페이지 및 위젯은 그대로 유지됩니다.</string>
-    <string name="save_current_look_as_theme">현재 스타일을 테마로 저장</string>
-    <string name="my_twin_theme">나의 Twin 테마</string>
-    <string name="the_theme_couldn_t_be_saved">테마를 저장하지 못했습니다.</string>
-    <string name="import_theme">테마 가져오기…</string>
-    <string name="undo_theme_change">테마 변경 실행 취소</string>
     <string name="scheduled">예약됨</string>
     <string name="allow_do_not_disturb_access">방해 금지 접근 허용…</string>
     <string name="without_it_a_focus_still_changes_home_bu">권한이 없어도 집중 모드로 홈 화면을 변경할 수 있지만, 알림을 무음으로 설정하거나 외관을 변경할 수는 없습니다.</string>
@@ -410,13 +385,8 @@
     <string name="a_badge_goes_away_when_you_open_the_app">앱을 열면 배지가 사라집니다. 새 알림이 오면 다시 나타납니다.</string>
     <string name="glass">글래스</string>
     <string name="light">밝게</string>
-    <string name="frosted">반투명</string>
     <string name="solid">불투명</string>
-    <string name="outline">윤곽선</string>
-    <string name="wallpaper_tint">배경화면 색조</string>
     <string name="tinted">색조 적용</string>
-    <string name="glass_is_nearly_solid_because_android_s">Android의 고대비 설정이 켜져 있어 글래스가 거의 불투명하게 표시됩니다.</string>
-    <string name="frost_is_how_see_through_widgets_and_the">반투명 정도는 위젯과 사이드바의 투명도를, 윤곽선은 가장자리의 얇고 밝은 테두리를 조절합니다.</string>
     <string name="save_backup_2">백업 저장</string>
     <string name="save">저장</string>
     <string name="built_into_twin_and_off_until_you_get_t">Twin에 내장되어 있으며, 받기 전까지는 꺼져 있습니다. 언제든 각 트윅의 페이지에서 제거할 수 있습니다.</string>
@@ -453,7 +423,6 @@
     <string name="layout_backup_problem">레이아웃 백업 문제</string>
     <string name="layout_backup">레이아웃 백업</string>
     <string name="use_as_home">홈 앱으로 사용</string>
-    <string name="location_permission_wasn_t_granted_using">위치 권한이 허용되지 않았습니다. 장소를 설정할 때까지 시스템 테마를 사용합니다.</string>
     <string name="nothing_open_over_home">홈 화면 위에 열린 항목 없음</string>
     <string name="unfolded_layout">펼친 화면 레이아웃</string>
     <string name="folded_layout">접은 화면 레이아웃</string>
@@ -471,12 +440,6 @@
     <string name="discover_isn_t_available_here">여기에서는 Discover를 사용할 수 없습니다</string>
     <string name="twin_can_t_place_the_discover_feed_besi">이 기기에서는 Twin가 홈 화면 옆에 Discover 피드를 배치할 수 없습니다. Google 앱을 열거나 홈 화면에 머무를 수 있습니다.</string>
     <string name="stay_on_home">홈 화면에 머무르기</string>
-    <string name="waiting_for_approximate_device_location">기기의 대략적인 위치를 기다리는 중…</string>
-    <string name="location_permission_couldn_t_be_requeste">위치 권한을 요청하지 못했습니다. 시스템 테마를 사용합니다.</string>
-    <string name="location_permission_isn_t_available_usin">위치 권한을 사용할 수 없습니다. 시스템 테마를 사용합니다.</string>
-    <string name="no_approximate_location_provider_is_avai">대략적인 위치를 제공하는 서비스를 사용할 수 없습니다. 시스템 테마를 사용합니다.</string>
-    <string name="location_timed_out_using_the_system_them">위치 요청 시간이 초과되었습니다. 다시 시도하거나 장소를 입력할 때까지 시스템 테마를 사용합니다.</string>
-    <string name="location_is_unavailable_using_the_system">위치를 사용할 수 없습니다. 시스템 테마를 사용합니다.</string>
     <string name="eeee_mmmm_d">M월 d일 EEEE</string>
     <string name="allow">허용</string>
     <string name="options">옵션</string>
@@ -649,11 +612,6 @@
     <string name="headphones">헤드폰</string>
     <string name="clear_search">검색어 지우기</string>
     <string name="choose_1_s">%1$s 선택</string>
-    <string name="latitude">위도</string>
-    <string name="longitude">경도</string>
-    <string name="latitude_range">−90~90</string>
-    <string name="longitude_range">−180~180</string>
-    <string name="enter_a_latitude_from_90_to_90_and_longitude">위도는 −90에서 90, 경도는 −180에서 180 사이로 입력하세요.</string>
     <string name="location_in_use">위치 사용 중</string>
     <string name="battery_1_d_percent">배터리 %1$d퍼센트</string>
     <string name="battery_1_d_percent_charging">배터리 %1$d퍼센트, 충전 중</string>
@@ -687,12 +645,6 @@
     <string name="inner_screen">내부 화면</string>
     <string name="on">켜기</string>
     <string name="state_on">켜짐</string>
-    <string name="ring">링</string>
-    <string name="rings">링</string>
-    <string name="ring_with_percentage">잔량 표시 링</string>
-    <string name="icons">아이콘</string>
-    <string name="battery_only">배터리만</string>
-    <string name="hidden">숨김</string>
     <string name="social">소셜</string>
     <string name="productivity_finance">생산성 및 금융</string>
     <string name="photo_video">사진 및 비디오</string>
@@ -716,7 +668,6 @@
     <string name="olive">올리브색</string>
     <string name="ios">iOS</string>
     <string name="classic">클래식</string>
-    <string name="gauge">게이지</string>
     <string name="this_device_can_t_show_discover_beside">이 기기에서는 Dock 옆에 Discover를 표시할 수 없습니다.</string>
     <string name="app_is_unavailable">%1$s을(를) 사용할 수 없습니다.</string>
     <string name="install_or_enable_the_google_app_first">먼저 Google 앱을 설치하거나 사용 설정하세요.</string>
@@ -756,8 +707,6 @@
     <string name="home_layout_saved_by_newer_twin">최신 버전의 Twin에서 저장됨</string>
     <string name="home_layout_saved_by_newer_twin_detail">홈 화면 레이아웃이 최신 버전의 Twin에서 저장되었습니다. 사용하려면 Twin를 업데이트하세요. 그때까지 저장된 레이아웃은 그대로 보관하고 기본 홈 화면을 표시합니다. 백업을 복원할 수도 있습니다.</string>
     <string name="home_layout_saved_by_newer_twin_short">홈 화면 레이아웃이 최신 버전의 Twin에서 저장되었습니다. 사용하려면 Twin를 업데이트하세요.</string>
-    <string name="apply_1">“%1$s”을(를) 적용할까요?</string>
-    <string name="this_changes_icons_badges_glass_text_on">아이콘, 배지, 글래스, 홈 화면 텍스트 및 상태 막대가 변경됩니다. 앱, 페이지 및 위젯은 그대로 유지됩니다. 설정 › 테마에서 실행 취소할 수 있습니다.</string>
     <string name="all_day">하루 종일</string>
     <plurals name="widgets_keep_their_saved_space">
         <item quantity="other">위젯 %1$d개는 저장된 공간을 유지하며 복원 후 다시 연결하라는 메시지를 표시합니다.</item>
@@ -878,7 +827,7 @@
     <string name="swipe_to_it">쓸어넘겨 열기</string>
     <string name="beside_home">홈 화면 옆</string>
     <string name="like_ipad_today_view_stays_on_the_left_o">iPad처럼 펼친 화면의 왼쪽, 첫 홈 페이지 옆에 오늘 보기를 고정합니다. 펼쳤을 때만 보이는 페이지를 대신합니다.</string>
-    <string name="icon_packs_and_themes_are_made_by_indepe">아이콘 팩과 테마는 독립 디자이너들이 제작합니다. 사용 중인 팩이나 테마가 있다면 Google Play에서 구매하여 제작자를 응원해 주세요. 감사합니다.</string>
+    <string name="support_icon_pack_designers">Google Play에서 아이콘 팩을 구매해 독립 디자이너를 응원해 주세요.</string>
     <string name="wallpaper_color">배경화면 색상</string>
     <string name="tint_color">색조</string>
     <string name="look">모양</string>
@@ -888,7 +837,6 @@
     <string name="spotlight_contact_search">Spotlight 연락처 검색</string>
     <string name="inspired_by_re_created_from_scratch_no_t">%1$s에서 영감을 받았습니다. 처음부터 새로 구현했으며 원본 트윅 코드는 포함하지 않습니다.</string>
     <string name="get_tweak">%1$s 받기</string>
-    <string name="applied">%1$s을(를) 적용했습니다.</string>
     <string name="focus_lets_you_silence_notifications_cha">집중 모드로 알림을 무음으로 설정하고 화면 스타일을 바꾸거나 선택한 홈 페이지만 표시할 수 있습니다.</string>
     <string name="focus_trigger_order_note">여러 집중 모드가 동시에 자동으로 켜질 수 있으면 이 목록에서 더 위에 있는 모드가 켜집니다. 직접 켠 집중 모드는 그대로 유지됩니다.</string>
     <string name="only_these_pages_show_while_is_on_editin">%1$s 사용 중에는 이 페이지들만 표시됩니다. 숨겨진 페이지의 항목이 이동하지 않도록 집중 모드가 끝날 때까지 홈 화면 편집이 일시 중지됩니다.</string>
@@ -906,15 +854,10 @@
     <string name="a_small_dot_beside_dock_apps_you_ve_used">지난 한 시간 동안 사용한 Dock 앱 옆에 작은 점을 표시합니다. Android는 실행 중인 앱을 런처에 알려주지 않으므로 사용 정보 접근 권한을 사용합니다.</string>
     <string name="badge_preview">배지 미리보기</string>
     <!-- Settings search: each settings_keywords_* is words people might type, separated by spaces. Translate them, and keep English words people may still search for (dock, widget). -->
-    <string name="settings_background_wallpaper">배경 및 배경화면</string>
-    <string name="settings_keywords_background_wallpaper">배경화면 사진 그림 작품 안드로이드 Android 이미지</string>
-    <string name="settings_keywords_text_on_home">밝게 어둡게 글자 이름 가독성</string>
+    <string name="settings_keywords_background_wallpaper">배경 배경화면 사진 이미지</string>
     <string name="settings_keywords_status_ring_color">상태 링 레일 색상 검정 하양 배터리</string>
     <string name="settings_dock_and_status_position">Dock 및 상태 막대 위치</string>
     <string name="settings_keywords_dock_and_status_position">Dock 하단 사이드바 상태 상단 커버 내부 이동 높이 위 아래</string>
-    <string name="settings_rounded_screen_corners">둥근 화면 모서리</string>
-    <string name="settings_keywords_rounded_screen_corners">모서리 둥글게 아이폰 iPhone Duo 화면 가장자리</string>
-    <string name="settings_keywords_glass">글래스 반투명 흐림 윤곽선 테두리 투명도 위젯 사이드바 색조</string>
     <string name="settings_keywords_folders">폴더 열 격자 배경 글래스 불투명 투명</string>
     <string name="settings_keywords_software_update">소프트웨어 업데이트 확인 업그레이드 새 버전 다운로드 설치 오늘 밤 GitHub</string>
     <string name="settings_keywords_tweak_library">트윅 보관함 받기 설치 제거</string>
@@ -922,10 +865,6 @@
     <string name="settings_keywords_animation_speed">애니메이션 동작 속도 빠르게 느리게 느긋하게</string>
     <string name="settings_app_name_size">앱 이름 크기</string>
     <string name="settings_keywords_app_name_size">이름 텍스트 글자 크기 작게 크게</string>
-    <string name="settings_keywords_tint_glass_with_wallpaper_color">글래스 색조 반투명 흐림</string>
-    <string name="settings_keywords_dark_appearance_dims_wallpaper">어둡게 다크 모드 밤</string>
-    <string name="settings_appearance_light_dark_sunset">외관(라이트, 다크, 일몰)</string>
-    <string name="settings_keywords_appearance_light_dark_sunset">테마 다크 라이트 일출</string>
     <string name="settings_grid_icon_size_dock">격자, 아이콘 크기 및 Dock</string>
     <string name="settings_keywords_grid_icon_size_dock">레이아웃 행 열 간격 아이콘 Dock</string>
     <string name="settings_keywords_rows">행 추가 자동 격자 높이 앱</string>
@@ -955,7 +894,6 @@
     <string name="settings_keywords_lock_cover">잠금 화면 해제 커버 시계</string>
     <string name="settings_keywords_fold_animation">접기 펼치기 애니메이션 흐림 페이드 Duo 속도</string>
     <string name="settings_keywords_standby">스탠바이 텐트 반쯤 펼치기 시계 화면 보호기 잠금 화면</string>
-    <string name="settings_keywords_themes">테마 모양 SnowBoard 아이콘 스타일 색조 모양 배지 글래스 가져오기 내보내기</string>
     <string name="settings_keywords_focus">집중 모드 방해 금지 수면 업무 개인 시간 무음 조용히 흑백</string>
     <string name="settings_keywords_tweaks">트윅 확대 색조 Cabinet Harborline Palette</string>
     <string name="settings_keywords_privacy_permissions">개인정보 권한 privacy permissions</string>
@@ -1017,8 +955,6 @@
     <!-- Name of Twin's live wallpaper in Android's wallpaper picker. -->
     <string name="label_dune_wallpaper">Twin 배경</string>
     <string name="label_badge_listener">Twin 알림 배지</string>
-    <!-- Shown when opening a Twin theme file. -->
-    <string name="label_theme_import">Twin 테마</string>
     <string name="label_wallpaper_import">Twin 배경화면</string>
     <string name="wallpaper_blur">흐림 효과</string>
     <string name="wallpaper_dim">어둡게</string>
@@ -1128,32 +1064,31 @@
     <string name="home_pages_turn_in_3d_as_you_swipe_off_w">홈 페이지를 넘길 때 3D로 움직입니다. 두 페이지가 나란히 보일 때는 적용되지 않습니다.</string>
     <!-- Added after #143, drafted for 0.6.7; please review. -->
     <string name="a_picture_you_choose_in_twin_only_behind">Twin에서 고른 그림을 Twin 뒤에만 표시합니다.</string>
-    <string name="follow_system">시스템 설정 따르기</string>
     <string name="from_twin">Twin 제공</string>
     <string name="home_page_1_d_of_2_d">홈 화면 %2$d페이지 중 %1$d</string>
     <string name="no_background_behind_home">홈 화면 뒤에 배경이 없습니다.</string>
     <string name="previewing_1">%1$s 미리보기 중</string>
-    <string name="sunset_to_sunrise">일몰부터 일출까지</string>
     <string name="tweak_cabinet_detail">앱 아이콘을 위로 밀면 바로가기, 최근 알림, 음악 컨트롤이 담긴 작은 패널이 열립니다.</string>
     <string name="tweak_flipbook_detail">홈 화면 페이지가 평평하게 밀리는 대신 밀 때 3D로 움직입니다.</string>
     <string name="tweak_harborline_detail">Dock을 따라 밀면 손가락 아래의 아이콘이 커집니다.</string>
     <string name="tweak_palette_detail">앱 바로가기 메뉴에 앱 아이콘의 색을 입힙니다.</string>
     <string name="wallpaper">배경화면</string>
     <string name="wallpaper_copy">배경화면 복제본</string>
-    <string name="wallpaper_copy_prompt">독과 레일은 뒤에 있는 배경화면을 굴절시킵니다. 그런데 Android가 배경화면을 그리는 위치는 Twin가 기록할 수 없어, Twin가 배경화면 복제본을 대신 보관합니다. 배경화면을 읽으려면 모든 파일 접근이 필요합니다. Twin는 배경화면만 읽고, 복제본은 이 휴대폰 안에만 둡니다.</string>
+    <string name="wallpaper_copy_prompt">홈에 시스템 배경화면을 복사하려면 모든 파일 접근 권한이 필요합니다. Twin은 배경화면만 읽고 복제본은 기기에 보관합니다.</string>
     <string name="wallpaper_copy_open_settings">설정으로 이동</string>
     <string name="wallpaper_copy_status_on">사용 중 (%1$d × %2$d)</string>
-    <string name="wallpaper_copy_status_no_access">사용 안 됨. 모든 파일 접근 허용이 필요합니다. 행을 누르면 설정이 열립니다.</string>
-    <string name="wallpaper_copy_status_live">사용 안 됨. 라이브 배경화면은 복사할 그림이 없습니다.</string>
-    <string name="wallpaper_copy_status_failed">사용 안 됨. 배경화면을 읽지 못했습니다.</string>
+    <string name="wallpaper_copy_status_no_access">눌러서 모든 파일 접근 허용</string>
+    <string name="wallpaper_copy_status_failed">배경화면을 읽을 수 없습니다.</string>
     <string name="blur_wallpaper_copy">홈 배경화면 흐리게</string>
-    <string name="blur_wallpaper_copy_note">모든 화면에서 배경화면을 부드럽게 흐리고 조금 어둡게 표시합니다. 끄면 폴더 아이콘과 사이드 독 뒤에도 원본 배경화면이 보입니다.</string>
-    <string name="twin_wallpaper_note">여기서 고른 사진은 그 화면의 Twin 전용 배경입니다. 화면을 빈틈없이 채우도록 잘려 그 화면의 복제본으로 보관되므로, 시스템 배경화면이 무엇이든 홈과 글래스가 그 사진을 그립니다. 시스템 자체 화면은 시스템 배경화면을 그대로 씁니다.</string>
+    <string name="save_blurred_wallpapers">흐린 배경화면 갤러리에 저장</string>
+    <string name="blurred_wallpaper_saved">%1$s · 갤러리에 저장됨</string>
+    <string name="blurred_wallpaper_missing">%1$s · 복제본이 없어 건너뜀</string>
+    <string name="blurred_wallpaper_failed">%1$s · 저장 실패</string>
     <string name="twin_wallpaper_cover">커버 화면</string>
     <string name="twin_wallpaper_portrait">내부 화면 (세로)</string>
     <string name="twin_wallpaper_landscape">내부 화면 (가로)</string>
-    <string name="twin_wallpaper_status_on">Twin 사진이 이 화면의 복제본입니다 (%1$d × %2$d).</string>
-    <string name="twin_wallpaper_status_off">이 화면은 시스템 배경화면을 따릅니다.</string>
+    <string name="twin_wallpaper_status_on">Twin 사진 (%1$d × %2$d)</string>
+    <string name="twin_wallpaper_status_off">시스템 배경화면</string>
     <string name="twin_wallpaper_pick_cover">커버 화면 사진 고르기</string>
     <string name="twin_wallpaper_pick_portrait">내부 화면 (세로) 사진 고르기</string>
     <string name="twin_wallpaper_pick_landscape">내부 화면 (가로) 사진 고르기</string>
@@ -1201,7 +1136,7 @@
     <string name="duet_wallpaper_title">배경화면 흐림</string>
     <string name="duet_wallpaper_allow">배경화면 접근 허용</string>
     <string name="duet_wallpaper_manage">배경화면 접근이 켜져 있습니다</string>
-    <string name="duet_wallpaper_note_off">Duo Clip은 휴대폰 배경화면을 어둡게만 할 수 있고 흐리게는 못 합니다. Android가 Twin 뒤에 배경화면을 그리기 때문입니다. 앱이 배경화면을 읽으려면 모든 파일 접근이 필요합니다. Twin는 접히는 동안 배경화면만 읽고 아무것도 저장하거나 보내지 않습니다. 배경화면의 Twin 배경을 쓰면 이 권한 없이도 흐려집니다.</string>
+    <string name="duet_wallpaper_note_off">모든 파일 접근을 허용하면 Twin이 시스템 배경화면을 홈에 복사하고 접을 때 흐리게 표시합니다. 직접 고른 사진에는 이 권한이 필요 없습니다.</string>
     <string name="duet_wallpaper_note_on">켜짐. Twin는 접힘 효과로 흐리게 하려고 배경화면만 읽습니다. 같은 화면에서 언제든 끌 수 있습니다. 라이브 배경화면은 읽을 그림이 없어 선명하게 남습니다.</string>
     <string name="duet_tilt">기울기</string>
     <string name="duet_adjust_note">선택한 스타일을 조정하며, 스타일을 바꿔도 유지됩니다.</string>
@@ -1447,9 +1382,6 @@
     <string name="discover_google_version">이 버전의 Google 앱으로는 Discover를 열 수 없었습니다.</string>
     <string name="discover_couldnt_start">Discover를 시작하지 못했습니다. 다시 연결하려면 다시 시도를 탭하세요.</string>
     <string name="discover_couldnt_fit">Discover를 Dock 옆에 맞출 수 없었습니다.</string>
-    <string name="appearance_system_until_location">위치를 설정할 때까지 시스템 테마를 사용합니다</string>
-    <string name="appearance_system_location_stale">기기 위치 정보가 오래되어 시스템 테마를 사용합니다</string>
-    <string name="appearance_system_location_unavailable">이 위치를 사용할 수 없어 시스템 테마를 사용합니다</string>
     <!-- Claude's draft, needs a native read. -->
     <string name="clear_suggestions_history">추천 기록 지우기</string>
     <string name="clear_suggestions_history_q">추천 기록을 지울까요?</string>
@@ -1577,7 +1509,6 @@
     <string name="dock_more_apps_note">독은 화면 밖으로 넘치지 않습니다. 화면이 길면 더 많은 자리가 표시되고, 짧으면 간격을 좁혀 더 적게 표시됩니다. 채운 자리는 모두 보관됩니다.</string>
     <string name="fit_more_dock_apps">독에 앱 더 많이 넣기</string>
     <string name="fit_more_dock_apps_note">짧은 화면에 더 많은 앱이 들어가도록 독 자리와 아이콘이 작아집니다. Android 권장 터치 크기인 48dp보다 작아져 누르기 어려울 수 있습니다.</string>
-    <string name="status_stack">링, Wi-Fi 및 신호</string>
     <string name="page_overview">페이지 개요</string>
     <string name="page_overview_hint">페이지를 선택하면 홈에 표시됩니다. 길게 누르고 드래그하여 페이지를 옮길 수 있습니다.</string>
     <string name="page_overview_shown">표시됨</string>

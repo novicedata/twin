@@ -8,7 +8,7 @@ import org.junit.Test
 
 /**
  * Settings' Back: what it says, and where it lands. It used to know four parents by name, so a page under General said
- * "‹ Twin" and went to General, and in two columns the pages under General and Themes had no Back at
+ * "‹ Twin" and went to General, and in two columns the pages under General had no Back at
  * all. And one scroll served every page, reset on any move, so Back always landed at the top of the list.
  */
 class SettingsNavigationTest {
@@ -35,14 +35,16 @@ class SettingsNavigationTest {
             R.string.performance_share), rows(CustomizationPage.ADVANCED))
     }
 
-    @Test fun `search directs corner size and dock width to their controls`() {
-        assertEquals(CustomizationPage.WALLPAPER, SettingsEntries.single { it.first == R.string.size }.third)
+    @Test fun `search reaches only the remaining wallpaper controls and still finds dock width`() {
+        val entries = SettingsEntries.filter { it.third == CustomizationPage.WALLPAPER }.map { it.first }.toSet()
+        assertEquals(setOf(R.string.wallpaper_appearance, R.string.wallpaper_copy, R.string.blur_wallpaper_copy,
+            R.string.save_blurred_wallpapers, R.string.twin_wallpaper_pick_cover, R.string.twin_wallpaper_pick_portrait,
+            R.string.twin_wallpaper_pick_landscape, R.string.twin_wallpaper_use_system, R.string.status_ring_color), entries)
         assertEquals(CustomizationPage.HOME, SettingsEntries.single { it.first == R.string.width }.third)
     }
 
     @Test fun `Back names the page it returns to`() {
         assertEquals(R.string.general, settingsBackLabel(CustomizationPage.SOFTWARE_UPDATE, columns = 1))
-        assertEquals(R.string.wallpaper_appearance, settingsBackLabel(CustomizationPage.THEMES, columns = 1))
         assertEquals(R.string.tweak_library, settingsBackLabel(CustomizationPage.LIBRARY_TWEAK, columns = 1))
         assertEquals(R.string.twin, settingsBackLabel(CustomizationPage.GENERAL, columns = 1))
         assertNull("the list has nowhere to go back to", settingsBackLabel(CustomizationPage.OVERVIEW, columns = 1))

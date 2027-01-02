@@ -53,7 +53,7 @@ class HomeGlassTest {
         lateinit var rail: Backdrop
         lateinit var bottom: Backdrop
         compose.setContent {
-            val current = rememberWallpaperField(false) ?: return@setContent
+            val current = rememberWallpaperField() ?: return@setContent
             val pager = rememberLayerBackdrop()
             val home = rememberCombinedBackdrop(current.originalLayer, pager)
             val dock = rememberLayerBackdrop()
@@ -179,7 +179,7 @@ class HomeGlassTest {
         val progress = mutableStateOf(.5f)
         val captures = mutableListOf<Boolean>()
         compose.setContent {
-            val field = rememberWallpaperField(false) ?: return@setContent
+            val field = rememberWallpaperField() ?: return@setContent
             CompositionLocalProvider(LocalWallpaperField provides field) {
                 Box(Modifier.size(64.dp).testTag("plate").background(Color.Black)) {
                     val plate = bakedFolderPlate(Modifier.size(64.dp), capture = { layer ->

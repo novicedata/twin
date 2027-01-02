@@ -8,6 +8,11 @@ from 27.b.1.4.3 this fork numbered its builds IOS.b.MAJOR.MINOR.BUILD. This file
 (28000000 + MAJOR × 100000 + MINOR × 1000 + PATCH × 10 + HOTFIX from 1.0.0, above every 27.b code), so every
 release sorts correctly and installs over the one before it.
 
+## [1.0.26] - Unreleased
+
+### Added
+- **Blurred wallpapers · 흐린 배경화면 · 模糊壁纸** Save blurred wallpapers for each screen to Gallery from the simplified wallpaper settings. 간소해진 배경화면 설정에서 화면별로 흐린 배경화면을 갤러리에 저장할 수 있습니다. 在精简后的壁纸设置中，可将各屏幕的模糊壁纸保存到相册。 <!-- beta 0 -->
+
 ## [1.0.25] - Unreleased
 
 ### Added

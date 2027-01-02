@@ -80,31 +80,6 @@ class SpotlightRankingTest {
     }
 }
 
-class StatusStyleJsonTest {
-    @Test fun roundTrip() {
-        val style = StatusStyle(railGlass = .5f)
-        assertEquals(style, StatusStyle.fromJson(style.toJson()))
-    }
-
-    @Test fun outOfRangeFrostFallsBack() {
-        assertEquals(1f, StatusStyle.fromJson(org.json.JSONObject().put("railGlass", 3.0)).railGlass)
-        assertEquals(0f, StatusStyle.fromJson(org.json.JSONObject().put("railGlass", -1.0)).railGlass)
-        assertEquals(StatusStyle(), StatusStyle.fromJson(null))
-    }
-
-    @Test fun olderSavesCarryTheirLookAsData() {
-        // Saves and theme files from before the fixing hold the whole old look. It is carried
-        // whole — a load loses none of it, and a save writes it all back — while the struck
-        // stack reads none of it: only the dock's frost still reaches a surface.
-        val json = org.json.JSONObject().put("glyph", "RING").put("spacing", 99.0).put("railGlass", .5)
-        val style = StatusStyle.fromJson(json)
-        assertEquals(StatusGlyph.RING, style.glyph)
-        assertEquals(16f, style.spacing)
-        assertEquals(.5f, style.railGlass)
-        assertEquals(style, StatusStyle.fromJson(style.toJson()))
-    }
-}
-
 class PagesTest {
     private fun layout(slots: Int, minPages: Int) =
         HomeLayout(List(slots) { "app$it" }, List(4) { null }, minPages = minPages)
@@ -339,11 +314,13 @@ class PageBoundsTest {
 }
 
 class HomeInkTest {
-    @Test fun settingOverridesWallpaper() {
-        assertTrue(homeInkFor("AUTO", wallpaperPrefersDarkText = true).dark)
-        assertTrue(!homeInkFor("AUTO", wallpaperPrefersDarkText = false).dark)
-        assertTrue(homeInkFor("DARK", wallpaperPrefersDarkText = false).dark)
-        assertTrue(!homeInkFor("LIGHT", wallpaperPrefersDarkText = true).dark)
+    @Test fun homeFollowsWallpaperAndOnlyTheRingCanOverrideIt() {
+        assertTrue(homeInkFor(wallpaperPrefersDarkText = true).dark)
+        assertTrue(!homeInkFor(wallpaperPrefersDarkText = false).dark)
+        assertTrue(homeInkFor(false).automatic)
+        assertTrue(railInkFor("AUTO") == null)
+        assertTrue(railInkFor("DARK")!!.dark)
+        assertTrue(!railInkFor("LIGHT")!!.dark)
     }
 }
 

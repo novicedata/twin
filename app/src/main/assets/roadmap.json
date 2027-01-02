@@ -1272,6 +1272,17 @@
           "status": "done"
         }
       ]
+    },
+    {
+      "release": "1.0.26",
+      "items": [
+        {
+          "icon": "wallpaper",
+          "title": "Blurred wallpapers · 흐린 배경화면 · 模糊壁纸",
+          "detail": "Save blurred wallpapers for each screen to Gallery from the simplified wallpaper settings. 간소해진 배경화면 설정에서 화면별로 흐린 배경화면을 갤러리에 저장할 수 있습니다. 在精简后的壁纸设置中，可将各屏幕的模糊壁纸保存到相册。",
+          "status": "done"
+        }
+      ]
     }
   ]
 }

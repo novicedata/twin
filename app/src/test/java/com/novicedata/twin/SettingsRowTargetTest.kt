@@ -16,9 +16,9 @@ class SettingsRowTargetTest {
         assertEquals(1, SettingsEntries.count { it.first == R.string.folder_background })
     }
 
-    @Test fun anEntryWithNoKeywordsIsARow() = assertTrue(isRowEntry(R.string.outline, null))
+    @Test fun anEntryWithNoKeywordsIsARow() = assertTrue(isRowEntry(R.string.save_blurred_wallpapers, null))
 
     @Test fun aTopicWithKeywordsThatIsNotARowOpensItsPageAtTheTop() {
-        assertFalse(isRowEntry(R.string.settings_appearance_light_dark_sunset, R.string.settings_keywords_appearance_light_dark_sunset))
+        assertFalse(isRowEntry(R.string.wallpaper_appearance, R.string.settings_keywords_background_wallpaper))
     }
 }

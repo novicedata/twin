@@ -6,15 +6,6 @@
     <string name="work">Work</string>
     <string name="turn_on_work_apps">Turn on work apps</string>
     <string name="open">Open</string>
-    <string name="appearance">Appearance</string>
-    <!-- Settings > Wallpaper & Appearance > Accent: the color Twin uses for buttons, switches and selection. -->
-    <string name="accent">Accent</string>
-    <string name="twin_teal">Twin Teal</string>
-    <string name="classic_blue">Classic Blue</string>
-    <string name="place_name">Place name</string>
-    <string name="use_this_place">Use this place</string>
-    <string name="use_device_location">Use device location</string>
-    <string name="clear_location">Clear location</string>
     <string name="search_google_without_ai">Search Google without AI</string>
     <string name="spotlight">Spotlight</string>
     <string name="duckduckgo">DuckDuckGo</string>
@@ -26,9 +17,6 @@
     <string name="status_bar_background">Status bar background</string>
     <string name="settings_keywords_folder_background">folder background glass blur look dim</string>
     <string name="text_on_home">Text on Home</string>
-    <string name="labels_status_page_dots_and_widget_text">Labels, status, page dots and widget text on the wallpaper. Automatic uses dark text over light wallpapers, like iPhone. Darken behind text adds a soft shade at the top and bottom of Home, the way iPhone does, so white text reads over a pale wallpaper; the middle of your wallpaper is left as it is.</string>
-    <string name="tint_glass_with_wallpaper_color">Tint glass with wallpaper color</string>
-    <string name="dark_appearance_dims_wallpaper">Dark appearance dims wallpaper</string>
     <string name="launcher_background">Launcher background</string>
     <string name="changes_the_image_behind_twin_s_home_sc">Changes the image behind Twin’s Home screens.\u0020</string>
     <string name="cancel">Cancel</string>
@@ -244,7 +232,6 @@
     <string name="backup">Backup</string>
     <string name="side_key">Side Key</string>
     <string name="tweaks">Tweaks</string>
-    <string name="themes">Themes</string>
     <string name="advanced">Advanced</string>
     <string name="today_view">Today View</string>
     <string name="privacy_permissions">Privacy &amp; Permissions</string>
@@ -252,10 +239,6 @@
     <string name="settings_accounts">Accounts</string>
     <string name="software_update">Software Update</string>
     <string name="custom">Custom</string>
-    <string name="screen_corners">Screen Corners</string>
-    <string name="rounded_corners">Rounded corners</string>
-    <string name="draws_iphone_style_rounded_corners_over">Draws iPhone-style rounded corners over Home on both screens, like the iPhone Duo. Other apps aren’t changed.</string>
-    <string name="text_color">Text Color</string>
     <string name="status_ring_color">Status Ring Color</string>
     <string name="automatic">Automatic</string>
     <string name="choose_a_different_photo">Choose a Different Photo…</string>
@@ -277,7 +260,6 @@
     <string name="badge_look">Badge Look</string>
     <string name="badge_size">Badge Size</string>
     <string name="name_size">Name Size</string>
-    <string name="frost_and_outline_are_in_wallpaper_appea">Frost and outline are in Wallpaper &amp; Appearance › Glass.</string>
     <string name="status_spacing">Status spacing</string>
     <string name="standard">Standard</string>
     <string name="silent_mode_icon">Silent mode icon</string>
@@ -318,13 +300,6 @@
     <string name="use_on">Use On</string>
     <string name="default_follows_enabled_on_or_off_applie">Default follows Enabled. On or Off applies only to that screen.</string>
     <string name="about">About</string>
-    <string name="that_file_isn_t_a_twin_theme">That file isn\'t a Twin theme.</string>
-    <string name="a_theme_changes_icons_badges_glass_text">A theme changes icons, badges, glass, text on Home and the status bar. Your apps, pages and widgets stay as they are.</string>
-    <string name="save_current_look_as_theme">Save Current Look as Theme</string>
-    <string name="my_twin_theme">My Twin Theme</string>
-    <string name="the_theme_couldn_t_be_saved">The theme couldn\'t be saved.</string>
-    <string name="import_theme">Import Theme…</string>
-    <string name="undo_theme_change">Undo Theme Change</string>
     <string name="scheduled">Scheduled</string>
     <string name="allow_do_not_disturb_access">Allow Do Not Disturb Access…</string>
     <string name="without_it_a_focus_still_changes_home_bu">Without it, a Focus still changes Home but can\'t silence notifications or change the look.</string>
@@ -405,13 +380,8 @@
     <string name="a_badge_goes_away_when_you_open_the_app">A badge goes away when you open the app. A new notification brings it back.</string>
     <string name="glass">Glass</string>
     <string name="light">Light</string>
-    <string name="frosted">Frosted</string>
     <string name="solid">Solid</string>
-    <string name="outline">Outline</string>
-    <string name="wallpaper_tint">Wallpaper Tint</string>
     <string name="tinted">Tinted</string>
-    <string name="glass_is_nearly_solid_because_android_s">Glass is nearly solid because Android\'s high contrast is on.</string>
-    <string name="frost_is_how_see_through_widgets_and_the">Frost is how see-through widgets and the Side Bar are; the outline is the thin light edge around them.</string>
     <string name="save_backup_2">Save Backup</string>
     <string name="save">Save</string>
     <string name="built_into_twin_and_off_until_you_get_t">Built into Twin and off until you get them. Remove a tweak any time from its page.</string>
@@ -448,7 +418,6 @@
     <string name="layout_backup_problem">Layout backup problem</string>
     <string name="layout_backup">Layout backup</string>
     <string name="use_as_home">Use as Home</string>
-    <string name="location_permission_wasn_t_granted_using">Location permission wasn’t granted. Using the system theme until you set a place.</string>
     <string name="nothing_open_over_home">Nothing open over Home</string>
     <string name="unfolded_layout">Unfolded layout</string>
     <string name="folded_layout">Folded layout</string>
@@ -466,12 +435,6 @@
     <string name="discover_isn_t_available_here">Discover isn’t available here</string>
     <string name="twin_can_t_place_the_discover_feed_besi">Twin can’t place the Discover feed beside Home on this device. You can open the Google app or stay on Home.</string>
     <string name="stay_on_home">Stay on Home</string>
-    <string name="waiting_for_approximate_device_location">Waiting for approximate device location…</string>
-    <string name="location_permission_couldn_t_be_requeste">Location permission couldn’t be requested. Using the system theme.</string>
-    <string name="location_permission_isn_t_available_usin">Location permission isn’t available. Using the system theme.</string>
-    <string name="no_approximate_location_provider_is_avai">No approximate location provider is available. Using the system theme.</string>
-    <string name="location_timed_out_using_the_system_them">Location timed out. Using the system theme until you try again or enter a place.</string>
-    <string name="location_is_unavailable_using_the_system">Location is unavailable. Using the system theme.</string>
     <string name="eeee_mmmm_d">EEEE, MMMM d</string>
     <string name="allow">Allow</string>
     <string name="options">Options</string>
@@ -644,11 +607,6 @@
     <string name="headphones">Headphones</string>
     <string name="clear_search">Clear search</string>
     <string name="choose_1_s">Choose %1$s</string>
-    <string name="latitude">Latitude</string>
-    <string name="longitude">Longitude</string>
-    <string name="latitude_range">−90 to 90</string>
-    <string name="longitude_range">−180 to 180</string>
-    <string name="enter_a_latitude_from_90_to_90_and_longitude">Enter a latitude from −90 to 90 and longitude from −180 to 180.</string>
     <string name="location_in_use">Location in use</string>
     <string name="battery_1_d_percent">Battery %1$d percent</string>
     <string name="battery_1_d_percent_charging">Battery %1$d percent, charging</string>
@@ -683,12 +641,6 @@
     <string name="inner_screen">Inner Screen</string>
     <string name="on">On</string>
     <string name="state_on">On</string>
-    <string name="ring">Ring</string>
-    <string name="rings">Rings</string>
-    <string name="ring_with_percentage">Ring with Percentage</string>
-    <string name="icons">Icons</string>
-    <string name="battery_only">Battery only</string>
-    <string name="hidden">Hidden</string>
     <string name="social">Social</string>
     <string name="productivity_finance">Productivity &amp; Finance</string>
     <string name="photo_video">Photo &amp; Video</string>
@@ -712,7 +664,6 @@
     <string name="olive">Olive</string>
     <string name="ios">iOS</string>
     <string name="classic">Classic</string>
-    <string name="gauge">Gauge</string>
     <string name="this_device_can_t_show_discover_beside">This device can\'t show Discover beside the dock.</string>
     <string name="app_is_unavailable">%1$s is unavailable.</string>
     <string name="install_or_enable_the_google_app_first">Install or enable the Google app first.</string>
@@ -752,8 +703,6 @@
     <string name="home_layout_saved_by_newer_twin">Saved by a Newer Twin</string>
     <string name="home_layout_saved_by_newer_twin_detail">Your Home layout was saved by a newer version of Twin. Update Twin to use it. Until then Twin keeps it untouched and shows a basic Home, or you can restore a backup.</string>
     <string name="home_layout_saved_by_newer_twin_short">Home layout saved by a newer Twin; update Twin to use it.</string>
-    <string name="apply_1">Apply “%1$s”?</string>
-    <string name="this_changes_icons_badges_glass_text_on">This changes icons, badges, glass, text on Home and the status bar. Your apps, pages and widgets stay as they are. You can undo it in Settings › Themes.</string>
     <string name="all_day">All Day</string>
     <plurals name="widgets_keep_their_saved_space">
         <item quantity="one">%1$d widget will keep its saved space and ask to reconnect after restore.</item>
@@ -889,7 +838,7 @@
     <string name="swipe_to_it">Swipe to Open</string>
     <string name="beside_home">Beside Home</string>
     <string name="like_ipad_today_view_stays_on_the_left_o">Like iPad: Today View stays on the left of the open screen, next to your first Home page. It takes the place of the unfolded-only page.</string>
-    <string name="icon_packs_and_themes_are_made_by_indepe">Icon packs and themes are made by independent designers. If you use one, please support them by buying it from them on Google Play. Much love.</string>
+    <string name="support_icon_pack_designers">Support independent designers by buying their icon packs on Google Play.</string>
     <string name="wallpaper_color">Wallpaper color</string>
     <string name="tint_color">Tint color</string>
     <string name="look">Look</string>
@@ -899,7 +848,6 @@
     <string name="spotlight_contact_search">Spotlight contact search</string>
     <string name="inspired_by_re_created_from_scratch_no_t">Inspired by %1$s. Re-created from scratch; no tweak code is included.</string>
     <string name="get_tweak">Get %1$s</string>
-    <string name="applied">Applied %1$s.</string>
     <string name="focus_lets_you_silence_notifications_cha">Focus can silence notifications, change the appearance and show selected Home pages.</string>
     <string name="focus_trigger_order_note">If more than one Focus could turn on by itself at once, the one higher in this list wins. A Focus you turn on yourself stays on.</string>
     <string name="only_these_pages_show_while_is_on_editin">Only these pages show while %1$s is on. Editing Home is paused until it ends, so nothing moves on the hidden pages.</string>
@@ -918,15 +866,10 @@
     <string name="badge_preview">Badge preview</string>
     <string name="mccal_codes" translatable="false">McCal-Codes</string>
     <!-- Settings search: each settings_keywords_* is words people might type, separated by spaces. Translate them, and keep English words people may still search for (dock, widget). -->
-    <string name="settings_background_wallpaper">Background &amp; wallpaper</string>
-    <string name="settings_keywords_background_wallpaper">wallpaper photo art android image</string>
-    <string name="settings_keywords_text_on_home">light dark ink labels legibility</string>
+    <string name="settings_keywords_background_wallpaper">background wallpaper photo image</string>
     <string name="settings_keywords_status_ring_color">status ring rail colour black white ink battery</string>
     <string name="settings_dock_and_status_position">Dock and status position</string>
     <string name="settings_keywords_dock_and_status_position">dock bottom side bar status top cover inner move dock higher lower</string>
-    <string name="settings_rounded_screen_corners">Rounded screen corners</string>
-    <string name="settings_keywords_rounded_screen_corners">corners rounded iphone duo screen round edges</string>
-    <string name="settings_keywords_glass">glass frost blur outline border transparency widgets side bar tint</string>
     <string name="settings_keywords_folders">folder columns grid background glass solid clear</string>
     <string name="settings_keywords_software_update">software update check upgrade new version download install tonight github</string>
     <string name="settings_keywords_tweak_library">tweak library get install remove</string>
@@ -934,10 +877,6 @@
     <string name="settings_keywords_animation_speed">animation motion speed fast slow snappy relaxed</string>
     <string name="settings_app_name_size">App name size</string>
     <string name="settings_keywords_app_name_size">label name text size small large</string>
-    <string name="settings_keywords_tint_glass_with_wallpaper_color">glass tint frost blur</string>
-    <string name="settings_keywords_dark_appearance_dims_wallpaper">dim dark mode night</string>
-    <string name="settings_appearance_light_dark_sunset">Appearance (light, dark, sunset)</string>
-    <string name="settings_keywords_appearance_light_dark_sunset">theme dark light sunrise</string>
     <string name="settings_grid_icon_size_dock">Grid, icon size &amp; dock</string>
     <string name="settings_keywords_grid_icon_size_dock">layout rows columns spacing icons dock</string>
     <string name="settings_keywords_rows">rows more rows automatic grid taller extra apps</string>
@@ -967,7 +906,6 @@
     <string name="settings_keywords_lock_cover">lock screen unlock cover clock</string>
     <string name="settings_keywords_fold_animation">fold unfold animation blur fade duo timing</string>
     <string name="settings_keywords_standby">standby tent half open clock screen saver lock screen</string>
-    <string name="settings_keywords_themes">theme look snowboard icon style tint shape badges glass import export</string>
     <string name="settings_keywords_focus">focus do not disturb dnd sleep work personal silence quiet grayscale</string>
     <string name="settings_keywords_tweaks">tweak velox harbor velvet magnification tint cabinet harborline palette</string>
     <string name="settings_keywords_privacy_permissions">privacy permissions</string>
@@ -1038,8 +976,6 @@
     <!-- Name of Twin's live wallpaper in Android's wallpaper picker. -->
     <string name="label_dune_wallpaper">Twin background</string>
     <string name="label_badge_listener">Twin notification badges</string>
-    <!-- Shown when opening a Twin theme file. -->
-    <string name="label_theme_import">Twin Theme</string>
     <string name="label_wallpaper_import">Twin Wallpaper</string>
     <string name="wallpaper_blur">Blur</string>
     <string name="wallpaper_dim">Dim</string>
@@ -1189,7 +1125,7 @@
     <string name="duet_wallpaper_title">Wallpaper blur</string>
     <string name="duet_wallpaper_allow">Allow wallpaper access</string>
     <string name="duet_wallpaper_manage">Wallpaper access is on</string>
-    <string name="duet_wallpaper_note_off">Duo Clip can only darken your phone\'s wallpaper, not blur it: Android draws it behind Twin. Android lets an app read the wallpaper only with All files access. Twin would read only the wallpaper, only while the fold plays, and keep nothing and send nothing. Twin background, in Wallpaper, blurs without it.</string>
+    <string name="duet_wallpaper_note_off">All files access lets Twin copy the system wallpaper for Home and blur it during folds. Photos you choose in Twin work without this permission.</string>
     <string name="duet_wallpaper_note_on">On. Twin reads only your wallpaper, to blur it with the fold, and nothing else. Turn it off any time on the same screen. A live wallpaper has no picture to read, so it stays sharp.</string>
     <string name="duet_tilt">Tilt</string>
     <string name="duet_adjust_note">These adjust the style you picked, and stay when you switch.</string>
@@ -1218,25 +1154,24 @@
     <string name="duet_moved_note">The fold animation is the Duet tweak now, with its styles and sliders on its own page.</string>
     <string name="tweak_duet_detail">The fold animation follows your hinge as you open and close: frosted glass on the moving half, and your cover screen waiting on the inner one.</string>
     <string name="tweak_duet_credit">Styles use code from Duo Fold Live by joeconsorti and contributors, hingewave by Ant-lib and FoldFX by Gary Keeler, all MIT. Inspired by Duo Open.</string>
-    <string name="follow_system">Follow System</string>
-    <string name="sunset_to_sunrise">Sunset to Sunrise</string>
     <string name="previewing_1">Previewing %1$s</string>
     <string name="wallpaper">Wallpaper</string>
     <string name="wallpaper_copy">Wallpaper copy</string>
-    <string name="wallpaper_copy_prompt">The dock and the rail bend the wallpaper behind them, but Android draws that wallpaper where Twin can\'t record it, so Twin keeps a copy of it instead. Reading the wallpaper needs All files access. Twin reads only the wallpaper, and the copy stays on this phone.</string>
+    <string name="wallpaper_copy_prompt">Twin needs All files access to copy the system wallpaper for Home. It only reads the wallpaper and keeps the copy on this device.</string>
     <string name="wallpaper_copy_open_settings">Go to Settings</string>
     <string name="wallpaper_copy_status_on">In use (%1$d × %2$d)</string>
-    <string name="wallpaper_copy_status_no_access">Not in use. All files access is needed: tap the row to open Settings.</string>
-    <string name="wallpaper_copy_status_live">Not in use. A live wallpaper has no picture to copy.</string>
-    <string name="wallpaper_copy_status_failed">Not in use. The wallpaper could not be read.</string>
+    <string name="wallpaper_copy_status_no_access">Tap to allow All files access.</string>
+    <string name="wallpaper_copy_status_failed">Couldn’t read the wallpaper.</string>
     <string name="blur_wallpaper_copy">Blur Home wallpaper</string>
-    <string name="blur_wallpaper_copy_note">Use a softly blurred, slightly darker wallpaper on all screens. Turn this off to show the original, including behind folder icons and the side dock.</string>
-    <string name="twin_wallpaper_note">A picture chosen here is Twin\'s own for that screen: it is cropped to fill the screen and kept as the screen\'s copy, so Home and its glass draw it whatever the system wallpaper is. The system\'s own screens keep the system wallpaper.</string>
+    <string name="save_blurred_wallpapers">Save blurred wallpapers to Gallery</string>
+    <string name="blurred_wallpaper_saved">%1$s · Saved to Gallery</string>
+    <string name="blurred_wallpaper_missing">%1$s · Skipped, no matching copy</string>
+    <string name="blurred_wallpaper_failed">%1$s · Couldn’t save</string>
     <string name="twin_wallpaper_cover">Cover screen</string>
     <string name="twin_wallpaper_portrait">Inner screen (upright)</string>
     <string name="twin_wallpaper_landscape">Inner screen (sideways)</string>
-    <string name="twin_wallpaper_status_on">Twin\'s picture is this screen\'s copy (%1$d × %2$d).</string>
-    <string name="twin_wallpaper_status_off">This screen follows the system wallpaper.</string>
+    <string name="twin_wallpaper_status_on">Twin photo (%1$d × %2$d)</string>
+    <string name="twin_wallpaper_status_off">System wallpaper</string>
     <string name="twin_wallpaper_pick_cover">Choose a picture for the cover screen</string>
     <string name="twin_wallpaper_pick_portrait">Choose a picture for the inner screen (upright)</string>
     <string name="twin_wallpaper_pick_landscape">Choose a picture for the inner screen (sideways)</string>
@@ -1472,10 +1407,6 @@
     <string name="discover_google_version">This Google app version couldn\'t open Discover.</string>
     <string name="discover_couldnt_start">Discover couldn\'t start. Tap Retry to reconnect.</string>
     <string name="discover_couldnt_fit">Discover couldn\'t fit beside the dock.</string>
-    <!-- Settings › Wallpaper & Appearance, under Sunrise to Sunset when Twin can't follow the sun. -->
-    <string name="appearance_system_until_location">Using system theme until a location is set</string>
-    <string name="appearance_system_location_stale">Using system theme because the device location is stale</string>
-    <string name="appearance_system_location_unavailable">Using system theme because this location is unavailable</string>
     <!-- Settings › Search & App Library › Suggestions. Wording is a placeholder for McCal. -->
     <string name="clear_suggestions_history">Clear Suggestions History</string>
     <string name="clear_suggestions_history_q">Clear Suggestions History?</string>
@@ -1611,7 +1542,6 @@
     <string name="dock_more_apps_note">The dock never runs off the screen. A taller screen shows more places, and a shorter one shows fewer with the spacing tightened. Twin keeps every place you fill.</string>
     <string name="fit_more_dock_apps">Fit more dock apps</string>
     <string name="fit_more_dock_apps_note">Dock places and icons shrink so more apps fit on a short screen. Places get smaller than the 48 dp touch size Android recommends, so they can be harder to tap.</string>
-    <string name="status_stack">Ring, Wi-Fi and signal</string>
     <string name="page_overview">Page overview</string>
     <string name="page_overview_hint">Tick a page to show it on Home. Hold and drag a page to move it.</string>
     <string name="page_overview_shown">Shown</string>

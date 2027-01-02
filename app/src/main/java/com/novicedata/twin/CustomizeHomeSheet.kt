@@ -62,8 +62,7 @@ import androidx.compose.ui.unit.sp
 internal fun CustomizeHomeSheet(
     sample: AppEntry?, style: IconStyle, tint: Long, tintFromWallpaper: Boolean,
     onStyle: (IconStyle) -> Unit, onTintFromWallpaper: () -> Unit, onTint: (Long) -> Unit, onDone: () -> Unit,
-    dim: Boolean, labels: Boolean, onDim: (Boolean) -> Unit, onLabels: (Boolean) -> Unit,
-    mode: AppearanceMode?, onMode: (AppearanceMode) -> Unit,
+    labels: Boolean, onLabels: (Boolean) -> Unit,
 ) {
     TwinDialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         TwinDialogWindow(dim = 0f)
@@ -76,10 +75,7 @@ internal fun CustomizeHomeSheet(
                 .verticalScroll(rememberScrollState()).padding(12.dp).testTag("customize-home-sheet"),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconToggleButton(dim, onDim) {
-                        Icon(if (dim) Icons.Rounded.Brightness4 else Icons.Rounded.WbSunny,
-                            stringResource(R.string.dim_wallpaper), tint = Color.White)
-                    }
+                    Spacer(Modifier.size(TwinRow.ACTION.dp))
                     Text(stringResource(R.string.today_customize), color = Color.White, fontSize = TwinType.BODY.sp,
                         fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         modifier = Modifier.weight(1f))
@@ -98,15 +94,6 @@ internal fun CustomizeHomeSheet(
                     IconToggleButton(tintFromWallpaper, { if (it) onTintFromWallpaper() else onTint(tint) }) {
                         Icon(Icons.Rounded.Colorize, stringResource(R.string.wallpaper_color),
                             tint = if (tintFromWallpaper) LocalAccent.current.ink else Color.White)
-                    }
-                }
-                if (mode != null) FlowRow(Modifier.selectableGroup().clip(CircleShape).background(Color.Black.copy(alpha = .22f))) {
-                    listOf(AppearanceMode.LIGHT to R.string.light, AppearanceMode.DARK to R.string.dark,
-                        AppearanceMode.SYSTEM to R.string.automatic).forEach { (choice, label) ->
-                        Text(stringResource(label), Modifier.clip(CircleShape)
-                            .background(Color.White.copy(alpha = if (mode == choice) .25f else 0f))
-                            .selectable(mode == choice, role = Role.RadioButton) { onMode(choice) }
-                            .padding(horizontal = 14.dp, vertical = 10.dp), color = Color.White, fontSize = TwinType.FOOTNOTE.sp)
                     }
                 }
             }

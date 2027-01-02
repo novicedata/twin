@@ -8,7 +8,7 @@ import android.provider.MediaStore
 import java.time.LocalDate
 
 /**
- * Files Twin saves for you (layout backups, themes) go in one place: Download/Twin. Android lets an app add its own
+ * Layout backups go in one place: Download/Twin. Android lets an app add its own
  * files to Downloads without any permission, and they show up in the Files app like anything else you download.
  */
 internal object TwinFiles {

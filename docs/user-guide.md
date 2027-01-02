@@ -55,7 +55,9 @@ so nothing gets lost.
 Long press an empty spot and tap **Twin Settings**. Unfolded, it's a split view like iPad Settings. There's a search
 bar at the top if you can't find something.
 
-- **Wallpaper & Appearance**, **Themes**: wallpaper, text color on Home, glass, and themes you can save or import.
+- **Wallpaper & Appearance** lets you choose a photo for each screen, blur Home and set the status ring color.
+  **Save blurred wallpapers to Gallery** saves the available cover, inner portrait and inner landscape copies
+  to `Pictures/Twin` even when blur is off. The result lists any screens without a matching copy.
 - **Home Screen & Dock**, **Icons & Side Bar**: grid, dock, icon style, badges and the status bar.
 - **Notifications & Control Center**, **Dynamic Island**, **Search & App Library**, **Today View**.
 - **Gestures & Actions**, **Side Key**, **Fold & Displays**, **Lock Cover**.

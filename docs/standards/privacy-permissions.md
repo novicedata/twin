@@ -47,7 +47,7 @@ Put the answers in the PR and in PERMISSIONS.md before it ships:
 - **PRV-13 MUST NOT** download or run executable code: no DEX, JAR or native libraries ([ADR 0004](../adr/0004-declarative-first.md)).
 - **PRV-14** retired with the Market source reader ([ADR 0001](../adr/0001-repo-format.md),
   [0002](../adr/0002-signing.md)).
-- **PRV-15 MUST** validate imported themes and layouts, bound file sizes and fuzz the parsers.
+- **PRV-15 MUST** validate imported layouts, bound file sizes and fuzz the parsers.
 - **PRV-16 MUST** accept widget pin and other system requests only from the system.
 
 ### Tiers
@@ -71,6 +71,5 @@ Good:
 
 | # | Work | Size |
 |---|---|---|
-| 1 | ~~Fuzz `ThemeImportActivity`'s parser~~ (done: `ThemeImportFuzzTest`, 5,000 damaged files plus hostile ones; every answer is a drawable theme or nothing) | S |
 | 2 | ~~`PinWidgetActivity`: it already takes only a request `LauncherApps.getPinItemRequest` returns and that reports itself valid. What is left is a forged request from another app carrying its own binder; the fix is to re-check the widget provider or shortcut against `AppWidgetManager` / `LauncherApps` before placing it. Security work, so not rushed into a small batch~~ (done: a widget is placed only once `AppWidgetManager` reports the accepted id bound to the provider the request named, a shortcut only once `LauncherApps` lists it as pinned, and a provider that isn't installed is turned away first; `PinTrustTest`) | M |
 | 3 | ~~A plain note about banking apps and the accessibility service~~ (done, in PERMISSIONS.md) | S |

@@ -285,7 +285,7 @@ private fun GlassLabPanelScene(state: LauncherState, modifier: Modifier = Modifi
     val tintAlpha = rememberGlassRecipe().folderPanelTintAlpha
     val field = LocalWallpaperField.current
     val sceneBackdrop = if (field == null) rememberLayerBackdrop() else rememberLayerBackdrop(onDraw = {
-        drawLauncherBackground(field.image, horizontalFraction = WallpaperPlacement.fraction, colorFilter = field.dim)
+        drawLauncherBackground(field.image, horizontalFraction = WallpaperPlacement.fraction)
     })
     LabProjectedStage(modifier) {
         Box(Modifier.fillMaxSize()) {

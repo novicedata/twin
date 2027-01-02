@@ -240,6 +240,10 @@ internal object SystemWallpaperCache {
         notifyChanged()
     }
 
+    fun discard(key: WallpaperCopyKey) {
+        if (copies.remove(key) != null) notifyChanged()
+    }
+
     private fun notifyChanged() {
         revision.intValue++
         listeners.forEach { it() }
@@ -249,12 +253,7 @@ internal object SystemWallpaperCache {
 /** Whether the copy is doing its job, as Home last found it. */
 internal enum class WallpaperCopyState { NO_ACCESS, ACTIVE, INACTIVE }
 
-/**
- * The copy's standing, for the status row in Settings: whether All files access is missing, whether a copy is
- * actually in hand (and its size), or whether reads are failing, with the last read's ending ([lastWallpaperReadStage])
- * kept beside a failure so it can be named from a screenshot alone. Kept current by [SystemWallpaperCopyKeeper] and
- * by [refreshSystemWallpaperCopy] itself; read as Compose state, so the row follows it live.
- */
+/** The copy status and dimensions shown in Settings. */
 internal object SystemWallpaperCopyStatus {
     var state: WallpaperCopyState by mutableStateOf(WallpaperCopyState.INACTIVE)
         private set
@@ -262,15 +261,11 @@ internal object SystemWallpaperCopyStatus {
         private set
     var height: Int by mutableIntStateOf(0)
         private set
-    var stage: String? by mutableStateOf(null)
-        private set
-
     /**
      * Recomputes the standing from the access, the cache and the copy kept on disk, so a cold start that has not
      * read yet still reports the file's copy as the one in use. Off the main thread: the disk copy may need decoding.
      */
     fun update(context: Context, key: WallpaperCopyKey? = null) {
-        stage = lastWallpaperReadStage
         if (!hasWallpaperAccess()) {
             state = WallpaperCopyState.NO_ACCESS
             return
@@ -326,7 +321,7 @@ private fun legacySystemWallpaperCopyFile(context: Context) = File(context.files
 /** What a file on disk currently is, so a stale decode is never mistaken for the copy now kept. */
 internal fun systemWallpaperCopyToken(file: File): String? {
     if (!file.isFile) return null
-    return "${file.lastModified()}-${file.length()}"
+    return "${file.name}-${file.lastModified()}-${file.length()}"
 }
 
 /** The file a read for [key] comes from: its own, or the pre-split single file while its own is not kept yet. */
@@ -363,7 +358,22 @@ private fun wallpaperWindowAspect(context: Context, key: WallpaperCopyKey): Floa
         config.screenWidthDp.toFloat() / config.screenHeightDp else 0f
 }
 
-private val copyWriteLock = Any()
+internal val copyWriteLock = Any()
+
+/**
+ * Only this screen's own replica is attributable to it. Never export a pre-split
+ * shared file, another posture's fallback, or a previous photo awaiting replacement.
+ * On a cold cache, let the normal Home loader populate the same pair it would draw.
+ */
+internal fun blurredWallpaperForExport(context: Context, key: WallpaperCopyKey): Bitmap? = synchronized(copyWriteLock) {
+    val file = systemWallpaperCopyFile(context, key)
+    val token = systemWallpaperCopyToken(file) ?: return@synchronized null
+    if (twinWallpaperOriginalFile(context, key).lastModified() > file.lastModified()) return@synchronized null
+    if (loadSystemWallpaperCopy(context, key) == null || SystemWallpaperCache.identityFor(key) != token) {
+        return@synchronized null
+    }
+    SystemWallpaperCache.frostFor(key)?.takeUnless { it.isRecycled }
+}
 
 /**
  * Reads Android's wallpaper again and keeps it, replacing the copy only when the read succeeds: a refused or

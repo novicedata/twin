@@ -37,7 +37,7 @@ Every dynamic feature declares one class in its KDoc or PR. The class sets which
 | **D2 Transitional** | One UI state becomes another | Folder open, sheets, island expand, Control Center, context menus |
 | **D3 Interactive** | Motion follows a finger or pointer | Page swipe, drag and drop, dock magnification, widget resize, predictive back |
 | **D4 Adaptive** | The window or posture changes | Fold and unfold, rotation, resize, multi-window, half-open hinge |
-| **D5 Ambient** | Time or the system, with no user action | Clock icon, sunrise/sunset appearance, install rings, Smart Stack rotation, recent-app dots |
+| **D5 Ambient** | Time or the system, with no user action | Clock icon, install rings, Smart Stack rotation, recent-app dots |
 
 Declaration template (for the KDoc or PR):
 
@@ -60,8 +60,8 @@ Animation owner: HomeTiles dock row
   state; they don't write it.
 - **DYN-3 MUST** give every dynamic element a static, understandable form: what the user sees with animations off, with
   the data source unavailable, and on first frame.
-- **DYN-4 MUST** degrade when a source goes away: no album art still shows media controls, no location still resolves
-  an appearance, no hinge information falls back to window geometry, an unknown battery shows a generic glyph.
+- **DYN-4 MUST** degrade when a source goes away: no album art still shows media controls,
+  no hinge information falls back to window geometry, an unknown battery shows a generic glyph.
 
 ### Motion
 

@@ -7,8 +7,8 @@ Twin stores settings, Home layout, widget placement, and selected wallpaper loca
 - Installed app names, icons, launch activities, and eligible work-profile entries populate Home and the App Library.
 - Widget providers control their content, accounts, and network activity; Android hosts their widgets.
 - Battery, Wi-Fi, cellular signal, and airplane-mode readings populate the Home status bar while visible. Signal display does not require location access.
-- Selecting a photo creates a local preview. Apply commits it; cancel preserves the previous background. Android's picker grants access to chosen images only.
-- Sunrise/sunset appearance stores coordinates you enter or explicitly request through approximate location. Times are calculated locally. There is no background location tracking, and Clear location removes the stored coordinates.
+- Android’s photo picker grants access to the images you select. Twin keeps your chosen photos and wallpaper copies on this device. With All files access, Twin can also read the system wallpaper.
+- **Save blurred wallpapers to Gallery** adds available blurred copies to `Pictures/Twin`. Your gallery app can sync these images according to its own settings.
 
 ## Optional access
 

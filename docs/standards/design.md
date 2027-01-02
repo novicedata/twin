@@ -86,11 +86,10 @@ These are the values Twin already used most, so adopting them changed nothing on
 - **DES-18 MUST** respect the user's `IconStyle`, `IconShape`, badge options and icon pack everywhere an app icon is
   drawn, by going through `AppIcon`.
 
-### Theming
+### Home and sheets
 
-- **DES-19 MUST** support light and dark on Home surfaces through `LocalDuoPalette`. Sheets and overlays are dark by
-  design (`TwinSheetColors`); a new sheet follows that unless a Gap item changes it.
-- **DES-20 MUST** keep community themes (`themes/`, `Themes.kt`) data only, validated by `CommunityThemesTest`.
+- **DES-19 MUST** keep Home on the Classic light palette with automatic wallpaper text and Twin teal.
+  Sheets and overlays use the dark `TwinSheetColors` palette.
 
 ### Words
 

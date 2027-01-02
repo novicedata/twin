@@ -247,9 +247,7 @@ internal fun CustomizeHomeOverlay(
     onCustomizeHomeChange: (Boolean) -> Unit
 ) {
     if (!customizeHome) return
-    val activity = LocalContext.current.asActivity() as? MainActivity
-    CustomizeHomeSheet(dim = state.dimWallpaperDark, labels = state.labels, onDim = model::setDimWallpaperDark,
-        onLabels = model::setLabels, mode = activity?.homeAppearance, onMode = { activity?.selectAppearance(it) },
+    CustomizeHomeSheet(labels = state.labels, onLabels = model::setLabels,
         sample = state.apps.firstOrNull(), style = state.iconStyle, tint = state.iconTint,
         tintFromWallpaper = state.iconTintFromWallpaper, onStyle = { model.setIconStyle(it, state.iconTint) },
         onTintFromWallpaper = { model.setIconTintFromWallpaper(true) },

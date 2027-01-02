@@ -1,6 +1,5 @@
 package com.novicedata.twin
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.PagerState
@@ -9,7 +8,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
@@ -46,14 +44,13 @@ internal fun wallpaperFrostAlpha(position: Float, lastHomePage: Int, todayAlpha:
     else todayAlpha
 
 // Home's background, cut out of LauncherScreen's one large composition (section split S2): the kept copy of
-// Android's wallpaper (or the window showing through), its dim, and a removed icon's copy playing out. It makes
+// Android's wallpaper (or the window showing through) and a removed icon's copy playing out. It makes
 // the backdrops the rest of Home samples and hands them back; what it draws and when is unchanged.
 @Composable
 internal fun HomeBackground(
     copyInHand: Boolean,
     showsWallpaper: Boolean,
     nativePager: PagerState,
-    dim: Float,
     removedIcons: RemovedIcons,
     /** Caller fade for Today View. Null on a runtime without render effects. */
     todayBlurAlpha: (() -> Float)? = null
@@ -94,7 +91,6 @@ internal fun HomeBackground(
             }
         }
     } else SystemWallpaperParallax(nativePager)
-    if (dim > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dim)))
     // Behind the grid: a removed icon's copy plays out in the cell that was just emptied.
     RemovedIconsHost(removedIcons)
     return HomeBackdrops(wallpaperBackdrop, pagerBackdrop, homeBackdrop)

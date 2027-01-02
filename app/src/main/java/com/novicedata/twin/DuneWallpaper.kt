@@ -42,7 +42,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
  */
 @Composable
 internal fun DuneWallpaper(modifier: Modifier = Modifier) {
-    val palette = LocalDuoPalette.current
     val context = LocalContext.current.applicationContext
     // The copy of Android's wallpaper is the only material: a copy arriving, or a wallpaper change replacing
     // it, fades in through the machinery below.
@@ -95,10 +94,10 @@ internal fun DuneWallpaper(modifier: Modifier = Modifier) {
         // fraction). The layers under a fade share the incoming picture's placement for the fade's length.
         val horizontalFraction = WallpaperPlacement.fraction
         if (progress < 1f) {
-            drawLauncherBackground(settled?.takeUnless { it.isRecycled }?.asImageBitmap(), palette.dark, horizontalFraction = horizontalFraction)
-            layers.under.forEach { (bitmap, strength) -> if (!bitmap.isRecycled) drawLauncherBackground(bitmap.asImageBitmap(), palette.dark, alpha = strength, horizontalFraction = horizontalFraction) }
+            drawLauncherBackground(settled?.takeUnless { it.isRecycled }?.asImageBitmap(), horizontalFraction = horizontalFraction)
+            layers.under.forEach { (bitmap, strength) -> if (!bitmap.isRecycled) drawLauncherBackground(bitmap.asImageBitmap(), alpha = strength, horizontalFraction = horizontalFraction) }
         }
-        drawLauncherBackground(photo?.asImageBitmap(), palette.dark, alpha = progress, horizontalFraction = horizontalFraction)
+        drawLauncherBackground(photo?.asImageBitmap(), alpha = progress, horizontalFraction = horizontalFraction)
     }
 }
 
@@ -123,17 +122,15 @@ internal class BackgroundLayers<T : Any> {
     }
 }
 
-/** The flat surface drawn when there is no picture at all, in dark and in light appearance. */
-internal val FLAT_BACKGROUND_DARK = Color(0xFF0B0B0C)
+/** The flat surface drawn when there is no picture at all. */
 internal val FLAT_BACKGROUND_LIGHT = Color(0xFFE9E9EC)
 
-internal fun DrawScope.drawLauncherBackground(photo: ImageBitmap?, dark: Boolean = false, alpha: Float = 1f, horizontalFraction: Float = .5f,
-    colorFilter: androidx.compose.ui.graphics.ColorFilter? = null) {
+internal fun DrawScope.drawLauncherBackground(photo: ImageBitmap?, alpha: Float = 1f, horizontalFraction: Float = .5f) {
     if (photo == null || photo.width <= 0 || photo.height <= 0) {
         // No picture. A flat surface rather than a scene: DES-2a says Twin does not draw backgrounds, and
         // this is the absence of one. It still has to be opaque, because a see-through window with nothing
         // behind it keeps showing the frame before (#12, #35).
-        drawRect(if (dark) FLAT_BACKGROUND_DARK else FLAT_BACKGROUND_LIGHT, alpha = alpha)
+        drawRect(FLAT_BACKGROUND_LIGHT, alpha = alpha)
         return
     }
     val destinationWidth = size.width.toInt().coerceAtLeast(1)
@@ -157,7 +154,6 @@ internal fun DrawScope.drawLauncherBackground(photo: ImageBitmap?, dark: Boolean
         srcSize = IntSize(sourceWidth, sourceHeight),
         dstSize = IntSize(destinationWidth, destinationHeight),
         alpha = alpha,
-        colorFilter = colorFilter,
     )
 }
 

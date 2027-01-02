@@ -109,17 +109,36 @@ class SettingsBackupTest {
         assertTrue(prefs("launcher").getBoolean("blurWallpaperCopy", false))
     }
 
+    @Test fun `older appearance settings are ignored while the ring and blur selection survive`() {
+        val old = JSONObject().put("railInk", "DARK").put("homeInk", "LIGHT").put("dimWallpaperDark", true)
+            .put("tintedGlass", false).put("glassTint", 1).put("widgetGlass", 1).put("glassOutline", 0)
+            .put("statusStyle", JSONObject().put("railGlass", 0)).put("roundedCorners", true).put("cornerRadius", 60)
+        val settings = JSONObject().put("format", SETTINGS_BACKUP_FORMAT).put("launcherState", old)
+            .put("prefs", JSONObject().put("appearance", JSONObject().put("mode", encodeSettingsValue("DARK")))
+                .put("launcher", JSONObject().put("blurWallpaperCopy", encodeSettingsValue(true))))
+        prefs("launcher").edit().putString("state", old.toString()).commit()
+        assertEquals(setOf("railInk"), encodeFullSettings(context).getJSONObject("launcherState").keys().asSequence().toSet())
+        prefs("launcher").edit().clear().commit()
+
+        restoreFullSettings(context, settings)
+        val state = JSONObject(prefs("launcher").getString("state", "{}"))
+        assertEquals(setOf("railInk"), state.keys().asSequence().toSet())
+        assertEquals("DARK", state.getString("railInk"))
+        assertTrue(prefs("launcher").getBoolean("blurWallpaperCopy", false))
+        assertFalse(encodeFullSettings(context).getJSONObject("prefs").has("appearance"))
+    }
+
     @Test fun `the state overlay restores settings and leaves the restored layout alone`() {
         // The phone the backup came from: a setting, a numeric value, and its own layout keys.
         prefs("launcher").edit().putString("state", JSONObject()
-            .put("schema", 10).put("glassTint", 0.42).put("iconStyle", "TINTED")
+            .put("schema", 10).put("foldIntensity", 0.42).put("iconStyle", "TINTED")
             .put("homeSlots", org.json.JSONArray(listOf("old.app/.Main")))
             .put("widgets", org.json.JSONArray().put(JSONObject().put("slot", 0).put("id", 77)))
             .put("badgesSeen", JSONObject().put("com.example.mail", 4)).toString()).commit()
         val settings = encodeFullSettings(context)
         // This phone after the layout half restored: its layout, widgets needing binding, default settings.
         prefs("launcher").edit().putString("state", JSONObject()
-            .put("schema", 10).put("glassTint", 0.0)
+            .put("schema", 10).put("foldIntensity", 0.0)
             .put("homeSlots", org.json.JSONArray(listOf("new.app/.Main")))
             .put("widgets", org.json.JSONArray().put(JSONObject().put("slot", 0).put("id", NEEDS_BINDING_WIDGET)))
             .toString()).commit()
@@ -127,7 +146,7 @@ class SettingsBackupTest {
         restoreFullSettings(context, settings)
 
         val state = JSONObject(prefs("launcher").getString("state", "{}"))
-        assertEquals(0.42, state.getDouble("glassTint"), 0.0001)
+        assertEquals(0.42, state.getDouble("foldIntensity"), 0.0001)
         assertEquals("TINTED", state.getString("iconStyle"))
         assertEquals("new.app/.Main", state.getJSONArray("homeSlots").getString(0))
         assertEquals(NEEDS_BINDING_WIDGET, state.getJSONArray("widgets").getJSONObject(0).getInt("id"))
@@ -136,11 +155,11 @@ class SettingsBackupTest {
 
     @Test fun `a store emptied on the old phone is emptied here too`() {
         val settings = encodeFullSettings(context)
-        prefs("appearance").edit().putString("mode", "DARK").commit()
+        prefs("glass_lab").edit().putFloat("blur", 12f).commit()
 
         restoreFullSettings(context, settings)
 
-        assertTrue(prefs("appearance").all.isEmpty())
+        assertTrue(prefs("glass_lab").all.isEmpty())
     }
 
     @Test fun `custom icon pictures travel with settings`() {
@@ -181,8 +200,6 @@ class SettingsBackupTest {
     }
 
     @Test fun `a backup written before the rename restores into the Twin stores`() {
-        // The names a Folio backup carries: its two stores, the teal accent value, the state key and its
-        // own app entry. Every one must land under Twin's name, with nothing left in a store of the old name.
         val settings = JSONObject().put("format", SETTINGS_BACKUP_FORMAT)
             .put("prefs", JSONObject()
                 .put("folio", JSONObject().put("fold_open_ms", encodeSettingsValue(480f))
@@ -199,7 +216,7 @@ class SettingsBackupTest {
         assertEquals(480f, prefs("twin").getFloat("fold_open_ms", 0f))
         assertNull(prefs("twin").getString("supporter_code", null))
         assertTrue(prefs("twin_motion").all.isEmpty())
-        assertEquals("TWIN_TEAL", prefs("appearance").getString("accent", null))
+        assertTrue(prefs("appearance").all.isEmpty())
         assertTrue(prefs("folio").all.isEmpty())
         assertTrue(prefs("folio_motion").all.isEmpty())
         val state = JSONObject(prefs("launcher").getString("state", "{}"))

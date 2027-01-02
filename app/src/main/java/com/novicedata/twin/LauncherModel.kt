@@ -36,7 +36,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -140,7 +139,6 @@ data class LauncherState(
     val minPages: Int = 1,
     /** Home pages the person hid in the Page overview, by real page number. They keep their apps; see [HomePages]. */
     val hiddenPages: Set<Int> = emptySet(),
-    val statusStyle: StatusStyle = StatusStyle(),
     val foldEffect: Boolean = true,
     val foldIntensity: Float = 1f,
     /** Fold style: blur only (false) or iPhone Duo — still 1:1 right half plus blur (true). */
@@ -189,20 +187,8 @@ data class LauncherState(
     val unfoldedSeamlessGap: Boolean = true,
     /** The row of suggested apps at the top of Today View. The Suggestions widget and Spotlight have their own switches. */
     val todaySuggestions: Boolean = true,
-    /** Text drawn on the wallpaper: "AUTO" follows the wallpaper, "LIGHT" white, "DARK" dark. */
-    val homeInk: String = "AUTO",
-    /** The status rail's own ink, over Home's: "AUTO" follows [homeInk], "LIGHT" white, "DARK" dark. */
+    /** Automatic follows the wallpaper. The ring can also use white or dark ink. */
     val railInk: String = "AUTO",
-    /** iOS-style tinted materials: Home's glass takes on the wallpaper's color. */
-    val tintedGlass: Boolean = true,
-    /** Wallpaper Tint for glass (Clear ↔ Tinted), 0–1; half is Twin's original tint. Used while [tintedGlass] is on. */
-    val glassTint: Float = .5f,
-    /** Black rounded corners over Home, like the iPhone Duo concept (issue #8). */
-    val roundedCorners: Boolean = false,
-    /** Dock along the bottom on phone-sized screens (the cover) in portrait, instead of on the Side Bar. */
-    val cornerRadius: Float = 40f,
-    /** Frost behind Home's widgets (0 = clear, 1 = solid). The Side Bar's is statusStyle.railGlass. */
-    val widgetGlass: Float = .26f,
     val folderColumns: Int = 0,
     /** Tweaks the user has added from the Tweak Library; only these show in Settings › Tweaks. */
     val installedTweaks: Set<String> = emptySet(),
@@ -214,10 +200,6 @@ data class LauncherState(
     val pageEffect: PageEffect = PageEffect.NONE,
     /** The effect Flipbook's switch turns back on: the last one chosen, so Carousel survives an off and on. */
     val lastPageEffect: PageEffect = PageEffect.CUBE,
-    /** Strength of the thin light outline around widgets and Side Bar capsules (0 = none). */
-    val glassOutline: Float = .16f,
-    /** Darken the wallpaper while Twin's dark appearance is on. */
-    val dimWallpaperDark: Boolean = true,
     /** Tinted icons use the wallpaper's color instead of [iconTint]. */
     val iconTintFromWallpaper: Boolean = false,
     /** Palette colors the app shortcut menu. */
@@ -1097,21 +1079,6 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
     }
 
     fun setStackRotate(value: Boolean) = updateSettings(soon = false) { it.copy(stackRotate = value) }
-    /** The look before the last theme was applied, so Undo can put it back. */
-    var themeUndo: TwinTheme? = null
-        private set
-    /** Applying and undoing a theme go one after another, in the order they were asked, even though each looks up icon packs off the main thread first. */
-    private val themeLock = kotlinx.coroutines.sync.Mutex()
-    fun applyTheme(theme: TwinTheme) {
-        themeUndo = TwinTheme.of(mutable.value, "Previous")
-        viewModelScope.launch { themeLock.withLock { val packs = installedPackNames(); updateSettings(soon = false) { it.withTheme(theme, packs) } } }
-    }
-    fun undoTheme() { themeUndo?.let { previous -> themeUndo = null
-        viewModelScope.launch { themeLock.withLock { val packs = installedPackNames(); updateSettings(soon = false) { it.withTheme(previous, packs) } } } } }
-    /** The icon packs on this phone, asked of Android off the main thread. */
-    private suspend fun installedPackNames() = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        IconPacks.installed(getApplication()).mapTo(mutableSetOf()) { it.packageName }
-    }
     fun setPageStyle(page: Int, style: PageStyle) = updateSettings(soon = false) {
         it.copy(pageStyles = if (style.isDefault) it.pageStyles - page else it.pageStyles + (page to style))
     }
@@ -1191,14 +1158,7 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
     fun setTodaySuggestions(value: Boolean) = updateSettings(soon = false) { it.copy(todaySuggestions = value) }
     fun setTodayUnfolded(value: String) = updateSettings(soon = false) { it.copy(todayUnfolded = value) }
     fun setUnfoldedSeamlessGap(value: Boolean) = updateSettings(soon = false) { it.copy(unfoldedSeamlessGap = value) }
-    fun setHomeInk(value: String) = updateSettings(soon = false) { it.copy(homeInk = value) }
     fun setRailInk(value: String) = updateSettings(soon = false) { it.copy(railInk = value) }
-    fun setTintedGlass(value: Boolean) = updateSettings(soon = false) { it.copy(tintedGlass = value) }
-    /** One slider for both: all the way to Clear turns tinting off. */
-    fun setGlassTint(value: Float) = updateSettings(soon = true) { it.copy(tintedGlass = value > .01f, glassTint = if (value > .01f) value.coerceIn(0f, 1f) else it.glassTint) }
-    fun setRoundedCorners(value: Boolean) = updateSettings(soon = false) { it.copy(roundedCorners = value) }
-    fun setCornerRadius(value: Float) = updateSettings(soon = true) { it.copy(cornerRadius = value.coerceIn(16f, 72f)) }
-    fun setWidgetGlass(value: Float) = updateSettings(soon = true) { it.copy(widgetGlass = value.coerceIn(0f, 1f)) }
     fun setFolderColumns(value: Int) = updateSettings(soon = false) { it.copy(folderColumns = value.takeIf { v -> v in setOf(0, 3, 4) } ?: 0) }
     fun setFolderBackground(value: FolderBackground) = updateSettings(soon = false) { it.copy(folderBackground = value) }
     fun setLabelSize(value: LabelSize) = updateSettings(soon = false) { it.copy(labelSize = value) }
@@ -1208,11 +1168,6 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
     fun setMotionSpeed(value: MotionSpeed) = updateSettings(soon = false) { it.copy(motionSpeed = value) }
     fun setPageEffect(value: PageEffect) = updateSettings(soon = false) { it.withPageEffect(value) }
     fun setPageEffectOn(on: Boolean) = updateSettings(soon = false) { it.withPageEffectOn(on) }
-    fun setGlassOutline(value: Float) = updateSettings(soon = true) { it.copy(glassOutline = value.coerceIn(0f, 1f)) }
-    /** One tap for the whole glass look: widgets and Side Bar together. */
-    fun setGlassPreset(frost: Float) = updateSettings(soon = false) {
-        it.copy(widgetGlass = frost, statusStyle = it.statusStyle.copy(railGlass = frost)) }
-    fun setDimWallpaperDark(value: Boolean) = updateSettings(soon = false) { it.copy(dimWallpaperDark = value) }
     fun setIconTintFromWallpaper(value: Boolean) = updateSettings(soon = false) { it.copy(iconTintFromWallpaper = value) }
     fun setTintNotifications(value: Boolean) = updateSettings(soon = false) { it.copy(tintNotifications = value) }
     fun setDockMagnify(value: Boolean) = updateSettings(soon = false) { it.copy(dockMagnify = value) }
@@ -1421,7 +1376,6 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
     fun setFoldIntensity(value: Float) = updateSettings(soon = true) { it.copy(foldIntensity = value) }
     internal fun setDuet(value: com.novicedata.twin.duet.DuetOptions) = updateSettings(soon = true) { it.copy(duet = value) }
     fun setStayAwakeOnFold(value: Boolean) = updateSettings(soon = false) { it.copy(stayAwakeOnFold = value) }
-    fun setStatusStyle(style: StatusStyle) = updateSettings(soon = true) { it.copy(statusStyle = style) }
     fun setHidden(id: String, hidden: Boolean) = updateSettings(soon = false) { it.copy(hiddenApps = if (hidden) it.hiddenApps + id else it.hiddenApps - id) }
     /** Renames one app everywhere it appears; a blank name puts the name Android reports back. */
     fun setAppIconStyle(id: String, override: AppIconOverride) {
@@ -1600,7 +1554,6 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
             .put("minPages", s.minPages)
             // Only when a page is hidden, so a save from before the Page overview keeps its shape (and an older Twin simply shows every page).
             .also { o -> if (s.hiddenPages.isNotEmpty()) o.put("hiddenPages", JSONArray(s.hiddenPages.sorted())) }
-            .put("statusStyle", s.statusStyle.toJson())
             .put("foldEffect", s.foldEffect).put("foldSnapshot", s.foldSnapshot).put("foldIntensity", s.foldIntensity.toDouble()).put("duet", s.duet.toJson()).put("stayAwakeOnFold", s.stayAwakeOnFold)
             .put("searchCustomUrl", s.searchCustomUrl).put("spotlightHidden", JSONArray(s.spotlightHidden.toList())).put("searchEngine", s.searchEngine)
             .put("iconStyle", s.iconStyle.name).put("iconTint", s.iconTint)
@@ -1613,11 +1566,9 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
             .put("folderColumns", s.folderColumns).put("folderBackground", s.folderBackground.name)
             .put("labelSize", s.labelSize.name).put("motionSpeed", s.motionSpeed.name).put("holdDelay", s.holdDelay.name).put("pageEffect", s.pageEffect.name)
             .put("lastPageEffect", s.lastPageEffect.name)
-            .put("widgetGlass", s.widgetGlass.toDouble()).put("glassOutline", s.glassOutline.toDouble())
             .put("focusModes", focusModesToJson(s.focusModes))
-            .put("activeFocus", s.activeFocus ?: "").put("leftPage", s.leftPage).put("todayUnfolded", s.todayUnfolded).put("unfoldedSeamlessGap", s.unfoldedSeamlessGap).put("todaySuggestions", s.todaySuggestions).put("homeInk", s.homeInk).put("railInk", s.railInk).put("tintedGlass", s.tintedGlass).put("glassTint", s.glassTint.toDouble())
-            .put("roundedCorners", s.roundedCorners).put("cornerRadius", s.cornerRadius.toDouble())
-            .put("dimWallpaperDark", s.dimWallpaperDark).put("iconTintFromWallpaper", s.iconTintFromWallpaper)
+            .put("activeFocus", s.activeFocus ?: "").put("leftPage", s.leftPage).put("todayUnfolded", s.todayUnfolded).put("unfoldedSeamlessGap", s.unfoldedSeamlessGap).put("todaySuggestions", s.todaySuggestions).put("railInk", s.railInk)
+            .put("iconTintFromWallpaper", s.iconTintFromWallpaper)
             .put("tintNotifications", s.tintNotifications).put("dockMagnify", s.dockMagnify).put("appPanels", s.appPanels).put("haptics", s.haptics)
             .put("featureScopes", JSONObject().apply { s.featureScopes.forEach { (id, m) -> put(id, JSONObject(m as Map<*, *>)) } })
             .put("tweakOptions", JSONObject().apply { s.tweakOptions.forEach { (id, m) -> put(id, JSONObject(m as Map<*, *>)) } })
@@ -2107,7 +2058,6 @@ internal fun decodeLauncherState(raw: String, legacyRaw: String?, dockMirror: St
         hiddenApps = j.optJSONArray("hiddenApps")?.let { a -> (0 until a.length()).map(a::getString).toSet() } ?: emptySet(),
         minPages = j.optInt("minPages", 1).coerceIn(1, 20),
         hiddenPages = j.optJSONArray("hiddenPages")?.let { a -> (0 until a.length()).map { a.optInt(it, -1) }.filter { it >= 0 }.toSet() } ?: emptySet(),
-        statusStyle = StatusStyle.fromJson(j.optJSONObject("statusStyle")),
         foldEffect = j.optBoolean("foldEffect", true), foldSnapshot = j.optBoolean("foldSnapshot", false), foldIntensity = j.optDouble("foldIntensity", 1.0).toFloat().coerceIn(.3f, 1.5f), // A save from before Duet had today's fold, which is the Duo style; only a new save carries a choice.
         duet = if (j.has("duet") || j.length() == 0) com.novicedata.twin.duet.DuetOptions.fromJson(j.optJSONObject("duet")) else com.novicedata.twin.duet.DuetOptions(style = com.novicedata.twin.duet.DuetStyles.DUO.id),
         stayAwakeOnFold = j.optBoolean("stayAwakeOnFold", true),
@@ -2142,18 +2092,13 @@ internal fun decodeLauncherState(raw: String, legacyRaw: String?, dockMirror: St
         pageEffect = PageEffect.of(j.optString("pageEffect")),
         // Before 0.6.7.2 this wasn't saved: the effect in use, else the cube.
         lastPageEffect = PageEffect.of(j.optString("lastPageEffect", j.optString("pageEffect"))).takeIf { it != PageEffect.NONE } ?: PageEffect.CUBE,
-        widgetGlass = j.optDouble("widgetGlass", .26).toFloat().coerceIn(0f, 1f), glassOutline = j.optDouble("glassOutline", .16).toFloat().coerceIn(0f, 1f),
         focusModes = focusModesFromJson(j.optJSONArray("focusModes")),
         activeFocus = j.optString("activeFocus").takeIf { it.isNotEmpty() },
         leftPage = j.optString("leftPage", "TODAY").takeIf { it in setOf("TODAY", "DISCOVER", "NONE") } ?: "TODAY",
         todaySuggestions = j.optBoolean("todaySuggestions", true),
         todayUnfolded = j.optString("todayUnfolded", "PAGE").takeIf { it in setOf("PAGE", "BESIDE", "OFF") } ?: "PAGE",
         unfoldedSeamlessGap = j.optBoolean("unfoldedSeamlessGap", true),
-        homeInk = j.optString("homeInk", "AUTO").takeIf { it in setOf("AUTO", "LIGHT", "DARK") } ?: "AUTO",
         railInk = j.optString("railInk", "AUTO").takeIf { it in setOf("AUTO", "LIGHT", "DARK") } ?: "AUTO",
-        tintedGlass = j.optBoolean("tintedGlass", true),
-        glassTint = j.optDouble("glassTint", .5).toFloat().takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: .5f,
-        roundedCorners = j.optBoolean("roundedCorners", false), cornerRadius = j.optDouble("cornerRadius", 40.0).toFloat().coerceIn(16f, 72f), dimWallpaperDark = j.optBoolean("dimWallpaperDark", true),
         iconTintFromWallpaper = j.optBoolean("iconTintFromWallpaper", false),
         tintNotifications = j.optBoolean("tintNotifications", true),
         dockMagnify = j.optBoolean("dockMagnify", false), appPanels = j.optBoolean("appPanels", true), haptics = j.optBoolean("haptics", true),
@@ -2225,9 +2170,6 @@ internal fun decodeLauncherState(raw: String, legacyRaw: String?, dockMirror: St
         .let { st -> if (!j.has("duet") && st.foldEffect) st.copy(installedTweaks = st.installedTweaks + DUET_ID) else st }
 }
 
-/** How strongly glass takes the wallpaper color: none when tinting is off; half the slider is the original .28. */
-val LauncherState.glassTintAmount: Float get() = if (tintedGlass) .56f * glassTint else 0f
-
 /** Remember the last enabled effect so that Flipbook's switch can bring it back. */
 internal fun LauncherState.withPageEffect(value: PageEffect): LauncherState =
     copy(pageEffect = value, lastPageEffect = if (value == PageEffect.NONE) lastPageEffect else value)
@@ -2235,10 +2177,6 @@ internal fun LauncherState.withPageEffect(value: PageEffect): LauncherState =
 /** Flipbook's switch: on brings back the last effect chosen, off is the flat swipe. */
 internal fun LauncherState.withPageEffectOn(on: Boolean): LauncherState =
     copy(pageEffect = if (on) lastPageEffect else PageEffect.NONE)
-
-/** Keep text legible when Android high contrast is enabled. */
-fun LauncherState.withSolidGlass(): LauncherState =
-    copy(widgetGlass = maxOf(widgetGlass, .9f), glassOutline = maxOf(glassOutline, .45f), statusStyle = statusStyle.copy(railGlass = maxOf(statusStyle.railGlass, .9f)))
 
 /**
  * Android counts changes to installed themes and overlays (Samsung's Theme Park among them) in the configuration's

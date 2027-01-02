@@ -123,21 +123,12 @@ internal val Glass: Color
     @Composable get() = LocalDuoPalette.current.glass
 
 @Composable
-fun DuoTheme(dark: Boolean = false, accent: AccentChoice = DuoAppearanceRuntime.accent, content: @Composable () -> Unit) {
-    val palette = if (dark) DarkDuoPalette else LightDuoPalette
-    // Every Twin surface reads its accent from here, so Settings › Accent reaches Home and the sheets
-    // in one place rather than each screen naming a color.
+fun DuoTheme(content: @Composable () -> Unit) {
     // The app's face stands at the same root (27.b.8.11.22): the typography carries it for every call that
     // names a style, and the default text style carries it for every call that names none, so the two agree.
-    CompositionLocalProvider(LocalDuoPalette provides palette, LocalAccent provides TwinAccents.of(accent),
+    CompositionLocalProvider(LocalDuoPalette provides LightDuoPalette,
         androidx.compose.material3.LocalTextStyle provides androidx.compose.ui.text.TextStyle(fontFamily = TwinFonts.Text)) {
-        MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Color(0xFF9BC5D7), onPrimary = Color(0xFF12303D),
-            surface = Color(0xFF17272E), onSurface = palette.ink, secondary = Color(0xFFD1BE98),
-            secondaryContainer = Color(0xFF314852), onSecondaryContainer = palette.ink)
-        else lightColorScheme(primary = Color(0xFF30596D), onPrimary = Color.White,
-            surface = Color(0xFFF4F7F8), onSurface = palette.ink, secondary = Color(0xFF84775F),
-            secondaryContainer = Color(0xFFDCE8ED), onSecondaryContainer = palette.ink),
-            typography = twinTypography(), content = content)
+        MaterialTheme(colorScheme = HomeColors, typography = twinTypography(), content = content)
     }
 }
 
@@ -151,12 +142,6 @@ internal fun LauncherScreen(
     onDiscover: () -> Unit = {}, searchRequests: Int = 0, settingsRequests: Int = 0,
     onLaunchFrom: (AppEntry, android.graphics.Rect?) -> Unit = { app, _ -> onLaunch(app) },
     onGoogleSearch: (android.graphics.Rect?) -> Boolean = { false },
-    appearance: AppearanceState = AppearanceState(),
-    onAppearanceMode: (AppearanceMode) -> Unit = {},
-    onAppearanceAccent: (AccentChoice) -> Unit = {},
-    onAppearanceManual: (String, Double, Double) -> Unit = { _, _, _ -> },
-    onAppearanceDeviceLocation: () -> Unit = {},
-    onAppearanceClear: () -> Unit = {},
     onShadeSetup: () -> Unit = {},
     // The drag, the overlay stands and the edit mode are the activity's since 27.b.8.10.0: the
     // folder panel stands in the activity's stack now, outside this screen, and reads the same
@@ -842,19 +827,16 @@ internal fun LauncherScreen(
             ?.takeIf { it != TwinAction.NONE && sheet.isEmpty() && !homeEdit.active }) { TwinActions.run(launcherActivity, it) }) { ProvideJiggle(homeEdit) {
         val panelWide = androidx.compose.ui.platform.LocalConfiguration.current.fitsRegularHomeLayout()
         val tone = LocalWallpaperTone.current
-        val homeInk = homeInkFor(state.homeInk, tone.prefersDarkText)
+        val homeInk = homeInkFor(tone.prefersDarkText)
         val basePalette = LocalDuoPalette.current
-        val tintAmount = state.glassTintAmount
-        val tinted = if (tintAmount > 0f) remember(basePalette, tone.primary, tintAmount) { basePalette.copy(glass = tintedGlass(basePalette.glass, tone.primary, tintAmount)) } else basePalette
+        val tintAmount = GlassLook.TINT_AMOUNT
+        val tinted = remember(basePalette, tone.primary) { basePalette.copy(glass = tintedGlass(basePalette.glass, tone.primary)) }
         // Android high contrast: nearly solid glass must still contrast with the text on it, so it's dark under white text
-        // and light under dark text (whatever the appearance), keeping a little of the wallpaper tint.
+        // and light under dark text, keeping a little of the wallpaper tint.
         val palette = if (LocalSolidGlass.current) tinted.copy(glass = tintedGlass(
             if (homeInk.dark) TwinColors.LightBackground else TwinColors.SecondaryBackground, tone.primary, tintAmount * .5f)) else tinted
         val homeApps = remember(state.apps, state.hiddenApps) { HomeApps(state.apps.filter { it.id !in state.hiddenApps && it.available }) { onLaunchFrom(it, null) } }
         val removedIcons = remember { RemovedIcons() }
-        // iOS "dark appearance dims wallpaper" and its legibility gradient over the background. They are worked out here, above
-        // everything that draws on the wallpaper, so the ink can be measured as it really looks.
-        val dim by androidx.compose.animation.core.animateFloatAsState(if (state.dimWallpaperDark && appearance.dark) .3f else 0f, label = "wallpaper dim")
         CompositionLocalProvider(LocalOpenMenuId provides overlays.menu, LocalWidgetStacks provides state.widgetStacks, LocalStackRotate provides state.stackRotate, LocalHomeApps provides homeApps,
             LocalHomeInk provides homeInk, LocalRailInk provides railInkFor(state.railInk), LocalDuoPalette provides palette,
             // Remembered so every icon isn't recomposed each time Home recomposes (a new lambda changes the local).
@@ -874,7 +856,7 @@ internal fun LauncherScreen(
                 val panelsOn = FeatureScopes.on(state.featureScopes, "appPanels", state.appPanels, screenFor(panelWide))
                 if (panelsOn && !homeEdit.active) { app: AppEntry -> haptic.perform(TwinHaptic.Open); overlays.panel = app.id } else null
             }) {
-        val backdrops = HomeBackground(copyInHand, launcherActivity.showsWallpaper, nativePager, dim, removedIcons,
+        val backdrops = HomeBackground(copyInHand, launcherActivity.showsWallpaper, nativePager, removedIcons,
             todayBlurAlpha = todayBlur)
         val pagerBackdrop = backdrops.pager
         val homeBackdrop = backdrops.home
@@ -1068,9 +1050,6 @@ internal fun LauncherScreen(
                 onLaunch = onLaunch, overlays = overlays, customizationPage = customizationPage,
                 onCustomizationPageChange = { customizationPage = it }, pager = pager, homePages = homePages,
                 wide = wide, layoutScreen = layoutScreen, isDefaultHome = isDefaultHome,
-                appearance = appearance, onAppearanceMode = onAppearanceMode,
-                onAppearanceAccent = onAppearanceAccent, onAppearanceManual = onAppearanceManual,
-                onAppearanceDeviceLocation = onAppearanceDeviceLocation, onAppearanceClear = onAppearanceClear,
                 onShadeSetup = onShadeSetup, onMakeDefault = onMakeDefault,
                 widgets = widgets, launcherActivity = launcherActivity)
             // The widget's hold menu: a popover beside the widget, not a sheet (WidgetContextMenu).

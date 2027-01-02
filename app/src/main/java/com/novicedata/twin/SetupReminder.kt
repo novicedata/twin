@@ -92,10 +92,9 @@ internal fun SetupReminderCard(isDefaultHome: Boolean, blocked: Boolean, onMakeD
     LaunchedEffect(left) { show = SetupReminder.shouldShow(context, left) }
     val visible = show && !blocked
     androidx.activity.compose.BackHandler(visible) { show = false; SetupReminder.snooze(context, SetupReminder.CONTINUE_MS) }
-    val dark = LocalDuoPalette.current.dark
-    val background = if (dark) TwinColors.SecondaryBackground else TwinColors.LightBackground
-    val primary = if (dark) Color.White else Color.Black
-    val secondary = if (dark) TwinColors.SecondaryLabelOnDark else TwinColors.SecondaryLabelOnLight
+    val background = TwinColors.LightBackground
+    val primary = Color.Black
+    val secondary = TwinColors.SecondaryLabelOnLight
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         AnimatedVisibility(visible,
             enter = slideInVertically(TwinMotion.spring(TwinMotion.Settle)) { it } + fadeIn(),

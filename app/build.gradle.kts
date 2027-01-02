@@ -37,7 +37,7 @@ val releaseStoreFile = releaseSigningValues["FOLIO_RELEASE_STORE_FILE"]?.let { c
     }
 }
 
-val twinVersion = "1.0.25"
+val twinVersion = "1.0.26"
 
 // Decode the launcher icon foreground (a raster render) from its base64 text source.
 // The GitHub connector only pushes text, so the PNG lives as .b64 in src/main/icon-src and is decoded

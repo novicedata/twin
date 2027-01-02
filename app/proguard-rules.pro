@@ -7,20 +7,12 @@
 # Layout and backup persistence use org.json with explicit keys, so there are no model classes
 # that require broad reflection or serialization keep rules.
 
-# The root hinge helper (ADR 0012) is only ever started by name, as `app_process ... com.mccal.folio.RootHingeHelper`, from the
-# installed APK, so nothing in the app refers to it and R8 would remove it.
--keep class com.mccal.folio.RootHingeHelper { public static void main(java.lang.String[]); }
-
-# Each of these returns a LauncherState.copy(...), and a copy passes every field (about 150 registers in one range). They
-# have one caller, MainActivity's setContent lambda, and R8 inlined all three there; on 27 Oct 2026 the copies stopped
-# sharing registers and that lambda needed 307 (over 256, where R8 has written broken moves; tools/check-dex-registers.py).
-# Kept out of line, each copy stays in a method of its own. Renaming and removal stay allowed.
--keepclassmembers,allowobfuscation,allowshrinking class com.mccal.folio.FocusPages {
-    com.mccal.folio.LauncherState effective(com.mccal.folio.LauncherState);
+# LauncherState.copy(...) passes every field in a large register range. When R8 inlined these copies
+# into MainActivity's setContent lambda on 27 Oct 2026, it needed 307 registers and produced broken moves
+# (tools/check-dex-registers.py). Keep each copy in its own method while allowing renaming and removal.
+-keepclassmembers,allowobfuscation,allowshrinking class com.novicedata.twin.FocusPages {
+    com.novicedata.twin.LauncherState effective(com.novicedata.twin.LauncherState);
 }
--keepclassmembers,allowobfuscation,allowshrinking class com.mccal.folio.SafeMode {
-    com.mccal.folio.LauncherState effective(com.mccal.folio.LauncherState);
-}
--keepclassmembers,allowobfuscation,allowshrinking class com.mccal.folio.LauncherModelKt {
-    com.mccal.folio.LauncherState withSolidGlass(com.mccal.folio.LauncherState);
+-keepclassmembers,allowobfuscation,allowshrinking class com.novicedata.twin.LauncherModelKt {
+    com.novicedata.twin.LauncherState withSolidGlass(com.novicedata.twin.LauncherState);
 }

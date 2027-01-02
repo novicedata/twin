@@ -1,0 +1,825 @@
+package com.novicedata.twin
+
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.android.awaitFrame
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import androidx.lifecycle.repeatOnLifecycle
+import android.app.role.RoleManager
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.imeAnimationTarget
+import androidx.compose.foundation.layout.isImeVisible
+import android.app.WallpaperManager
+import android.content.ComponentName
+import android.content.Intent
+import android.net.Uri
+import android.content.pm.LauncherApps
+import android.os.Bundle
+import android.os.UserManager
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.layer.drawLayer
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.SystemBarStyle
+import androidx.activity.viewModels
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.res.stringResource
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.doOnPreDraw
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
+/** Elapsed time includes binder waits. No timer, sampling loop or per-frame logging. */
+internal inline fun <T> homeReturnStep(step: String, work: () -> T): T {
+    val start = android.os.SystemClock.elapsedRealtime()
+    try {
+        return work()
+    } finally {
+        android.util.Log.i("TwinHomeReturn", "$step ${android.os.SystemClock.elapsedRealtime() - start}ms")
+    }
+}
+
+class MainActivity : ComponentActivity() {
+    private val model: LauncherModel by viewModels()
+    private lateinit var widgets: WidgetController
+    internal lateinit var backups: BackupController
+        private set
+    private val homeRequests = mutableIntStateOf(0)
+    /** True when the Home press that made [homeRequests] count up found Twin already in front, with no overlay of its own open. */
+    private val homeFromFront = mutableStateOf(false)
+    /** Set when Twin stops (an app is in front) and cleared once it is back in front; a Home press while it is false is a press on Home. */
+    private var stoppedSinceHome = true
+    private val homeReturn = HomeReturnLaunch()
+    private val searchRequests = mutableIntStateOf(0)
+    /** Opened from Android Settings (Home app gear / "Additional settings in the app"). */
+    private val settingsRequests = mutableIntStateOf(0)
+    /** The requests Home has acted on, so one that already opened Settings doesn't open it again when Home draws anew. */
+    internal val settingsRequestsSeen = RequestLatch()
+    private val defaultHome = mutableStateOf(false)
+    private val showFirstRun = mutableStateOf(false)
+    private lateinit var setupExperience: SetupExperience
+    private lateinit var status: DeviceStatusMonitor
+    private var openingDiscover = false
+    private var shadeSetupDialog: android.app.AlertDialog? = null
+    private var returningFromShadeSettings = false
+    private var shadeSetupOwnsExternalUi = false
+    private var recreatingShadeSetup = false
+    // The gestures dialog is up: the setup reminder card holds back until it's gone.
+    private val shadeSetupUp = mutableStateOf(false)
+    private var badgesGateOpen = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // The wallpaper theme must be chosen before the window exists (switching to it starts the screen again).
+        // A copy of that wallpaper kept on disk is drawn by Twin instead, so the window is built opaque for it:
+        // the original showing through as well would double the picture.
+        if (!wallpaperCopyKept(this)) setTheme(R.style.Theme_Duo_Wallpaper)
+        intent.dropUnreadableExtras() // an extra from another app that Twin cannot unpack must not crash Home
+        super.onCreate(savedInstanceState)
+        TwinMotion.initialize(this)
+        setupExperience = SetupExperience(this)
+        Installs.start(this); NewApps.load(this)
+        badgesGateOpen = FeatureGate.BADGES_WHEN_OPENED.isOpen(this)
+        FocusScheduler.run(this)
+        // Focus triggers (folding, charging, headphones): listen only while some Focus uses one.
+        // Gated (FeatureGate.FOCUS_TRIGGERS): a phone the feature is shut for never registers a listener.
+        if (FeatureGate.FOCUS_TRIGGERS.isOpen(this)) lifecycleScope.launch {
+            model.state.map { st -> st.focusModes.any { it.triggers.any } }.distinctUntilChanged().collectLatest { listening ->
+                if (listening) focusSignals(this@MainActivity).collect { model.onFocusSignals(it) }
+            }
+        }
+        // USER_PRESENT is a protected system broadcast delivered to runtime receivers.
+        showFirstRun.value = setupExperience.entryDecision(SetupExperience.hadLauncherState(this)) ==
+            SetupEntryDecision.SHOW
+        returningFromShadeSettings = savedInstanceState?.getBoolean(SHADE_SETTINGS_PENDING) == true
+        val restoreShadeDialog = savedInstanceState?.getBoolean(SHADE_DIALOG_VISIBLE) == true
+        enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+        widgets = WidgetController(this, model) { active ->
+            LiveDiscover.setExternalResultPending(this, "main", "widget-setup", active)
+        }.also { it.restore(savedInstanceState) }
+        backups = BackupController(this, model, widgets) { active ->
+            LiveDiscover.setExternalResultPending(this, "main", "layout-backup", active)
+        }.also { it.restore(savedInstanceState != null) }
+        status = DeviceStatusMonitor(this).also { lifecycle.addObserver(it) }
+        lifecycle.addObserver(TriggerSignals.Observer(this))
+        updateDefaultHome()
+        if (savedInstanceState == null && intent.getStringExtra("duo_destination") == "search") searchRequests.intValue++
+        if (savedInstanceState == null && opensSettings(intent, defaultHome.value)) {
+            settingsRequests.intValue++
+        }
+        intent.removeExtra("duo_destination")
+        setContent {
+            val savedState = model.state.collectAsStateWithLifecycle().value
+            // Home is fully drawn once its own apps are in; at a start they come ahead of the rest.
+            androidx.activity.compose.ReportDrawnWhen { savedState.homeReady }
+            val solidGlass = rememberSystemHighContrast()
+            val state = FocusPages.effective(savedState)
+            val unreported = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<java.io.File?>(null) }
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                unreported.value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Diagnostics.unaskedFailure(this@MainActivity) }
+            }
+            val reportScope = androidx.compose.runtime.rememberCoroutineScope()
+            if (unreported.value != null) AlertDialog(
+                onDismissRequest = { unreported.value?.let { Diagnostics.markAsked(this@MainActivity, it) }; unreported.value = null },
+                title = { androidx.compose.material3.Text(stringResource(R.string.twin_closed_unexpectedly)) },
+                text = { androidx.compose.material3.Text(stringResource(R.string.send_a_report_to_help_fix_it)) },
+                confirmButton = { androidx.compose.material3.TextButton(onClick = {
+                    val report = unreported.value
+                    unreported.value = null
+                    reportScope.launch {
+                        if (Diagnostics.send(this@MainActivity, email = true)) report?.let { Diagnostics.markAsked(this@MainActivity, it) }
+                        else TwinNotice.show(this@MainActivity, getString(R.string.the_report_couldn_t_be_opened))
+                    }
+                }) { androidx.compose.material3.Text(stringResource(R.string.send_report)) } },
+                dismissButton = { androidx.compose.material3.TextButton(onClick = {
+                    unreported.value?.let { Diagnostics.markAsked(this@MainActivity, it) }; unreported.value = null
+                }) { androidx.compose.material3.Text(stringResource(R.string.not_now)) } })
+            val deviceStatus = status.state.collectAsStateWithLifecycle().value
+            // Twin shows its own status in the rail, so hide Android's status bar on Home (it
+            // stays in apps, and a swipe from the very top edge reveals it briefly).
+            androidx.compose.runtime.LaunchedEffect(state.verticalStatus) {
+                androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+                    systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    if (state.verticalStatus) hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+                    else show(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+                }
+            }
+            // The reminder needs only the visibility edge. The layers below read the
+            // actual level directly, without copying each tick back into composition.
+            val folderField by androidx.compose.runtime.remember {
+                androidx.compose.runtime.derivedStateOf { FolderBlur.level(this@MainActivity) > 0f }
+            }
+            val overlayOpen = spotlightVisible.value || LauncherSheets.isOpen(this@MainActivity)
+            MotionSpeed.current = state.motionSpeed
+            // The trail for bug reports: what was open, and a heartbeat while Home is showing.
+            val overlayName = listOfNotNull(getString(R.string.spotlight).takeIf { spotlightVisible.value },
+                "sheet".takeIf { LauncherSheets.isOpen(this@MainActivity) })
+                .joinToString(" + ").ifEmpty { null }
+            androidx.compose.runtime.LaunchedEffect(overlayName) { Diagnostics.event(overlayName?.let { "Open: $it" } ?: getString(R.string.nothing_open_over_home)) }
+            val regular = androidx.compose.ui.platform.LocalConfiguration.current.fitsRegularHomeLayout()
+            androidx.compose.runtime.LaunchedEffect(regular) { Diagnostics.event(if (regular) getString(R.string.unfolded_layout) else getString(R.string.folded_layout)) }
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+                    while (true) { kotlinx.coroutines.delay(30_000); Diagnostics.checkpoint(this@MainActivity, visible = true) }
+                }
+            }
+            val blurOpen = LauncherSheets.isOpen(this@MainActivity)
+            val overlayProgress by rememberSettlingProgress(if (blurOpen) 1f else 0f,
+                MotionSpeed.spring(.86f, androidx.compose.animation.core.Spring.StiffnessMediumLow))
+            // A back swipe that closed Spotlight or a panel keeps its preview until the close ends; the next one starts clean (MO7).
+            val overlayShowing = spotlightVisible.value
+            androidx.compose.runtime.LaunchedEffect(overlayShowing) { if (overlayShowing) OverlayBack.swipe.snapTo(0f) }
+            // Sheets can use a cached wallpaper. A Home folder always needs the scene.
+            val wallpaperField = rememberWallpaperField()
+            val backdropBlurPx = with(androidx.compose.ui.platform.LocalDensity.current) {
+                WallpaperFrost.liveRadius(wallpaperField != null, 32.dp.toPx())
+            }
+            val backdropBlur = androidx.compose.runtime.remember(backdropBlurPx) {
+                if (backdropBlurPx < 2f) return@remember null
+                androidx.compose.ui.graphics.BlurEffect(backdropBlurPx, backdropBlurPx, androidx.compose.ui.graphics.TileMode.Clamp)
+            }
+            // Category folders retain their progressive fallback when no copy is available.
+            val folderBackdropBlur = androidx.compose.runtime.remember(backdropBlurPx) {
+                if (backdropBlurPx < 2f) return@remember null
+                val px = FolderBackdrop.fieldBlurPx(backdropBlurPx)
+                androidx.compose.ui.graphics.BlurEffect(px, px, androidx.compose.ui.graphics.TileMode.Clamp)
+            }
+            val windowSize = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
+            val fieldRadius = WallpaperFrost.sceneRadiusPx(
+                minOf(windowSize.width, windowSize.height) / FOLDER_FIELD_SCALE, 1f,
+                glass = state.folderBackground == FolderBackground.GLASS,
+                blurredHome = wallpaperField?.onHome == true)
+            val homeFolderBackdropBlur = androidx.compose.runtime.remember(fieldRadius) {
+                if (fieldRadius <= 0f) null
+                else androidx.compose.ui.graphics.BlurEffect(fieldRadius, fieldRadius, androidx.compose.ui.graphics.TileMode.Clamp)
+            }
+            // Which of the folder field's blurs stands while its share is the only one over Home: the level's own
+            // share of the radius as it rises (27.b.8.7.97) and as it leaves (27.b.8.7.96), the struck fixed
+            // effect itself once the share stands whole. Home's own folder reads the fixed effect itself since
+            // 27.b.8.10.6 (see the layer below); this drive is the category folder's share now.
+            val folderFieldBlur = androidx.compose.runtime.remember { FolderFieldBlur() }
+            val homeLayer = androidx.compose.ui.graphics.rememberGraphicsLayer()
+            DuoTheme { val notificationItems = IslandListenerService.notifications.collectAsStateWithLifecycle().value
+            // Progress ticks for every install session on the phone. Kept as a State that nothing here reads, so a tick
+            // reaches only the icons that are installing (see LocalInstallProgress) instead of recomposing all of Home.
+            val installProgress = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(emptyMap<String, Float>()) }
+            // Only while Twin is on screen (STARTED), as collectAsStateWithLifecycle was: a tick the UI can't draw costs nothing.
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                    Installs.active.collect { sessions -> installProgress.value = sessions.values.associate { it.packageName to it.progress } }
+                }
+            }
+            val newApps = NewApps.packages.collectAsStateWithLifecycle().value
+            // The Discover host is a not-touchable window stacked above the keyboard; Android drops every key
+            // tap "due to occlusion" while it exists. Remove it whenever a keyboard can be up.
+            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+            val imeUp = WindowInsets.isImeVisible ||
+                WindowInsets.imeAnimationTarget.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
+            val typing = spotlightVisible.value || imeUp
+            androidx.compose.runtime.DisposableEffect(typing) {
+                if (typing) LiveDiscover.setExternalResultPending(this@MainActivity, "main", "keyboard", true)
+                onDispose { if (typing) LiveDiscover.setExternalResultPending(this@MainActivity, "main", "keyboard", false) }
+            }
+            val clearedBadges = BadgeClears.cleared.collectAsStateWithLifecycle().value
+            // Samsung's badge warehouse (27.b.8.11.47): an app's own total unread, read where One UI
+            // reads it, so a badge can say what the app says instead of what is still sitting in
+            // the shade. The watcher lives while Home does; the warehouse is re-read when it
+            // changes, when the shade changes, and whenever Home comes back to the front.
+            androidx.compose.runtime.DisposableEffect(Unit) {
+                SamsungBadges.start(this@MainActivity)
+                onDispose { SamsungBadges.stop(this@MainActivity) }
+            }
+            androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { SamsungBadges.refresh(this@MainActivity); onPauseOrDispose {} }
+            androidx.compose.runtime.LaunchedEffect(notificationItems) { SamsungBadges.refresh(this@MainActivity) }
+            val providerCounts = SamsungBadges.counts.collectAsStateWithLifecycle().value
+            val providerCleared = SamsungBadges.cleared.collectAsStateWithLifecycle().value
+            // Recent-app dots (Beta): refreshed every minute while Home is showing.
+            val recentPackages by androidx.compose.runtime.produceState(emptySet<String>(), state.dockRecentDots) {
+                if (!state.dockRecentDots) { value = emptySet(); return@produceState }
+                lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+                    while (true) {
+                        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { RecentUse.packages(this@MainActivity) }
+                        kotlinx.coroutines.delay(60_000)
+                    }
+                }
+            }
+            val iconsAreDark by androidx.compose.runtime.produceState<Boolean?>(null, state.apps) {
+                value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    iconsMostlyDark(state.apps.filter { LiveIcons.kind(this@MainActivity, it.packageName) == null && it.shortcutId == null }.map { it.icon })
+                }
+            }
+            val postedTallies = androidx.compose.runtime.remember(notificationItems, clearedBadges) { BadgeClears.tallies(notificationItems, clearedBadges) }
+            val postedBadges = androidx.compose.runtime.remember(postedTallies) { postedTallies.mapValues { it.value.count } }
+            // A warehouse count replaces the tally for its package (SamsungBadges.mergeCounts); a
+            // package the warehouse says nothing about keeps its tally, and a count it holds is
+            // exact, so its key never shows a dot.
+            val mergedBadges = androidx.compose.runtime.remember(postedBadges, providerCounts, providerCleared) {
+                SamsungBadges.mergeCounts(postedBadges, providerCounts, providerCleared)
+            }
+            val badgeDots = androidx.compose.runtime.remember(postedTallies, providerCounts) {
+                SamsungBadges.mergeDots(postedTallies.filterValues { !it.exact }.keys, providerCounts)
+            }
+            // Clear Badges When Opened: the counts already seen are hidden, and a seen count follows its app down when
+            // notifications go away elsewhere. Nothing of this runs while the switch is off or the gate is shut.
+            val clearsBadgesWhenOpened = clearsBadgesWhenOpened(state.badgesWhenOpened)
+            val seenBadges = if (clearsBadgesWhenOpened) state.badgesSeen else emptyMap()
+            val badgeCounts = androidx.compose.runtime.remember(mergedBadges, seenBadges) { BadgesWhenOpened.visible(mergedBadges, seenBadges) }
+            if (clearsBadgesWhenOpened) androidx.compose.runtime.LaunchedEffect(mergedBadges) { model.trimBadgesSeen(mergedBadges) }
+            androidx.compose.runtime.SideEffect { latestNotifications = notificationItems }
+            val wallpaperTone = rememberWallpaperTone()
+            val spotlightProgress by rememberSettlingProgress(if (spotlightVisible.value) 1f else 0f,
+                if (spotlightVisible.value) spotlightOpenSpring()
+                else MotionSpeed.spring(.86f, androidx.compose.animation.core.Spring.StiffnessMediumLow))
+            val iconTint = if (state.iconTintFromWallpaper) wallpaperIconTint(wallpaperTone)?.toLong()?.and(0xFFFFFFFFL) ?: state.iconTint else state.iconTint
+            val folderEditing = rememberGateOpen(FeatureGate.FOLDER_EDITING)
+            val librarySearch = androidx.compose.runtime.remember(homeRequests.intValue) { LibrarySearchLayer() }
+            androidx.compose.runtime.CompositionLocalProvider(
+                LocalLibrarySearch provides librarySearch,
+                LocalWallpaperTone provides wallpaperTone,
+                LocalWallpaperField provides wallpaperField,
+                LocalGlassLook provides (if (solidGlass) GlassLook.HIGH_CONTRAST else GlassLook.CLASSIC),
+                LocalSolidGlass provides solidGlass,
+                LocalFolderLook provides FolderLook(state.folderColumns, state.folderBackground,
+                    if (folderEditing) state.folderSizes else emptyMap()),
+                LocalLabelSize provides state.labelSize,
+                LocalDeviceStatus provides deviceStatus,
+                LocalHinge provides rememberHinge(this@MainActivity),
+                // Tablets and desktop windows draw Twin proportionally larger instead of a phone-sized layout lost in a
+                // big window; phones and foldables stay at exactly the system density (see uiScale).
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.platform.LocalDensity.current.let { d ->
+                    val config = androidx.compose.ui.platform.LocalConfiguration.current
+                    val scale = uiScale(config.screenWidthDp.toFloat(), config.screenHeightDp.toFloat(), config.classScale)
+                    if (scale == 1f) d else androidx.compose.ui.unit.Density(d.density * scale, d.fontScale)
+                },
+                LocalTintOptions provides tintOptionsFor(state, androidx.compose.ui.platform.LocalConfiguration.current.fitsRegularHomeLayout()),
+                androidx.compose.ui.platform.LocalHapticFeedback provides (if (state.haptics) androidx.compose.ui.platform.LocalHapticFeedback.current else NoHaptics),
+                LocalIconLook provides IconLook(state.iconStyle, androidx.compose.ui.graphics.Color(iconTint), state.iconShape, state.iconPack, state.badgeStyle, state.badgeColor, state.liveIcons, state.liveIconLook, state.badgeLook, state.badgeSize),
+                LocalFocusLock provides FocusPages.lock(savedState),
+                LocalAppIconStyles provides state.appIconStyles,
+                LocalIconsAreDark provides iconsAreDark,
+                LocalRecentPackages provides recentPackages,
+                LocalBadgeCounts provides badgeCounts, LocalBadgeDots provides badgeDots, LocalInstallProgress provides installProgress, LocalNewApps provides newApps, LocalFolderColors provides state.folderColors) { FoldTransitionHost(FeatureScopes.on(state.featureScopes, DUET_ID, state.foldEffect,
+                    screenFor(androidx.compose.ui.platform.LocalConfiguration.current.fitsRegularHomeLayout())), state.foldIntensity, state.stayAwakeOnFold,
+                    state.foldSnapshot, state.haptics,
+                    when {
+                        wallpaperField?.onHome == true -> state.duet.resolved().copy(frost = 0f)
+                        else -> state.duet.resolved()
+                    }, state.duet.plays) {
+                // Home's drag, its overlay stands and its edit mode live here, ahead of the blurred
+                // box, since 27.b.8.10.0: the folder panel stands in this stack now, outside the
+                // screen, and works by the same three lives — the screen inside the box takes them
+                // as parameters, and the panel's host below the box takes them directly, which is
+                // why they stand where both can read them (27.b.8.10.2: at the first strike they
+                // stood inside the box's own content, where the host below could not see them, and
+                // the build stopped on the host's reads). Spotlight's open closes the folder
+                // through the same stands (see openSpotlight).
+                val homeDrag = androidx.compose.runtime.remember { HomeDragState() }
+                val homeOverlays = rememberHomeOverlays()
+                val homeEditMode = androidx.compose.runtime.remember { HomeEditMode() }
+                androidx.compose.runtime.SideEffect { closeFolderPanel = { homeOverlays.folder = null } }
+                // The folder reuses this same wallpaper beneath the recorded icons
+                // and widgets. Only the small scene receives the extra folder blur.
+                val bakedHome = wallpaperField?.folderUnderlay
+                if (bakedHome != null) DuneWallpaper(androidx.compose.ui.Modifier.foldMotionWallpaper())
+                val showFolderField = !solidGlass && FolderBlur.isHome(this@MainActivity) && homeFolderBackdropBlur != null &&
+                    !LauncherPages.isOpen(this@MainActivity) && SettingsPeek.value == null
+                val folderGround = if (showFolderField && state.folderBackground == FolderBackground.GLASS)
+                    rememberLayerBackdrop() else null
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()
+                    .graphicsLayer {
+                    val p = overlayProgress
+                    renderEffect = if (backdropBlurPx >= 2f && !LauncherPages.isOpen(this@MainActivity) && SettingsPeek.value == null)
+                        (if (p > .02f) backdropBlur
+                        else if (folderBackdropBlur == null || FolderBlur.isHome(this@MainActivity)) null
+                        else folderFieldBlur.effect(FolderBlur.level(this@MainActivity), backdropBlurPx, folderBackdropBlur))
+                    else null
+                }
+                    // Home is recorded into a layer of its own so a panel can take its picture; the effect above sits outside it.
+                    .then(if (backdropBlurPx >= 2f || showFolderField) androidx.compose.ui.Modifier.drawWithContent {
+                        PerfCounters.noteHomeRecord()
+                        homeLayer.record { this@drawWithContent.drawContent() }
+                        drawLayer(homeLayer)
+                    } else androidx.compose.ui.Modifier)) {
+                LauncherScreen(state, model, widgets, homeRequests.intValue, homeFromFront = homeFromFront.value,
+                    onLaunch = { launchApp(it) }, onMakeDefault = ::makeDefault, onAppInfo = ::appInfo,
+                    isDefaultHome = defaultHome.value, deviceStatus = deviceStatus, onStatusMode = ::setStatusMode,
+                    onDiscover = ::openDiscover, searchRequests = searchRequests.intValue, settingsRequests = settingsRequests.intValue,
+                    onLaunchFrom = ::launchApp, onGoogleSearch = ::openGoogleSearch,
+                    onShadeSetup = ::showShadeSetup,
+                    drag = homeDrag, overlays = homeOverlays, homeEdit = homeEditMode)
+                }
+                librarySearch.Render()
+                // Only sheets and top panels use an opaque wallpaper replacement.
+                if (wallpaperField != null && !solidGlass && !LauncherPages.isOpen(this@MainActivity) && SettingsPeek.value == null) {
+                    val fieldShown by androidx.compose.runtime.remember {
+                        androidx.compose.runtime.derivedStateOf { overlayProgress > .001f }
+                    }
+                    if (fieldShown) WallpaperFieldImage(wallpaperField.image) { overlayProgress }
+                }
+                // The card samples the full-strength field before its animated
+                // opacity and tint. Even an early capture gets the settled colors.
+                if (FolderBlur.isOpen(this@MainActivity)) Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                    if (showFolderField) HomeFolderFieldCopy(homeLayer, homeFolderBackdropBlur, bakedHome, folderGround,
+                        alpha = { if (overlayProgress > .02f) 0f
+                            else FolderBlur.homeAlpha(this@MainActivity, solidGlass) })
+                    Box(androidx.compose.ui.Modifier.fillMaxSize()
+                        .graphicsLayer {
+                            compositingStrategy = CompositingStrategy.ModulateAlpha
+                            alpha = FolderBlur.level(this@MainActivity)
+                        }
+                        .background(if (folderGround != null) FolderGlass.FIELD_TINT else FolderBackdrop.scrim(solidGlass)))
+                }
+                // The open folder's panel stands here (27.b.8.10.0), over the dim: in this window,
+                // in this stack, where it samples the ground Home posts itself and its glass stands
+                // from the first frame of the grow. Until this build the panel stood in its own
+                // Dialog window over this stack, where no backdrop can be sampled, and a split
+                // layer stood at this place instead, laying the panel's fill alone as true glass
+                // while the panel stood settled (27.b.8.8.5) — the gate, the layer and the lift
+                // are gone with the window. The panel takes the touches here, as it took them in
+                // its window; the dim under it takes none, as it never did.
+                HomeFolderOverlay(overlays = homeOverlays,
+                    appsById = androidx.compose.runtime.remember(state.apps) { state.apps.associateBy { it.id } },
+                    state = state, model = model, homePages = state.homePages, drag = homeDrag,
+                    folderEditing = folderEditing,
+                    focusLock = LocalFocusLock.current, focus = androidx.compose.ui.platform.LocalFocusManager.current,
+                    keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current,
+                    haptic = androidx.compose.ui.platform.LocalHapticFeedback.current, homeEdit = homeEditMode,
+                    homeView = androidx.compose.ui.platform.LocalView.current, folderGround = folderGround,
+                    onLaunchFrom = ::launchApp)
+                // Home stays portrait on the cover screen (FoldAvoidance.kt).
+                CoverPortraitLock(false)
+                // One prompt at a time: the card also waits while the gestures dialog is up, and comes back when it closes.
+                SetupReminderCard(defaultHome.value, blocked = overlayOpen || folderField || showFirstRun.value || !defaultHome.value || shadeSetupUp.value, onMakeDefault = ::makeDefault,
+                    onShadeSetup = ::showShadeSetup) { SettingsLink.page = CustomizationPage.PERMISSIONS; settingsRequests.intValue++ }
+                SpotlightOverlay(spotlightVisible.value, { OverlayBack.shown(spotlightProgress, OverlayBack.swipe.value) }, state, onClose = { spotlightVisible.value = false },
+                    onLaunch = { launchApp(it) },
+                    // A Twin setting found in Spotlight: Settings opens on its page and scrolls to the row, as a result in Settings search does.
+                    onOpenTwinSetting = { page, row -> SettingsFocus.label = row; SettingsLink.page = page; settingsRequests.intValue++ },
+                    onAddToHome = { app ->
+                        // Stays open, so more can be added; the row turns into "On Home" by itself.
+                        model.setPinned(app.id, true)
+                        TwinNotice.show(this@MainActivity, getString(R.string.added_to_home, app.label))
+                    })
+            } } }
+        }
+        FoldRenderExperiment.attach(this)
+        // Reassert the token after recreation (and after process restoration, where the
+        // in-memory owner set is empty) before any external UI can uncover Discover.
+        if (returningFromShadeSettings || restoreShadeDialog) ownShadeSetupExternally()
+        if (restoreShadeDialog || (savedInstanceState == null && intent.getStringExtra("duo_destination") == "shade_setup")) window.decorView.post { if (!isFinishing && !isDestroyed) showShadeSetup() }
+    }
+
+    private var startWork: Job? = null
+    private var resumeWork: Job? = null
+    private var listeningForWidgets = false
+
+    override fun onRestart() = homeReturnStep("restart") {
+        super.onRestart()
+        homeReturn.begin()
+        // The monitor has already received ON_STOP. Reattach it after the first
+        // frames so network, telephony and battery IPC do not delay input.
+        lifecycle.removeObserver(status)
+    }
+
+    override fun onStart() = homeReturnStep("start") {
+        super.onStart()
+        // startListening applies pending RemoteViews to live views on the calling thread.
+        // Keep it on main, after two frame opportunities, and pair it with this start only.
+        startWork = lifecycleScope.launch {
+            homeReturnStep("firstFrame") { awaitFrame() }
+            homeReturnStep("secondFrame") { awaitFrame() }
+            // addObserver is idempotent on cold start, where we want status immediately.
+            lifecycle.addObserver(status)
+            homeReturnStep("thirdFrame") { awaitFrame() }
+            homeReturnStep("widgetHost") { widgets.host.startListening() }
+            listeningForWidgets = true
+            Diagnostics.event("Widgets listening") // english-only
+        }
+    }
+
+    override fun onStop() {
+        homeReturn.cancel()
+        stoppedSinceHome = true
+        closeOverlays() // never come back to a blurred Home
+        startWork?.cancel()
+        if (listeningForWidgets) {
+            widgets.host.stopListening()
+            listeningForWidgets = false
+            Diagnostics.event("Widgets stopped listening (Home stopped)") // english-only
+        }
+        model.flushPending()
+        super.onStop()
+    }
+    override fun onDestroy() {
+        LauncherSheets.closeAllOf(this); LauncherPages.closeAllOf(this) // an entry left by a window that never closed cannot outlive its screen
+        recreatingShadeSetup = isChangingConfigurations
+        shadeSetupDialog?.dismiss()
+        if (!isChangingConfigurations) releaseShadeSetupOwnership()
+        super.onDestroy()
+    }
+    override fun onPause() {
+        resumeWork?.cancel()
+        homeReturn.cancel()
+        super.onPause()
+        TwinForeground.visible.value = false
+        Diagnostics.event(getString(R.string.home_hidden))
+        Diagnostics.checkpoint(this, visible = false)
+    }
+    override fun onPostResume() = homeReturnStep("postResume") {
+        super.onPostResume()
+        homeReturn.resumed(hasWindowFocus())
+    }
+
+    override fun onResume() = homeReturnStep<Unit>("resume") {
+        super.onResume()
+        stoppedSinceHome = false
+        TwinForeground.visible.value = true
+        Diagnostics.event("Home shown (${Diagnostics.screenSize(this)})")
+        widgets.refreshReport()
+        homeReturnStep("checkpoint") { Diagnostics.checkpoint(this, visible = true) }
+        TwinActions.home = java.lang.ref.WeakReference(this)
+        resumeWork = lifecycleScope.launch {
+            launch { model.syncFocus() }
+            defaultHome.value = withContext(Dispatchers.IO) {
+                homeReturnStep("homeRole.io") { holdsHomeRole() }
+            }
+        }
+        if (SpotlightRequest.consume()) openSpotlight()
+        if (returningFromShadeSettings) {
+            returningFromShadeSettings = false
+            releaseShadeSetupOwnership()
+        }
+        val discover = DiscoverSession.host.get()
+        if (discover != null) window.decorView.doOnPreDraw {
+            it.postOnAnimation { if (DiscoverSession.host.get() === discover) DiscoverSession.dismiss() }
+        }
+        homeReturnStep("scheduleApps") { model.refresh() }
+        window.decorView.post {
+            if (!isFinishing && !isDestroyed && !LiveDiscover.viewport.isEmpty)
+                homeReturnStep("discover") { LiveDiscover.prepare(this, LiveDiscover.viewport, LiveDiscover.pageWidth) }
+        }
+    }
+
+
+    /**
+     * Closes the open folder panel, registered by the composition that holds the overlay stands
+     * (27.b.8.10.0): the panel stands in this activity's stack now, and the one caller outside
+     * that composition — opening Spotlight — closes the folder through this, the way the folder
+     * and Spotlight never stand together.
+     */
+    private var closeFolderPanel: (() -> Unit)? = null
+    /** The notifications on screen now, for Clear Badge. */
+    internal var latestNotifications: List<NotificationItem> = emptyList()
+    internal val spotlightVisible = androidx.compose.runtime.mutableStateOf(false)
+
+    internal fun openSpotlight() { closeFolderPanel?.invoke(); spotlightVisible.value = true }
+    private fun closeOverlays() { spotlightVisible.value = false }
+
+    /**
+     * The Home button is the way out of anything, so an overlay can never leave Home stuck behind it with no way back. Leaving
+     * the Welcome this way is "Skip for now": it does not come back by itself (a font size change recreates the activity), and
+     * Finish setting up still lists what is left.
+     */
+    private fun closeEverything() {
+        closeOverlays(); setupExperience.deferByHome(showFirstRun.value); showFirstRun.value = false
+    }
+
+    internal fun openAndroidShade(panel: ShadePanel) {
+        when (SystemShadeAccessibilityService.open(this, panel)) {
+            ShadeOpenResult.OPENED -> Unit
+            ShadeOpenResult.SERVICE_DISABLED -> showShadeSetup()
+            ShadeOpenResult.SERVICE_STARTING -> TwinNotice.show(this, getString(R.string.gestures_starting))
+            ShadeOpenResult.ACTION_REJECTED -> TwinNotice.show(this, getString(R.string.android_couldn_t_open_the_system_panel))
+        }
+    }
+
+    private fun showShadeSetup() {
+        if (shadeSetupDialog?.isShowing == true) return
+        ownShadeSetupExternally()
+        shadeSetupDialog = android.app.AlertDialog.Builder(this)
+            .setTitle(getString(R.string.turn_on_twin_gestures))
+            .setMessage(getString(R.string.shade_setup_steps, getString(R.string.shade_service_label)) +
+                getString(R.string.system_panel_setup_usage) +
+                getString(R.string.it_can_t_read_what_s_on_your_screen))
+            .setNegativeButton(getString(R.string.not_now), null)
+            .setNeutralButton(getString(R.string.app_info)) { _, _ ->
+                returningFromShadeSettings = true
+                runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName"))) }
+                    .onFailure { returningFromShadeSettings = false; releaseShadeSetupOwnership() }
+            }
+            .setPositiveButton(getString(R.string.open_settings)) { _, _ ->
+                returningFromShadeSettings = true
+                val opened = runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }.isSuccess
+                if (!opened) {
+                    returningFromShadeSettings = false
+                    releaseShadeSetupOwnership()
+                    TwinNotice.show(this, getString(R.string.accessibility_settings_are_unavailable))
+                }
+            }
+            .also { dialog -> dialog.setOnDismissListener {
+                shadeSetupDialog = null
+                shadeSetupUp.value = false
+                if (!returningFromShadeSettings && !recreatingShadeSetup) releaseShadeSetupOwnership()
+            } }
+            .show()
+        shadeSetupUp.value = true
+    }
+
+
+    private fun ownShadeSetupExternally() {
+        if (shadeSetupOwnsExternalUi) return
+        shadeSetupOwnsExternalUi = true
+        LiveDiscover.setExternalResultPending(this, "main", "shade-service-setup", true)
+    }
+
+    private fun releaseShadeSetupOwnership() {
+        if (!shadeSetupOwnsExternalUi) return
+        shadeSetupOwnsExternalUi = false
+        LiveDiscover.setExternalResultPending(this, "main", "shade-service-setup", false)
+    }
+    override fun onWindowFocusChanged(hasFocus: Boolean) = homeReturnStep("windowFocus.$hasFocus") {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            setStatusMode(model.state.value.verticalStatus)
+            homeReturn.focused()
+        }
+    }
+    override fun onSaveInstanceState(outState: Bundle) {
+        widgets.save(outState)
+        outState.putBoolean(SHADE_DIALOG_VISIBLE, shadeSetupDialog?.isShowing == true && !returningFromShadeSettings)
+        outState.putBoolean(SHADE_SETTINGS_PENDING, returningFromShadeSettings)
+        super.onSaveInstanceState(outState)
+    }
+
+    override fun onNewIntent(intent: Intent) = homeReturnStep("newIntent") {
+        intent.dropUnreadableExtras()
+        super.onNewIntent(intent)
+
+        setIntent(intent)
+        FoldRenderExperiment.onNewIntent(this, intent)
+        // Only the app alias needs the role synchronously to route this intent.
+        if (fromAppIcon(intent)) updateDefaultHome()
+        if (intent.getStringExtra("duo_destination") == "search") searchRequests.intValue++
+        // From the Notification shade shortcut when the gestures service is off: explain how to turn it on.
+        if (intent.getStringExtra("duo_destination") == "shade_setup") showShadeSetup()
+        // One chain: tapping Twin's icon opens Settings *or* goes Home, never both.
+        if (opensSettings(intent, defaultHome.value)) {
+            settingsRequests.intValue++
+        }
+        else if (intent.hasCategory(Intent.CATEGORY_HOME) || fromAppIcon(intent) || intent.getStringExtra("duo_destination") == "home") {
+            // Pressing the Home button on Home goes to the first page; from an app (stopped, so true here) it keeps the page you left.
+            val overlayOpen = spotlightVisible.value || showFirstRun.value
+            homeFromFront.value = intent.hasCategory(Intent.CATEGORY_HOME) && !stoppedSinceHome && !overlayOpen
+            homeReturn.begin()
+            closeEverything(); homeRequests.intValue++
+        }
+        intent.removeExtra("duo_destination")
+    }
+
+    @Deprecated("Widget configuration uses the platform host request-code API")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (!widgets.onActivityResult(requestCode, resultCode)) super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    /**
+     * Whether Clear Badges When Opened is doing anything here: the switch on, and the gate open for this phone. Asked
+     * at both entry points, so a phone the gate is shut for hides no badge and remembers no counts (REL-4a).
+     */
+    private fun clearsBadgesWhenOpened(switchOn: Boolean): Boolean = switchOn && badgesGateOpen
+
+    /** The badge filed under [badge] ([BadgeKey]) now counts as seen, so it goes away until a new notification arrives. */
+    private fun noteBadgeSeen(badge: String) {
+        if (!clearsBadgesWhenOpened(model.state.value.badgesWhenOpened)) return
+        model.noteBadgeSeen(badge, BadgeClears.counts(latestNotifications, BadgeClears.cleared.value)[badge] ?: 0)
+    }
+
+    private fun launchApp(app: AppEntry, bounds: android.graphics.Rect? = null) {
+        // Tile bounds are mutable and may be updated while the window is returning.
+        val source = bounds?.let { android.graphics.Rect(it) }
+        homeReturn.select { startSelectedApp(app, source) }
+    }
+
+    private fun startSelectedApp(app: AppEntry, bounds: android.graphics.Rect?) {
+        RecentApps.record(this, app.id)
+        NewApps.opened(this, app.packageName)
+        noteBadgeSeen(BadgeKey.of(app))
+        try {
+            val user = getSystemService(UserManager::class.java).getUserForSerialNumber(app.userSerial)
+                ?: throw IllegalStateException(getString(R.string.profile_is_unavailable))
+            val launcherApps = getSystemService(LauncherApps::class.java)
+            val shortcut = app.shortcutId
+            if (shortcut != null) launcherApps.startShortcut(app.packageName, shortcut, screenBounds(bounds), launchOptions(bounds), user)
+            else launcherApps.startMainActivity(app.component, user, screenBounds(bounds), launchOptions(bounds))
+        } catch (_: Exception) { TwinNotice.show(this, getString(R.string.app_is_unavailable, app.label)); model.refresh() }
+    }
+
+    private fun screenBounds(bounds: android.graphics.Rect?): android.graphics.Rect? = bounds?.takeUnless { it.isEmpty }?.let {
+        val location = IntArray(2); window.decorView.getLocationOnScreen(location)
+        android.graphics.Rect(it).apply { offset(location[0], location[1]) }
+    }
+    private fun launchOptions(bounds: android.graphics.Rect?): Bundle? = bounds?.takeUnless { it.isEmpty }?.let {
+        android.app.ActivityOptions.makeScaleUpAnimation(window.decorView, it.left, it.top, it.width(), it.height()).toBundle()
+    }
+    private fun openGoogleSearch(bounds: android.graphics.Rect?): Boolean = try {
+        startActivity(googleSearchIntent().apply { sourceBounds = screenBounds(bounds) }, launchOptions(bounds))
+        true
+    } catch (_: android.content.ActivityNotFoundException) { false }
+      catch (_: SecurityException) { false }
+
+    private fun openDiscover() {
+        if (DiscoverEmbedding.supported(this)) {
+            if (openingDiscover) return
+            openingDiscover = true
+            // A very quick reopen can arrive before the previous return's deferred cleanup.
+            // Finish that session before taking a new image, so it cannot invalidate this copy.
+            DiscoverSession.dismiss()
+            DiscoverMotion.capture(this) {
+                openingDiscover = false
+                if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return@capture
+                DiscoverSession.apps = model.state.value.apps
+                startActivity(Intent(this, DiscoverActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+            }
+        }
+        else showDiscoverFallback()
+    }
+
+    private fun showDiscoverFallback() {
+        val google = packageManager.getLaunchIntentForPackage(DiscoverClient.GOOGLE_PACKAGE)
+        android.app.AlertDialog.Builder(this)
+            .setTitle(getString(R.string.discover_isn_t_available_here))
+            .setMessage(getString(R.string.twin_can_t_place_the_discover_feed_besi))
+            .setNegativeButton(getString(R.string.stay_on_home), null)
+            .apply {
+                if (google != null) setPositiveButton(getString(R.string.open_google)) { _, _ ->
+                    runCatching { startActivity(google) }
+                }
+            }
+            .show()
+    }
+
+    private fun makeDefault() {
+        // Samsung may immediately cancel a role request; its Home settings is reliable.
+        try { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
+        catch (_: android.content.ActivityNotFoundException) {
+            val role = getSystemService(RoleManager::class.java)
+            if (role.isRoleAvailable(RoleManager.ROLE_HOME)) startActivity(role.createRequestRoleIntent(RoleManager.ROLE_HOME))
+            else startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+        }
+    }
+
+    private fun holdsHomeRole() = getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_HOME)
+
+    private fun updateDefaultHome() {
+        defaultHome.value = holdsHomeRole()
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Folding, Display size, Smallest width or split screen can bring Android's status bar back over the Side Bar
+        // status; hide it again once the new layout is in place.
+        window.decorView.post { setStatusMode(model.state.value.verticalStatus) }
+    }
+
+    private fun setStatusMode(vertical: Boolean) {
+        LiveDiscover.host.get()?.statusMode(vertical)
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (vertical) controller.hide(WindowInsetsCompat.Type.statusBars()) else controller.show(WindowInsetsCompat.Type.statusBars())
+    }
+
+    private fun appInfo(app: AppEntry) {
+        try {
+            val user = getSystemService(UserManager::class.java).getUserForSerialNumber(app.userSerial)
+                ?: throw IllegalStateException(getString(R.string.profile_is_unavailable))
+            getSystemService(LauncherApps::class.java).startAppDetailsActivity(app.component, user, null, null)
+        } catch (_: Exception) {
+            TwinNotice.show(this, getString(R.string.app_is_unavailable, app.label))
+            model.refresh()
+        }
+    }
+
+    private companion object {
+        const val SHADE_DIALOG_VISIBLE = "duo.shade.dialog_visible"
+        const val SHADE_SETTINGS_PENDING = "duo.shade.settings_pending"
+    }
+}
+
+/** Android's gear always opens Settings. The app icon previews Home until Twin is the default launcher. */
+internal fun opensSettings(intent: Intent, defaultHome: Boolean) =
+    intent.action == Intent.ACTION_APPLICATION_PREFERENCES || (defaultHome && fromAppIcon(intent))
+
+private fun fromAppIcon(intent: Intent) =
+    intent.component?.className?.startsWith("$TWIN_CLASSES.${AppIconChoice.ALIAS_PREFIX}") == true
+
+internal class RequestLatch {
+    private var handled = 0
+    fun take(request: Int): Boolean = (request > handled).also { if (it) handled = request }
+}
+
+// Sample the entire Home scene at a quarter of each
+// dimension. Only the single finished image fades, so no full-size alpha buffer
+// or animated render effect is needed. Leave the live Home recording untouched.
+private const val FOLDER_FIELD_SCALE = 4f
+
+@androidx.compose.runtime.Composable
+private fun HomeFolderFieldCopy(
+    homeLayer: androidx.compose.ui.graphics.layer.GraphicsLayer,
+    blur: androidx.compose.ui.graphics.RenderEffect?,
+    bakedHome: androidx.compose.ui.graphics.ImageBitmap?,
+    ground: com.kyant.backdrop.backdrops.LayerBackdrop?,
+    alpha: () -> Float,
+) {
+    BoxWithConstraints(androidx.compose.ui.Modifier.fillMaxSize().graphicsLayer {
+        compositingStrategy = CompositingStrategy.ModulateAlpha
+        this.alpha = alpha()
+    }.then(if (ground != null) androidx.compose.ui.Modifier.layerBackdrop(ground) else androidx.compose.ui.Modifier)) {
+        // Use the actual pixel ratio in both directions so rounding the small
+        // layer to whole pixels never leaves an uncovered strip at an edge.
+        val widthPx = constraints.maxWidth.toFloat()
+        val heightPx = constraints.maxHeight.toFloat()
+        if (widthPx < FOLDER_FIELD_SCALE || heightPx < FOLDER_FIELD_SCALE) return@BoxWithConstraints
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier
+            .size(maxWidth / FOLDER_FIELD_SCALE, maxHeight / FOLDER_FIELD_SCALE)
+            .graphicsLayer {
+                renderEffect = blur
+                scaleX = widthPx / size.width
+                scaleY = heightPx / size.height
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
+            }
+            .drawWithContent {
+                PerfCounters.noteFieldCopyDraw()
+                if (bakedHome != null) drawLauncherBackground(bakedHome,
+                    horizontalFraction = WallpaperPlacement.fraction)
+                scale(size.width / widthPx, size.height / heightPx, pivot = androidx.compose.ui.geometry.Offset.Zero) {
+                    drawLayer(homeLayer)
+                }
+            })
+    }
+}
